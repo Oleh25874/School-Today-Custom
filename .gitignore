@@ -1,0 +1,16 @@
+# проміжні артефакти розбору APK — не комітимо
+.work/
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# IDE
+.idea/
+*.iml
+.DS_Store
