@@ -1,50 +1,79 @@
 package com.schooltoday.app.ui.theme
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
-// Палітра походить від семантики старого застосунку (Bootstrap-кольори),
-// але переосмислена під Material 3: синій — акцент, зелений — успіх,
-// червоний — пропуск/помилка, янтарний — попередження.
-private val Accent = Color(0xFF3B5BDB)
-private val AccentDark = Color(0xFF9DB2FF)
-private val Success = Color(0xFF2F9E44)
-private val Danger = Color(0xFFE03131)
-private val Warning = Color(0xFFF08C00)
-
-private val LightColors = lightColorScheme(
-    primary = Accent,
-    onPrimary = Color.White,
-    secondary = Color(0xFF5C6B8A),
-    tertiary = Color(0xFF0C8599),
-    error = Danger,
+/** Пара «тонований контейнер — контент» для кольорових плиток. */
+@Immutable
+data class AccentColors(
+    val container: Color,
+    val content: Color,
 )
 
-private val DarkColors = darkColorScheme(
-    primary = AccentDark,
-    onPrimary = Color(0xFF12203F),
-    secondary = Color(0xFFB8C4DE),
-    tertiary = Color(0xFF66D9E8),
-    error = Color(0xFFFF8A8A),
-)
+/** Семантичні кольори, яких немає в ColorScheme: «добре» і «зверніть увагу». */
+val LocalSuccessColor = staticCompositionLocalOf { Color.Unspecified }
+val LocalWarningColor = staticCompositionLocalOf { Color.Unspecified }
 
-val SuccessColor: Color
-    @Composable get() = Success
+/** Набір акцентів для сітки карток. */
+val LocalAccentPalette = staticCompositionLocalOf { LightAccentPalette }
 
-val WarningColor: Color
-    @Composable get() = Warning
+/** Поточна тема — щоб компоненти могли малювати власні тіні/градієнти. */
+val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
+/**
+ * Тема застосунку: світла, темна або системна.
+ *
+ * @param themeMode ручний вибір користувача; [ThemeMode.System] слухає систему.
+ */
 @Composable
 fun SchoolTodayTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    themeMode: ThemeMode = ThemeMode.System,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        content = content,
-    )
+    val darkTheme = when (themeMode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+
+    val colorScheme = if (darkTheme) DarkColors else LightColors
+    val accents = if (darkTheme) DarkAccentPalette else LightAccentPalette
+    val success = if (darkTheme) SuccessDark else SuccessLight
+    val warning = if (darkTheme) WarningDark else WarningLight
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            // Іконки системних панелей мають контрастувати з нашою темою,
+            // а не з системною: інакше в ручній темній темі вони зникають.
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalSuccessColor provides success,
+        LocalWarningColor provides warning,
+        LocalAccentPalette provides accents,
+        LocalIsDarkTheme provides darkTheme,
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = SchoolTypography,
+            shapes = SchoolShapes,
+            content = content,
+        )
+    }
 }

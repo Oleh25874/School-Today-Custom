@@ -9,20 +9,64 @@
     <string name="tab_class">Клас</string>
     <string name="tab_profile">Профіль</string>
 
-    <!-- Заглушки екранів -->
-    <string name="home_greeting">Привіт!</string>
-    <string name="home_empty_title">Тут буде огляд</string>
-    <string name="home_empty_body">Новини школи, повідомлення та опитування. Поки що екран порожній.</string>
+    <!-- Спільні дії -->
+    <string name="action_sign_in">Увійти</string>
+    <string name="section_soon">«%1$s» — скоро</string>
 
-    <string name="calendar_empty_title">Розклад з\'явиться тут</string>
+    <!-- Головна -->
+    <string name="home_greeting">Привіт!</string>
+    <string name="home_subtitle">Огляд на сьогодні</string>
+    <string name="home_connect_title">Підключіть шкільний акаунт</string>
+    <string name="home_connect_body">Розклад, оцінки та домашні завдання з’являться тут після входу.</string>
+    <string name="home_section_quick">Швидкий доступ</string>
+    <string name="home_quick_schedule">Розклад</string>
+    <string name="home_quick_schedule_sub">Уроки та зміни</string>
+    <string name="home_quick_marks">Оцінки</string>
+    <string name="home_quick_marks_sub">Щоденник і бали</string>
+    <string name="home_quick_homework">Завдання</string>
+    <string name="home_quick_homework_sub">Що задано додому</string>
+    <string name="home_section_news">Новини школи</string>
+    <string name="home_news_empty_title">Поки що тихо</string>
+    <string name="home_news_empty_body">Новини, повідомлення та опитування з’являться після входу.</string>
+    <string name="home_soon_chip">Скоро</string>
+
+    <!-- Календар -->
+    <string name="calendar_empty_title">Розклад з’явиться тут</string>
     <string name="calendar_empty_body">Уроки на день і тиждень, кабінети, вчителі та зміни в розкладі.</string>
 
-    <string name="study_empty_title">Щоденник, оцінки та завдання</string>
-    <string name="study_empty_body">Оцінки за період, домашні завдання, успішність і табелі.</string>
+    <!-- Навчання -->
+    <string name="study_title">Навчання</string>
+    <string name="study_subtitle">Щоденник, оцінки та завдання</string>
+    <string name="study_diary">Щоденник</string>
+    <string name="study_rewards">Заохочення</string>
+    <string name="study_tasks">Завдання</string>
+    <string name="study_tests">Тести</string>
+    <string name="study_courses">Курси</string>
+    <string name="study_progress">Успішність</string>
+    <string name="study_certificates">Табелі й свідоцтва</string>
+    <string name="study_library">Електронна бібліотека</string>
 
+    <!-- Клас -->
     <string name="class_empty_title">Клас</string>
     <string name="class_empty_body">Однокласники, класна стіна та оголошення для класу.</string>
 
-    <string name="profile_empty_title">Профіль</string>
-    <string name="profile_empty_body">Дані учня, вибір дитини, налаштування та вихід з акаунта.</string>
+    <!-- Профіль -->
+    <string name="profile_guest_name">Гість</string>
+    <string name="profile_account_none">Акаунт не підключено</string>
+    <string name="profile_section_appearance">Вигляд</string>
+    <string name="profile_section_account">Акаунт</string>
+    <string name="profile_sign_in">Увійти в акаунт</string>
+    <string name="profile_sign_in_sub">Пошта і пароль School Today</string>
+    <string name="profile_notifications">Сповіщення</string>
+    <string name="profile_notifications_sub">Ще не налаштовано</string>
+    <string name="profile_section_about">Про застосунок</string>
+    <string name="profile_about_title">School Today</string>
+    <string name="profile_about_body">Новий клієнт шкільного щоденника: розклад, оцінки, домашні завдання.</string>
+    <string name="profile_version">Версія %1$s</string>
+    <string name="profile_theme_hint">Тема застосунку. «Системна» повторює налаштування телефона.</string>
+
+    <!-- Тема -->
+    <string name="theme_system">Системна</string>
+    <string name="theme_light">Світла</string>
+    <string name="theme_dark">Темна</string>
 </resources>

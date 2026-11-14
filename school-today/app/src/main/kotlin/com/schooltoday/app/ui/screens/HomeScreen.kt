@@ -1,19 +1,191 @@
 package com.schooltoday.app.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.schooltoday.app.R
-import com.schooltoday.app.ui.components.EmptyState
+import com.schooltoday.app.ui.components.ChipTone
+import com.schooltoday.app.ui.components.CompactActionCard
+import com.schooltoday.app.ui.components.ScreenHeader
+import com.schooltoday.app.ui.components.SectionHeader
+import com.schooltoday.app.ui.components.StatusChip
+import com.schooltoday.app.ui.theme.Spacing
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
-    EmptyState(
-        icon = Icons.Outlined.Home,
-        title = stringResource(R.string.home_empty_title),
-        body = stringResource(R.string.home_empty_body),
-        modifier = modifier,
-    )
+fun HomeScreen(
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val today = remember {
+        val formatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("uk"))
+        LocalDate.now().format(formatter).replaceFirstChar { it.uppercase() }
+    }
+
+    val scheduleLabel = stringResource(R.string.home_quick_schedule)
+    val marksLabel = stringResource(R.string.home_quick_marks)
+    val homeworkLabel = stringResource(R.string.home_quick_homework)
+    val signInLabel = stringResource(R.string.action_sign_in)
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = Spacing.screenHorizontal,
+            end = Spacing.screenHorizontal,
+            top = Spacing.sm,
+            bottom = Spacing.screenBottom,
+        ),
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+    ) {
+        item {
+            ScreenHeader(
+                title = stringResource(R.string.home_greeting),
+                subtitle = today,
+            )
+        }
+
+        item {
+            ConnectAccountCard(onSignIn = { onOpen(signInLabel) })
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                SectionHeader(title = stringResource(R.string.home_section_quick))
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    CompactActionCard(
+                        icon = Icons.Outlined.CalendarMonth,
+                        title = scheduleLabel,
+                        subtitle = stringResource(R.string.home_quick_schedule_sub),
+                        onClick = { onOpen(scheduleLabel) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    CompactActionCard(
+                        icon = Icons.Outlined.Insights,
+                        title = marksLabel,
+                        subtitle = stringResource(R.string.home_quick_marks_sub),
+                        onClick = { onOpen(marksLabel) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    CompactActionCard(
+                        icon = Icons.Outlined.Assignment,
+                        title = homeworkLabel,
+                        subtitle = stringResource(R.string.home_quick_homework_sub),
+                        onClick = { onOpen(homeworkLabel) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    SectionHeader(
+                        title = stringResource(R.string.home_section_news),
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatusChip(
+                        text = stringResource(R.string.home_soon_chip),
+                        tone = ChipTone.Info,
+                    )
+                }
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(Spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_news_empty_title),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = stringResource(R.string.home_news_empty_body),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConnectAccountCard(onSignIn: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.1f),
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.School,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(10.dp)
+                        .size(26.dp),
+                )
+            }
+            Text(
+                text = stringResource(R.string.home_connect_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                text = stringResource(R.string.home_connect_body),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(onClick = onSignIn) {
+                Text(stringResource(R.string.action_sign_in))
+            }
+        }
+    }
 }
