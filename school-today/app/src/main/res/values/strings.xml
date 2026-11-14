@@ -1,4 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">School Today</string>
+
+    <!-- Нижня навігація -->
+    <string name="tab_home">Головна</string>
+    <string name="tab_calendar">Календар</string>
+    <string name="tab_study">Навчання</string>
+    <string name="tab_class">Клас</string>
+    <string name="tab_profile">Профіль</string>
+
+    <!-- Заглушки екранів -->
+    <string name="home_greeting">Привіт!</string>
+    <string name="home_empty_title">Тут буде огляд</string>
+    <string name="home_empty_body">Новини школи, повідомлення та опитування. Поки що екран порожній.</string>
+
+    <string name="calendar_empty_title">Розклад з\'явиться тут</string>
+    <string name="calendar_empty_body">Уроки на день і тиждень, кабінети, вчителі та зміни в розкладі.</string>
+
+    <string name="study_empty_title">Щоденник, оцінки та завдання</string>
+    <string name="study_empty_body">Оцінки за період, домашні завдання, успішність і табелі.</string>
+
+    <string name="class_empty_title">Клас</string>
+    <string name="class_empty_body">Однокласники, класна стіна та оголошення для класу.</string>
+
+    <string name="profile_empty_title">Профіль</string>
+    <string name="profile_empty_body">Дані учня, вибір дитини, налаштування та вихід з акаунта.</string>
 </resources>

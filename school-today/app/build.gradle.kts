@@ -15,7 +15,8 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        resourceConfigurations += listOf("uk", "en")
+        // UI завжди українською, незалежно від мови системи
+        resourceConfigurations += listOf("uk")
     }
 
     buildTypes {
