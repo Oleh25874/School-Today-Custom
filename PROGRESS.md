@@ -34,8 +34,8 @@
 | # | Етап | Статус |
 | --- | --- | --- |
 | 0 | Інвентар старого застосунку | **готово** |
-| 0b | Середовище збірки (JDK 21 + Android SDK + перевірочна збірка) | у роботі |
-| 1 | Каркас проєкту: Gradle KTS, version catalog, Compose, навігація, тема | не розпочато |
+| 0b | Середовище збірки (JDK 21 + Android SDK + перевірочна збірка) | **готово** |
+| 1 | Каркас проєкту: Gradle KTS, version catalog, Compose, навігація, тема | **частково**: проєкт збирається, навігації ще немає |
 | 2 | Дизайн-система: типографіка, відступи, компоненти, світла/темна тема | не розпочато |
 | 3 | Екрани на статичних даних: розклад, оцінки, ДЗ, профіль, вхід | не розпочато |
 | 4 | Шар даних: Room + DataStore, репозиторії за інтерфейсами | не розпочато |
@@ -43,6 +43,26 @@
 | 6 | Продуктивність: ключі LazyColumn, стабільні моделі, baseline profile | не розпочато |
 | 7 | Полірування: анімації, splash, іконка, локалізація uk | не розпочато |
 | 8 | README + збірка debug APK | не розпочато |
+
+## Збірка (перевірено)
+
+```sh
+export JAVA_HOME="$HOME/.jdks/temurin-21"
+export ANDROID_HOME="$HOME/android-sdk"
+cd school-today
+./gradlew assembleDebug
+# → app/build/outputs/apk/debug/app-debug.apk  (16 МБ debug)
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Перевірено: `BUILD SUCCESSFUL`, APK `com.schooltoday.app`, minSdk 26, targetSdk 35,
+compileSdk 35, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.12.01, Gradle 8.11.1.
+
+Пастка з wrapper: `gradle wrapper` падає на перевірці URL дистрибутива
+(JVM не проходить HEAD до `services.gradle.org`), тому в
+`gradle-wrapper.properties` стоїть `validateDistributionUrl=false`, а
+дистрибутив закешовано в `~/.gradle/wrapper/dists`. На іншій машині wrapper
+завантажить Gradle звичайним шляхом.
 
 ## Що зроблено (етап 0)
 
@@ -78,6 +98,6 @@
 
 ## Наступний крок
 
-Етап 0b: дочекатися `tools/setup-build-tools.sh`, виправити шлях до JDK 21
-(macOS-архів розпаковується в `Contents/Home`), створити в `school-today/`
-мінімальний Compose-проєкт і перевірити `./gradlew assembleDebug`.
+Етап 1 (завершити каркас): додати навігацію (`navigation-compose` з типами
+маршрутів), структуру пакетів `core/ui|data|network` та `feature/*`, екран-заглушку
+входу, і лише після цього переходити до дизайн-системи (етап 2).
