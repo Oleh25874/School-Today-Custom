@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.School
@@ -40,7 +40,10 @@ import java.util.Locale
 
 @Composable
 fun HomeScreen(
-    onOpen: (String) -> Unit,
+    onOpenSchedule: () -> Unit,
+    onOpenDiary: () -> Unit,
+    onOpenHomework: () -> Unit,
+    onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val today = remember {
@@ -51,7 +54,6 @@ fun HomeScreen(
     val scheduleLabel = stringResource(R.string.home_quick_schedule)
     val marksLabel = stringResource(R.string.home_quick_marks)
     val homeworkLabel = stringResource(R.string.home_quick_homework)
-    val signInLabel = stringResource(R.string.action_sign_in)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -71,7 +73,7 @@ fun HomeScreen(
         }
 
         item {
-            ConnectAccountCard(onSignIn = { onOpen(signInLabel) })
+            ConnectAccountCard(onSignIn = onSignIn)
         }
 
         item {
@@ -82,21 +84,21 @@ fun HomeScreen(
                         icon = Icons.Outlined.CalendarMonth,
                         title = scheduleLabel,
                         subtitle = stringResource(R.string.home_quick_schedule_sub),
-                        onClick = { onOpen(scheduleLabel) },
+                        onClick = onOpenSchedule,
                         modifier = Modifier.weight(1f),
                     )
                     CompactActionCard(
                         icon = Icons.Outlined.Insights,
                         title = marksLabel,
                         subtitle = stringResource(R.string.home_quick_marks_sub),
-                        onClick = { onOpen(marksLabel) },
+                        onClick = onOpenDiary,
                         modifier = Modifier.weight(1f),
                     )
                     CompactActionCard(
-                        icon = Icons.Outlined.Assignment,
+                        icon = Icons.AutoMirrored.Outlined.Assignment,
                         title = homeworkLabel,
                         subtitle = stringResource(R.string.home_quick_homework_sub),
-                        onClick = { onOpen(homeworkLabel) },
+                        onClick = onOpenHomework,
                         modifier = Modifier.weight(1f),
                     )
                 }

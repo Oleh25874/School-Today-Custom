@@ -11,7 +11,11 @@
 
     <!-- Спільні дії -->
     <string name="action_sign_in">Увійти</string>
+    <string name="action_back">Назад</string>
     <string name="section_soon">«%1$s» — скоро</string>
+    <string name="day_today">Сьогодні</string>
+    <string name="day_tomorrow">Завтра</string>
+    <string name="day_yesterday">Учора</string>
 
     <!-- Головна -->
     <string name="home_greeting">Привіт!</string>
@@ -31,8 +35,10 @@
     <string name="home_soon_chip">Скоро</string>
 
     <!-- Календар -->
-    <string name="calendar_empty_title">Розклад з’явиться тут</string>
-    <string name="calendar_empty_body">Уроки на день і тиждень, кабінети, вчителі та зміни в розкладі.</string>
+    <string name="calendar_subtitle">Розклад на тиждень</string>
+    <string name="calendar_no_lessons">Уроків немає — можна відпочити</string>
+    <string name="lesson_cancelled">Скасовано</string>
+    <string name="lesson_homework">Домашнє: %1$s</string>
 
     <!-- Навчання -->
     <string name="study_title">Навчання</string>
@@ -45,6 +51,27 @@
     <string name="study_progress">Успішність</string>
     <string name="study_certificates">Табелі й свідоцтва</string>
     <string name="study_library">Електронна бібліотека</string>
+
+    <!-- Щоденник -->
+    <string name="diary_subtitle">Оцінки за семестр</string>
+    <string name="diary_average">Середній</string>
+    <string name="marks_one">оцінка</string>
+    <string name="marks_few">оцінки</string>
+    <string name="marks_many">оцінок</string>
+    <string name="missed_one">пропуск</string>
+    <string name="missed_few">пропуски</string>
+    <string name="missed_many">пропусків</string>
+    <string name="diary_period_empty_title">Оцінок за цей період немає</string>
+    <string name="diary_period_empty_body">Виберіть інший семестр або зачекайте, поки вчитель виставить оцінки.</string>
+
+    <!-- Домашні завдання -->
+    <string name="filter_all">Усі</string>
+    <string name="filter_active">Активні</string>
+    <string name="filter_done">Виконані</string>
+    <string name="homework_done_of">Виконано %1$d з %2$d</string>
+    <string name="homework_empty_title">Тут порожньо</string>
+    <string name="homework_empty_body">Для цього фільтра завдань немає. Спробуйте інший.</string>
+    <string name="homework_completed">Готово</string>
 
     <!-- Клас -->
     <string name="class_empty_title">Клас</string>
@@ -69,4 +96,25 @@
     <string name="theme_system">Системна</string>
     <string name="theme_light">Світла</string>
     <string name="theme_dark">Темна</string>
+
+    <!-- Вхід -->
+    <string name="login_title">Вхід</string>
+    <string name="login_subtitle">Шкільний акаунт School Today</string>
+    <string name="login_demo_chip">Демо</string>
+    <string name="login_email">Електронна пошта</string>
+    <string name="login_email_error">Схоже, це не пошта</string>
+    <string name="login_password">Пароль</string>
+    <string name="login_password_error">Щонайменше 6 символів</string>
+    <string name="login_show_password">Показати пароль</string>
+    <string name="login_remember">Запам’ятати мене</string>
+    <string name="login_next">Далі</string>
+    <string name="login_2fa_title">Двофакторний код</string>
+    <string name="login_2fa_body">Введіть 6-значний код із застосунку-автентифікатора або листа.</string>
+    <string name="login_code">Код підтвердження</string>
+    <string name="login_confirm">Підтвердити</string>
+    <string name="login_change_data">Змінити дані</string>
+    <string name="login_resend">Надіслати ще раз</string>
+    <string name="login_demo_title">Це демонстраційний вхід</string>
+    <string name="login_demo_body">Справжня авторизація з’явиться на наступному етапі. Зараз будь-яка пошта й пароль ведуть далі.</string>
+    <string name="login_demo_done">Демо-вхід виконано</string>
 </resources>

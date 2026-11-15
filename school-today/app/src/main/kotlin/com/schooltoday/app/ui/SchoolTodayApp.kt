@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -27,11 +28,16 @@ import androidx.navigation.compose.rememberNavController
 import com.schooltoday.app.R
 import com.schooltoday.app.data.settings.ThemeStore
 import com.schooltoday.app.ui.navigation.Destination
+import com.schooltoday.app.ui.navigation.Routes
 import com.schooltoday.app.ui.screens.CalendarScreen
 import com.schooltoday.app.ui.screens.ClassScreen
+import com.schooltoday.app.ui.screens.DiaryScreen
 import com.schooltoday.app.ui.screens.HomeScreen
+import com.schooltoday.app.ui.screens.HomeworkScreen
+import com.schooltoday.app.ui.screens.LoginScreen
 import com.schooltoday.app.ui.screens.ProfileScreen
 import com.schooltoday.app.ui.screens.StudyScreen
+import com.schooltoday.app.ui.screens.StudySection
 import com.schooltoday.app.ui.theme.SchoolTodayTheme
 import kotlinx.coroutines.launch
 
@@ -44,48 +50,59 @@ fun SchoolTodayApp() {
     SchoolTodayTheme(themeMode = themeMode) {
         val navController = rememberNavController()
         val backStackEntry by navController.currentBackStackEntryAsState()
-        val currentDestination = Destination.fromRoute(backStackEntry?.destination?.route)
+        val currentRoute = backStackEntry?.destination?.route
+        val isTopLevel = Destination.entries.any { it.route == currentRoute }
 
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         val soonTemplate = stringResource(R.string.section_soon)
-        val showSoon: (String) -> Unit = { name ->
+        val demoLoginMessage = stringResource(R.string.login_demo_done)
+        val sectionLabels = StudySection.entries.associateWith { stringResource(it.labelRes) }
+
+        val showMessage: (String) -> Unit = { message ->
             scope.launch {
-                snackbarHostState.showSnackbar(soonTemplate.format(name))
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(message)
+            }
+        }
+        val showSoon: (String) -> Unit = { name ->
+            showMessage(soonTemplate.format(name))
+        }
+        val openTab: (Destination) -> Unit = { destination ->
+            navController.navigate(destination.route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
             }
         }
 
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                NavigationBar {
-                    Destination.entries.forEach { destination ->
-                        val selected = destination == currentDestination
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (!selected) {
-                                    navController.navigate(destination.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = if (selected) {
-                                        destination.selectedIcon
-                                    } else {
-                                        destination.unselectedIcon
-                                    },
-                                    contentDescription = null,
-                                )
-                            },
-                            label = { Text(stringResource(destination.labelRes)) },
-                        )
+                if (isTopLevel) {
+                    NavigationBar {
+                        Destination.entries.forEach { destination ->
+                            val selected = destination == Destination.fromRoute(currentRoute)
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    if (!selected) openTab(destination)
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) {
+                                            destination.selectedIcon
+                                        } else {
+                                            destination.unselectedIcon
+                                        },
+                                        contentDescription = null,
+                                    )
+                                },
+                                label = { Text(stringResource(destination.labelRes)) },
+                            )
+                        }
                     }
                 }
             },
@@ -98,13 +115,27 @@ fun SchoolTodayApp() {
                     .padding(innerPadding),
             ) {
                 composable(Destination.Home.route) {
-                    HomeScreen(onOpen = showSoon)
+                    HomeScreen(
+                        onOpenSchedule = { openTab(Destination.Calendar) },
+                        onOpenDiary = { navController.navigate(Routes.Diary) },
+                        onOpenHomework = { navController.navigate(Routes.Homework) },
+                        onSignIn = { navController.navigate(Routes.Login) },
+                    )
                 }
                 composable(Destination.Calendar.route) {
                     CalendarScreen()
                 }
                 composable(Destination.Study.route) {
-                    StudyScreen(onOpenSection = showSoon)
+                    StudyScreen(
+                        onOpenSection = { section ->
+                            val route = section.route
+                            if (route != null) {
+                                navController.navigate(route)
+                            } else {
+                                showSoon(sectionLabels.getValue(section))
+                            }
+                        },
+                    )
                 }
                 composable(Destination.Class.route) {
                     ClassScreen()
@@ -116,7 +147,23 @@ fun SchoolTodayApp() {
                             themeMode = mode
                             themeStore.save(mode)
                         },
+                        onSignIn = { navController.navigate(Routes.Login) },
                         onOpen = showSoon,
+                    )
+                }
+                composable(Routes.Diary) {
+                    DiaryScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.Homework) {
+                    HomeworkScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.Login) {
+                    LoginScreen(
+                        onBack = { navController.popBackStack() },
+                        onDemoSignedIn = {
+                            navController.popBackStack()
+                            showMessage(demoLoginMessage)
+                        },
                     )
                 }
             }

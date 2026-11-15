@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.Login
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,6 +43,7 @@ import com.schooltoday.app.ui.theme.ThemeMode
 fun ProfileScreen(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onSignIn: () -> Unit,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -126,10 +127,10 @@ fun ProfileScreen(
                 ) {
                     Column {
                         SettingsRow(
-                            icon = Icons.Outlined.Login,
+                            icon = Icons.AutoMirrored.Outlined.Login,
                             title = signInLabel,
                             subtitle = stringResource(R.string.profile_sign_in_sub),
-                            onClick = { onOpen(signInLabel) },
+                            onClick = onSignIn,
                         )
                         SettingsRow(
                             icon = Icons.Outlined.NotificationsNone,

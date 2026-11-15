@@ -7,13 +7,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.LocalLibrary
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.WorkspacePremium
@@ -21,37 +21,38 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.schooltoday.app.R
 import com.schooltoday.app.ui.components.QuickActionCard
 import com.schooltoday.app.ui.components.ScreenHeader
+import com.schooltoday.app.ui.navigation.Routes
 import com.schooltoday.app.ui.theme.LocalAccentPalette
 import com.schooltoday.app.ui.theme.Spacing
 
-private data class StudyCard(
-    @StringRes val titleRes: Int,
+/**
+ * Вісім розділів сітки «Навчання» — та сама структура, що у старому застосунку.
+ * [route] = null означає, що розділ ще не реалізований.
+ */
+enum class StudySection(
+    @StringRes val labelRes: Int,
     val icon: ImageVector,
-)
-
-// Ті самі вісім розділів, що в сітці «Навчання» старого застосунку.
-private val StudyCards = listOf(
-    StudyCard(R.string.study_diary, Icons.Outlined.MenuBook),
-    StudyCard(R.string.study_rewards, Icons.Outlined.EmojiEvents),
-    StudyCard(R.string.study_tasks, Icons.Outlined.Assignment),
-    StudyCard(R.string.study_tests, Icons.Outlined.Quiz),
-    StudyCard(R.string.study_courses, Icons.Outlined.School),
-    StudyCard(R.string.study_progress, Icons.Outlined.Insights),
-    StudyCard(R.string.study_certificates, Icons.Outlined.WorkspacePremium),
-    StudyCard(R.string.study_library, Icons.Outlined.LocalLibrary),
-)
+    val route: String?,
+) {
+    Diary(R.string.study_diary, Icons.AutoMirrored.Outlined.MenuBook, Routes.Diary),
+    Rewards(R.string.study_rewards, Icons.Outlined.EmojiEvents, null),
+    Tasks(R.string.study_tasks, Icons.AutoMirrored.Outlined.Assignment, Routes.Homework),
+    Tests(R.string.study_tests, Icons.Outlined.Quiz, null),
+    Courses(R.string.study_courses, Icons.Outlined.School, null),
+    Progress(R.string.study_progress, Icons.Outlined.Insights, null),
+    Certificates(R.string.study_certificates, Icons.Outlined.WorkspacePremium, null),
+    Library(R.string.study_library, Icons.Outlined.LocalLibrary, null),
+}
 
 @Composable
 fun StudyScreen(
-    onOpenSection: (String) -> Unit,
+    onOpenSection: (StudySection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val accents = LocalAccentPalette.current
-    val subtitle = stringResource(R.string.study_subtitle)
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -68,16 +69,15 @@ fun StudyScreen(
         item(span = { GridItemSpan(maxLineSpan) }) {
             ScreenHeader(
                 title = stringResource(R.string.study_title),
-                subtitle = subtitle,
+                subtitle = stringResource(R.string.study_subtitle),
             )
         }
-        itemsIndexed(StudyCards, key = { _, card -> card.titleRes }) { index, card ->
-            val title = stringResource(card.titleRes)
+        items(StudySection.entries, key = { it.name }) { section ->
             QuickActionCard(
-                icon = card.icon,
-                title = title,
-                colors = accents[index % accents.size],
-                onClick = { onOpenSection(title) },
+                icon = section.icon,
+                title = stringResource(section.labelRes),
+                colors = accents[section.ordinal % accents.size],
+                onClick = { onOpenSection(section) },
             )
         }
     }

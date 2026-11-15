@@ -1,0 +1,190 @@
+package com.schooltoday.app.data.repository
+
+import com.schooltoday.app.model.ChildInfo
+import com.schooltoday.app.model.DaySchedule
+import com.schooltoday.app.model.DisciplineDiary
+import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.Lesson
+import com.schooltoday.app.model.MarkEntry
+import com.schooltoday.app.model.MarkType
+import com.schooltoday.app.model.UserProfile
+import java.time.LocalDate
+
+object FakeRepository {
+
+    val currentUser = UserProfile(
+        id = "p_101",
+        name = "Олена Мельник",
+        email = "olena.melnyk@school-today.com",
+        roleName = "Батько / Мати",
+        schoolName = "Ліцей №157 м. Києва",
+        className = "7-Б клас",
+        children = listOf(
+            ChildInfo("c_1", "Максим Мельник", "7-Б клас", "Ліцей №157 м. Києва"),
+            ChildInfo("c_2", "Софія Мельник", "3-А клас", "Ліцей №157 м. Києва"),
+        ),
+        selectedChildId = "c_1",
+    )
+
+    private val baseDate: LocalDate = LocalDate.now()
+
+    val weekSchedule: List<DaySchedule> = listOf(
+        DaySchedule(
+            date = baseDate.minusDays(baseDate.dayOfWeek.value.toLong() - 1),
+            dayOfWeekName = "Понеділок",
+            lessons = listOf(
+                Lesson(1, 1, "08:30", "09:15", "Алгебра", "302", "Коваленко О. М.", "Квадратні рівняння", "Вправа 245, 247"),
+                Lesson(2, 2, "09:25", "10:10", "Українська мова", "210", "Шевченко Т. Г.", "Відокремлені члени речення", "Параграф 14, вправа 112"),
+                Lesson(3, 3, "10:30", "11:15", "Фізика", "104", "Бойко В. П.", "Закон Гука. Сила пружності", "Читати §18, розв'язати задачу 3"),
+                Lesson(4, 4, "11:35", "12:20", "Історія України", "405", "Бондаренко І. С.", "Люблінська унія 1569 р.", "Конспект §9"),
+                Lesson(5, 5, "12:40", "13:25", "Англійська мова", "312", "Smith J.", "Present Perfect vs Past Simple", "Ex. 4 p. 56"),
+            ),
+        ),
+        DaySchedule(
+            date = baseDate.minusDays(baseDate.dayOfWeek.value.toLong() - 2),
+            dayOfWeekName = "Вівторок",
+            lessons = listOf(
+                Lesson(6, 1, "08:30", "09:15", "Геометрія", "302", "Коваленко О. М.", "Паралельні прямі", "№ 180, 183"),
+                Lesson(7, 2, "09:25", "10:10", "Біологія", "201", "Мельник Н. В.", "Будова клітини рослин", "Лабораторна робота №3"),
+                Lesson(8, 3, "10:30", "11:15", "Хімія", "205", "Франко О. І.", "Періодичний закон Д. І. Менделєєва", "Читати §12"),
+                Lesson(9, 4, "11:35", "12:20", "Зарубіжна література", "214", "Леся У.", "Балади Роберта Бьорнса", "Читати ст. 84-90"),
+                Lesson(10, 5, "12:40", "13:25", "Фізична культура", "Спортзал", "Клименко О. В.", "Легка атлетика: біг 100м"),
+            ),
+        ),
+        DaySchedule(
+            date = baseDate.minusDays(baseDate.dayOfWeek.value.toLong() - 3),
+            dayOfWeekName = "Середа",
+            lessons = listOf(
+                Lesson(11, 1, "08:30", "09:15", "Алгебра", "302", "Коваленко О. М.", "Формули скороченого множення", "№ 301, 305"),
+                Lesson(12, 2, "09:25", "10:10", "Географія", "401", "Дорошенко П. К.", "Кліматичні пояси Землі", "Практична робота №4"),
+                Lesson(13, 3, "10:30", "11:15", "Інформатика", "108", "Глушков В. М.", "Цикли в Python", "Написати програму №2"),
+                Lesson(14, 4, "11:35", "12:20", "Українська література", "210", "Шевченко Т. Г.", "Поема «Заповіт»", "Вивчити напам'ять"),
+            ),
+        ),
+        DaySchedule(
+            date = baseDate.minusDays(baseDate.dayOfWeek.value.toLong() - 4),
+            dayOfWeekName = "Четвер",
+            lessons = listOf(
+                Lesson(15, 1, "08:30", "09:15", "Фізика", "104", "Бойко В. П.", "Лабораторна робота: вимірювання жорсткості пружини"),
+                Lesson(16, 2, "09:25", "10:10", "Англійська мова", "312", "Smith J.", "Vocabulary: Environment"),
+                Lesson(17, 3, "10:30", "11:15", "Всесвітня історія", "405", "Бондаренко І. С.", "Великі географічні відкриття"),
+                Lesson(18, 4, "11:35", "12:20", "Мистецтво", "101", "Примаченко М. О.", "Орнаменти українського бароко"),
+            ),
+        ),
+        DaySchedule(
+            date = baseDate.minusDays(baseDate.dayOfWeek.value.toLong() - 5),
+            dayOfWeekName = "П'ятниця",
+            lessons = listOf(
+                Lesson(19, 1, "08:30", "09:15", "Геометрія", "302", "Коваленко О. М.", "Теорема про суму кутів трикутника"),
+                Lesson(20, 2, "09:25", "10:10", "Українська мова", "210", "Шевченко Т. Г.", "Контрольний диктант"),
+                Lesson(21, 3, "10:30", "11:15", "Основи здоров'я", "201", "Мельник Н. В.", "Безпека в побуті"),
+                Lesson(22, 4, "11:35", "12:20", "Фізична культура", "Спортзал", "Клименко О. В.", "Волейбол: передача м'яча"),
+            ),
+        ),
+    )
+
+    val diaries: List<DisciplineDiary> = listOf(
+        DisciplineDiary(
+            id = 1,
+            subject = "Алгебра",
+            teacher = "Коваленко О. М.",
+            averageMark = 10.4,
+            missedLessons = 0,
+            marks = listOf(
+                MarkEntry("m1", "11", baseDate.minusDays(12), MarkType.Current, "Квадратичні функції"),
+                MarkEntry("m2", "10", baseDate.minusDays(8), MarkType.Independent, "Самостійна робота №2"),
+                MarkEntry("m3", "11", baseDate.minusDays(3), MarkType.Control, "Тематична контрольна"),
+                MarkEntry("m4", "10", baseDate.minusDays(1), MarkType.Current, "Квадратні рівняння"),
+            ),
+        ),
+        DisciplineDiary(
+            id = 2,
+            subject = "Українська мова",
+            teacher = "Шевченко Т. Г.",
+            averageMark = 11.0,
+            missedLessons = 1,
+            marks = listOf(
+                MarkEntry("m5", "12", baseDate.minusDays(14), MarkType.Current, "Твір-роздум"),
+                MarkEntry("m6", "10", baseDate.minusDays(7), MarkType.Current, "Складні речення"),
+                MarkEntry("m7", "11", baseDate.minusDays(2), MarkType.Control, "Контрольний диктант"),
+            ),
+        ),
+        DisciplineDiary(
+            id = 3,
+            subject = "Фізика",
+            teacher = "Бойко В. П.",
+            averageMark = 9.2,
+            missedLessons = 0,
+            marks = listOf(
+                MarkEntry("m8", "9", baseDate.minusDays(10), MarkType.Current, "Закони Ньютона"),
+                MarkEntry("m9", "8", baseDate.minusDays(5), MarkType.Independent, "Фізичний диктант"),
+                MarkEntry("m10", "10", baseDate.minusDays(1), MarkType.Current, "Закон Гука"),
+            ),
+        ),
+        DisciplineDiary(
+            id = 4,
+            subject = "Англійська мова",
+            teacher = "Smith J.",
+            averageMark = 11.5,
+            missedLessons = 0,
+            marks = listOf(
+                MarkEntry("m11", "12", baseDate.minusDays(11), MarkType.Current, "Essay Writing"),
+                MarkEntry("m12", "11", baseDate.minusDays(4), MarkType.Current, "Grammar Test"),
+            ),
+        ),
+        DisciplineDiary(
+            id = 5,
+            subject = "Історія України",
+            teacher = "Бондаренко І. С.",
+            averageMark = 10.0,
+            missedLessons = 2,
+            marks = listOf(
+                MarkEntry("m13", "10", baseDate.minusDays(9), MarkType.Current, "Козацькі повстання"),
+                MarkEntry("m14", "10", baseDate.minusDays(3), MarkType.Thematic, "Тематичне оцінювання"),
+            ),
+        ),
+    )
+
+    val homeworks: List<HomeworkItem> = listOf(
+        HomeworkItem(
+            id = "hw1",
+            subject = "Алгебра",
+            task = "Розв'язати вправи № 245, 247 на стор. 88. Підготуватися до самостійної.",
+            dueDate = baseDate,
+            isCompleted = false,
+            teacher = "Коваленко О. М.",
+        ),
+        HomeworkItem(
+            id = "hw2",
+            subject = "Українська мова",
+            task = "Параграф 14, виконати вправу 112 (письмово). Завдання 3 на вибір.",
+            dueDate = baseDate,
+            isCompleted = true,
+            teacher = "Шевченко Т. Г.",
+        ),
+        HomeworkItem(
+            id = "hw3",
+            subject = "Фізика",
+            task = "Читати §18, розв'язати задачу №3 зі збірника задач.",
+            dueDate = baseDate.plusDays(1),
+            isCompleted = false,
+            teacher = "Бойко В. П.",
+        ),
+        HomeworkItem(
+            id = "hw4",
+            subject = "Англійська мова",
+            task = "Student's Book: Ex. 4 p. 56. Вивчити нові слова з теми Environment.",
+            dueDate = baseDate.plusDays(1),
+            isCompleted = false,
+            teacher = "Smith J.",
+        ),
+        HomeworkItem(
+            id = "hw5",
+            subject = "Українська література",
+            task = "Вивчити напам'ять «Заповіт» Т.Г. Шевченка.",
+            dueDate = baseDate.plusDays(2),
+            isCompleted = false,
+            teacher = "Шевченко Т. Г.",
+        ),
+    )
+}
