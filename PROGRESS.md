@@ -1,6 +1,6 @@
 # PROGRESS — School Today (переписування на Kotlin + Compose)
 
-Останнє оновлення: 2026-11-14
+Останнє оновлення: 2026-11-15
 
 ## Як відновлювати роботу
 
@@ -38,7 +38,7 @@
 | 1 | Каркас проєкту: Gradle KTS, version catalog, Compose, навігація, тема | **готово** |
 | 2 | Дизайн-система: типографіка, відступи, компоненти, світла/темна тема | **готово** |
 | 3 | Екрани на статичних даних: розклад, оцінки, ДЗ, профіль, вхід | **готово** |
-| 4 | Шар даних: моделі, репозиторії за інтерфейсами, кеш на диску, ViewModel | не розпочато |
+| 4 | Шар даних: моделі, репозиторії за інтерфейсами, кеш на диску, ViewModel | **готово** |
 | 5 | Мережа й вхід: HttpURLConnection + cookie-сесія, `/api/Auth`, 2FA | не розпочато |
 | 6 | Продуктивність: ключі LazyColumn, стабільні моделі, baseline profile | не розпочато |
 | 7 | Полірування: анімації, splash, іконка, локалізація uk | не розпочато |
@@ -200,8 +200,35 @@ compileSdk 35, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.12.01, Gradle 8.11.1.
   тижнева смуга, перемикання семестрів, розгортання оцінок, фільтри ДЗ,
   двоетапний вхід, прихована панель і назад.
 
+## Що зроблено (етап 4 — шар даних)
+
+- **Інтерфейс** `data/repository/SchoolRepository.kt`: `profile()`, `weekSchedule()`,
+  `diaries()`, `homeworks()`, `setHomeworkCompleted()`. Екрани більше не знають,
+  звідки дані.
+- **Помилки як тип:** `data/DataError.kt` — `Network`, `Unauthorized`, `Unknown(detail)`
+  і `DataException`, яку кидають репозиторії; `Throwable.toDataError()` перекладає
+  будь-який виняток у причину. Шар даних не залежить від ресурсів Android.
+- **Демо-реалізація** `DemoSchoolRepository` + `data/demo/DemoData.kt` (колишній
+  `FakeRepository`). Навмисна затримка 250 мс, щоб стани завантаження були
+  справжніми; на етапі 5 її замінить мережа.
+- **ViewModel-и** (`ui/viewmodel/`): `CalendarViewModel`, `DiaryViewModel`,
+  `HomeworkViewModel` на `StateFlow` + `viewModelScope`. Уся логіка екрана
+  переїхала туди: вибір дня, фільтрація семестру з розрахунком середнього,
+  фільтри ДЗ, оптимістичне перемикання чекбокса з відкатом при помилці.
+- **DI без Hilt:** `data/AppContainer.kt` + `SchoolTodayApplication` +
+  `ui/AppViewModelProvider.kt` на `viewModelFactory`. Залежностей не додалось,
+  крім `androidx.lifecycle:lifecycle-runtime-compose` (для `collectAsStateWithLifecycle`).
+- **Стани екрана:** нові `LoadingState` і `LoadErrorCard` (`ui/components/LoadState.kt`)
+  з різними текстами для мережі, сесії та невідомої помилки + кнопка «Повторити».
+  Дані показуються одразу після першого завантаження, повторне не блимає індикатором.
+
 ## Наступний крок
 
-Етап 4 — шар даних: моделі вже є (`model/Models.kt`), далі репозиторії за
-інтерфейсами, кеш знімків на диску, `ViewModel` зі `StateFlow` і заміна
-`FakeRepository` на інтерфейси. Мережа — етап 5.
+Етап 5 — мережа й справжній вхід: клієнт на `HttpURLConnection` + `org.json`
+(нуль нових залежностей), cookie-сесія `.AspNetCore.Identity.Application`
+через `CookieManager`, `POST /api/Security/SignIn` з
+`UserSignInModel{LoginModel{Identifier,Token,TotpCode,LoginType}}`, 2FA
+(`TwoFactorRequired` / `TwoFactorMethod`), `api/Init/Initialize?culture=uk`,
+`api/User/GetUserData`, `api/Pupil/GetAllByUser`,
+`api/PupilDaybook/GetPupilDaybook` (розклад і ДЗ на день) та
+`api/Diary/GetPupilProgress` (оцінки за семестр).

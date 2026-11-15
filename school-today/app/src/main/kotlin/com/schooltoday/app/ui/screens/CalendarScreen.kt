@@ -24,22 +24,24 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
-import com.schooltoday.app.data.repository.FakeRepository
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.Lesson
+import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ChipTone
+import com.schooltoday.app.ui.components.LoadErrorCard
+import com.schooltoday.app.ui.components.LoadingState
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.theme.Spacing
+import com.schooltoday.app.ui.viewmodel.CalendarViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -47,13 +49,12 @@ import java.util.Locale
 private val ShortWeekdays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд")
 
 @Composable
-fun CalendarScreen(modifier: Modifier = Modifier) {
-    val week = FakeRepository.weekSchedule
-    var selected by rememberSaveable {
-        mutableIntStateOf(
-            week.indexOfFirst { it.date == LocalDate.now() }.takeIf { it >= 0 } ?: 0,
-        )
-    }
+fun CalendarScreen(
+    modifier: Modifier = Modifier,
+    viewModel: CalendarViewModel = viewModel(factory = AppViewModelProvider.Factory),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val error = state.error
 
     Column(modifier = modifier.fillMaxSize()) {
         Column(
@@ -67,16 +68,37 @@ fun CalendarScreen(modifier: Modifier = Modifier) {
                 title = stringResource(R.string.tab_calendar),
                 subtitle = stringResource(R.string.calendar_subtitle),
             )
-            WeekStrip(
-                week = week,
-                selectedIndex = selected,
-                onSelect = { selected = it },
-            )
+            if (state.days.isNotEmpty()) {
+                WeekStrip(
+                    week = state.days,
+                    selectedIndex = state.selectedIndex.coerceIn(0, state.days.lastIndex),
+                    onSelect = viewModel::selectDay,
+                )
+            }
         }
 
         Spacer(Modifier.height(Spacing.lg))
 
-        DayLessons(day = week[selected])
+        when {
+            state.isInitialLoading -> LoadingState()
+
+            error != null && state.days.isEmpty() -> LoadErrorCard(
+                error = error,
+                onRetry = viewModel::load,
+                modifier = Modifier.padding(horizontal = Spacing.screenHorizontal),
+            )
+
+            state.days.isEmpty() -> Text(
+                text = stringResource(R.string.calendar_no_lessons),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Spacing.screenHorizontal),
+            )
+
+            else -> DayLessons(
+                day = state.days[state.selectedIndex.coerceIn(0, state.days.lastIndex)],
+            )
+        }
     }
 }
 

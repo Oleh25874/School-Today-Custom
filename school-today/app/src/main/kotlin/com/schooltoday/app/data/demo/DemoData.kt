@@ -1,4 +1,4 @@
-package com.schooltoday.app.data.repository
+package com.schooltoday.app.data.demo
 
 import com.schooltoday.app.model.ChildInfo
 import com.schooltoday.app.model.DaySchedule
@@ -10,7 +10,7 @@ import com.schooltoday.app.model.MarkType
 import com.schooltoday.app.model.UserProfile
 import java.time.LocalDate
 
-object FakeRepository {
+class DemoData {
 
     val currentUser = UserProfile(
         id = "p_101",
@@ -26,7 +26,7 @@ object FakeRepository {
         selectedChildId = "c_1",
     )
 
-    private val baseDate: LocalDate = LocalDate.now()
+    val baseDate: LocalDate = LocalDate.now()
 
     val weekSchedule: List<DaySchedule> = listOf(
         DaySchedule(

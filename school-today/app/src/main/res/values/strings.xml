@@ -12,10 +12,19 @@
     <!-- Спільні дії -->
     <string name="action_sign_in">Увійти</string>
     <string name="action_back">Назад</string>
+    <string name="action_retry">Повторити</string>
     <string name="section_soon">«%1$s» — скоро</string>
     <string name="day_today">Сьогодні</string>
     <string name="day_tomorrow">Завтра</string>
     <string name="day_yesterday">Учора</string>
+
+    <!-- Помилки завантаження -->
+    <string name="error_network_title">Немає зв’язку</string>
+    <string name="error_network_body">Перевірте інтернет і спробуйте ще раз.</string>
+    <string name="error_session_title">Сесія завершилась</string>
+    <string name="error_session_body">Увійдіть у акаунт ще раз, щоб побачити дані.</string>
+    <string name="error_unknown_title">Щось пішло не так</string>
+    <string name="error_unknown_body">Не вдалося завантажити дані. Спробуйте ще раз.</string>
 
     <!-- Головна -->
     <string name="home_greeting">Привіт!</string>

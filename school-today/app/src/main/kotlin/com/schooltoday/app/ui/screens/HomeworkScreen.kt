@@ -18,54 +18,37 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
-import com.schooltoday.app.data.repository.FakeRepository
 import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.DetailTopBar
+import com.schooltoday.app.ui.components.LoadErrorCard
+import com.schooltoday.app.ui.components.LoadingState
 import com.schooltoday.app.ui.components.SectionHeader
 import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.theme.Spacing
+import com.schooltoday.app.ui.viewmodel.HomeworkFilter
+import com.schooltoday.app.ui.viewmodel.HomeworkViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-private enum class HomeworkFilter(val titleRes: Int) {
-    All(R.string.filter_all),
-    Active(R.string.filter_active),
-    Done(R.string.filter_done),
-}
 
 @Composable
 fun HomeworkScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: HomeworkViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
-    val items = remember {
-        mutableStateListOf<HomeworkItem>().apply { addAll(FakeRepository.homeworks) }
-    }
-    var filter by rememberSaveable { mutableStateOf(HomeworkFilter.All) }
-
-    val visible = items
-        .filter {
-            when (filter) {
-                HomeworkFilter.All -> true
-                HomeworkFilter.Active -> !it.isCompleted
-                HomeworkFilter.Done -> it.isCompleted
-            }
-        }
-        .sortedBy { it.dueDate }
-
-    val doneCount = items.count { it.isCompleted }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val error = state.error
 
     Column(modifier = modifier.fillMaxSize()) {
         DetailTopBar(
@@ -73,100 +56,107 @@ fun HomeworkScreen(
             onBack = onBack,
         )
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = Spacing.screenHorizontal,
-                end = Spacing.screenHorizontal,
-                bottom = Spacing.screenBottom,
-            ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text(
-                        text = stringResource(
-                            R.string.homework_done_of,
-                            doneCount,
-                            items.size,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    LinearProgressIndicator(
-                        progress = {
-                            if (items.isEmpty()) 0f else doneCount.toFloat() / items.size
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
+        when {
+            state.isLoading -> LoadingState()
 
-            item {
-                Row(
-                    modifier = Modifier.padding(vertical = Spacing.xs),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                ) {
-                    HomeworkFilter.entries.forEach { option ->
-                        FilterChip(
-                            selected = option == filter,
-                            onClick = { filter = option },
-                            label = {
-                                Text(
-                                    text = stringResource(option.titleRes),
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            },
+            error != null && state.items.isEmpty() -> LoadErrorCard(
+                error = error,
+                onRetry = viewModel::load,
+                modifier = Modifier
+                    .padding(horizontal = Spacing.screenHorizontal)
+                    .padding(top = Spacing.md),
+            )
+
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = Spacing.screenHorizontal,
+                    end = Spacing.screenHorizontal,
+                    bottom = Spacing.screenBottom,
+                ),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Text(
+                            text = stringResource(
+                                R.string.homework_done_of,
+                                state.doneCount,
+                                state.items.size,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LinearProgressIndicator(
+                            progress = { state.progress },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
-            }
 
-            if (visible.isEmpty()) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = Spacing.sm),
+                    Row(
+                        modifier = Modifier.padding(vertical = Spacing.xs),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     ) {
-                        Column(
-                            modifier = Modifier.padding(Spacing.lg),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.homework_empty_title),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = stringResource(R.string.homework_empty_body),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        HomeworkFilter.entries.forEach { option ->
+                            FilterChip(
+                                selected = option == state.filter,
+                                onClick = { viewModel.selectFilter(option) },
+                                label = {
+                                    Text(
+                                        text = stringResource(option.labelRes),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                },
                             )
                         }
                     }
                 }
-            } else {
-                visible.groupBy { it.dueDate }.forEach { (date, group) ->
-                    item(key = "header-$date") {
-                        SectionHeader(
-                            title = dayLabel(date),
-                            modifier = Modifier.padding(top = Spacing.sm),
-                        )
+
+                if (state.visible.isEmpty()) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = Spacing.sm),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(Spacing.lg),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.homework_empty_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = stringResource(R.string.homework_empty_body),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
-                    items(group, key = { it.id }) { homework ->
-                        HomeworkCard(
-                            homework = homework,
-                            onToggle = { checked ->
-                                val index = items.indexOfFirst { it.id == homework.id }
-                                if (index >= 0) {
-                                    items[index] = items[index].copy(isCompleted = checked)
-                                }
-                            },
-                        )
+                } else {
+                    state.visible.groupBy { it.dueDate }.forEach { (date, group) ->
+                        item(key = "header-$date") {
+                            SectionHeader(
+                                title = dayLabel(date),
+                                modifier = Modifier.padding(top = Spacing.sm),
+                            )
+                        }
+                        items(group, key = { it.id }) { homework ->
+                            HomeworkCard(
+                                homework = homework,
+                                onToggle = { checked ->
+                                    viewModel.toggleCompleted(homework.id, checked)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -233,7 +223,7 @@ private fun HomeworkCard(
                     if (homework.isCompleted) {
                         StatusChip(
                             text = stringResource(R.string.homework_completed),
-                            tone = com.schooltoday.app.ui.components.ChipTone.Success,
+                            tone = ChipTone.Success,
                         )
                     }
                 }

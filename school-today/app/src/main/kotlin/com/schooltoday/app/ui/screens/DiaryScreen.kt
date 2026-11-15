@@ -27,21 +27,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
-import com.schooltoday.app.data.repository.FakeRepository
 import com.schooltoday.app.model.DisciplineDiary
 import com.schooltoday.app.model.MarkEntry
 import com.schooltoday.app.model.Period
+import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.DetailTopBar
+import com.schooltoday.app.ui.components.LoadErrorCard
+import com.schooltoday.app.ui.components.LoadingState
 import com.schooltoday.app.ui.components.MarkBadge
 import com.schooltoday.app.ui.components.MarkTone
 import com.schooltoday.app.ui.components.ScreenHeader
@@ -49,26 +50,19 @@ import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.components.markToneOf
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.util.ukPlural
-import java.time.LocalDate
+import com.schooltoday.app.ui.viewmodel.DiaryViewModel
+import com.schooltoday.app.ui.viewmodel.averageToneValue
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.roundToInt
 
 @Composable
 fun DiaryScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: DiaryViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
-    var period by rememberSaveable { mutableStateOf(Period.FirstSemester) }
-    var expandedId by rememberSaveable { mutableStateOf(-1) }
-
-    val visible = FakeRepository.diaries
-        .map { diary -> diary.copy(marks = diary.marks.filter { inPeriod(it.date, period) }) }
-        .filter { it.marks.isNotEmpty() }
-
-    val allMarks = visible.flatMap { it.marks }.mapNotNull { it.value.toIntOrNull() }
-    val average = if (allMarks.isEmpty()) 0.0 else allMarks.average()
-    val missed = visible.sumOf { it.missedLessons }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val error = state.error
 
     Column(modifier = modifier.fillMaxSize()) {
         DetailTopBar(
@@ -76,90 +70,87 @@ fun DiaryScreen(
             onBack = onBack,
         )
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = Spacing.screenHorizontal,
-                end = Spacing.screenHorizontal,
-                top = Spacing.sm,
-                bottom = Spacing.screenBottom,
-            ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            item {
-                ScreenHeader(
-                    title = stringResource(R.string.tab_study),
-                    subtitle = stringResource(R.string.diary_subtitle),
-                )
-            }
+        when {
+            state.isLoading -> LoadingState()
 
-            item {
-                PeriodSelector(
-                    selected = period,
-                    onSelect = { period = it },
-                )
-            }
+            error != null && state.subjects.isEmpty() -> LoadErrorCard(
+                error = error,
+                onRetry = viewModel::load,
+                modifier = Modifier
+                    .padding(horizontal = Spacing.screenHorizontal)
+                    .padding(top = Spacing.md),
+            )
 
-            item {
-                SummaryCard(
-                    average = String.format(Locale.forLanguageTag("uk"), "%.1f", average),
-                    marksCount = allMarks.size,
-                    missedCount = missed,
-                )
-            }
-
-            if (visible.isEmpty()) {
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = Spacing.screenHorizontal,
+                    end = Spacing.screenHorizontal,
+                    top = Spacing.sm,
+                    bottom = Spacing.screenBottom,
+                ),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = Spacing.sm),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(Spacing.lg),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    ScreenHeader(
+                        title = stringResource(R.string.tab_study),
+                        subtitle = stringResource(R.string.diary_subtitle),
+                    )
+                }
+
+                item {
+                    PeriodSelector(
+                        selected = state.period,
+                        onSelect = viewModel::selectPeriod,
+                    )
+                }
+
+                item {
+                    SummaryCard(
+                        average = state.averageLabel,
+                        marksCount = state.marksCount,
+                        missedCount = state.missedCount,
+                    )
+                }
+
+                if (state.subjects.isEmpty()) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = Spacing.sm),
                         ) {
-                            Text(
-                                text = stringResource(R.string.diary_period_empty_title),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = stringResource(R.string.diary_period_empty_body),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Column(
+                                modifier = Modifier.padding(Spacing.lg),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.diary_period_empty_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = stringResource(R.string.diary_period_empty_body),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
-                }
-            } else {
-                items(visible, key = { it.id }) { diary ->
-                    SubjectCard(
-                        diary = diary,
-                        expanded = expandedId == diary.id,
-                        onToggle = {
-                            expandedId = if (expandedId == diary.id) -1 else diary.id
-                        },
-                    )
+                } else {
+                    items(state.subjects, key = { it.id }) { diary ->
+                        SubjectCard(
+                            diary = diary,
+                            expanded = state.expandedId == diary.id,
+                            onToggle = { viewModel.toggleSubject(diary.id) },
+                        )
+                    }
                 }
             }
         }
-    }
-}
-
-private fun inPeriod(date: LocalDate, period: Period): Boolean {
-    val year = LocalDate.now().year
-    return when (period) {
-        Period.FirstSemester -> !date.isBefore(LocalDate.of(year, 9, 1)) &&
-            !date.isAfter(LocalDate.of(year, 12, 31))
-
-        Period.SecondSemester -> !date.isBefore(LocalDate.of(year, 1, 1)) &&
-            !date.isAfter(LocalDate.of(year, 5, 31))
-
-        Period.Year -> true
     }
 }
 
@@ -253,14 +244,16 @@ private fun SubjectCard(
     expanded: Boolean,
     onToggle: () -> Unit,
 ) {
-    val numeric = diary.marks.mapNotNull { it.value.toIntOrNull() }
-    val average = if (numeric.isEmpty()) "—" else {
-        String.format(Locale.forLanguageTag("uk"), "%.1f", numeric.average())
-    }
-    val averageTone = if (numeric.isEmpty()) {
-        MarkTone.Missing
+    val averageValue = diary.averageToneValue()
+    val averageTone = if (averageValue == null) MarkTone.Missing else markToneOf(averageValue)
+    val averageLabel = if (averageValue == null) {
+        "—"
     } else {
-        markToneOf(numeric.average().roundToInt().toString())
+        String.format(
+            Locale.forLanguageTag("uk"),
+            "%.1f",
+            diary.marks.mapNotNull { it.value.toIntOrNull() }.average(),
+        )
     }
 
     Card(
@@ -297,7 +290,7 @@ private fun SubjectCard(
                         tone = ChipTone.Warning,
                     )
                 }
-                MarkBadge(value = average, tone = averageTone)
+                MarkBadge(value = averageLabel, tone = averageTone)
                 Icon(
                     imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                     contentDescription = null,
