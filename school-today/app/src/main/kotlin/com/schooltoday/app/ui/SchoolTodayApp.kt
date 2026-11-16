@@ -215,7 +215,9 @@ fun SchoolTodayApp() {
                     )
                 }
                 composable(Destination.Class.route) {
-                    ClassScreen()
+                    ClassScreen(
+                        onSignIn = { navController.navigate(Routes.Login) },
+                    )
                 }
                 composable(Destination.Profile.route) {
                     ProfileScreen(

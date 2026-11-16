@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.schooltoday.app.SchoolTodayApplication
 import com.schooltoday.app.ui.viewmodel.CalendarViewModel
+import com.schooltoday.app.ui.viewmodel.ClassViewModel
 import com.schooltoday.app.ui.viewmodel.DiaryViewModel
 import com.schooltoday.app.ui.viewmodel.HomeViewModel
 import com.schooltoday.app.ui.viewmodel.HomeworkViewModel
@@ -20,6 +21,7 @@ object AppViewModelProvider {
 
     val Factory = viewModelFactory {
         initializer { CalendarViewModel(container()) }
+        initializer { ClassViewModel(container()) }
         initializer { DiaryViewModel(container()) }
         initializer { HomeworkViewModel(container()) }
         initializer { ProfileViewModel(container()) }

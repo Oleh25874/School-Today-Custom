@@ -98,3 +98,20 @@ data class HomeworkItem(
     val teacher: String,
     val isCompleted: Boolean = false,
 )
+
+/** Однокласник у списку класу. */
+@Immutable
+data class Classmate(
+    val id: Int,
+    val name: String,
+    /** Дитина цього акаунта — її підсвічуємо в списку. */
+    val isMine: Boolean = false,
+)
+
+/** Клас, у якому навчається обрана дитина. */
+@Immutable
+data class SchoolClass(
+    val id: Int,
+    val name: String,
+    val pupils: List<Classmate>,
+)

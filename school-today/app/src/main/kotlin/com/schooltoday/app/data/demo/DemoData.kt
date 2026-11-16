@@ -7,6 +7,8 @@ import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
 import com.schooltoday.app.model.StudyPeriod
+import com.schooltoday.app.model.Classmate
+import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
 import java.time.LocalDate
 
@@ -24,6 +26,32 @@ class DemoData {
             ChildInfo("c_2", "Софія Мельник", "3-А клас", "Ліцей №157 м. Києва"),
         ),
         selectedChildId = "c_1",
+    )
+
+    /** Клас обраної дитини: демо-список для екрана «Клас». */
+    val schoolClass = SchoolClass(
+        id = 7,
+        name = "7-Б клас",
+        pupils = listOf(
+            Classmate(101, "Максим Мельник", isMine = true),
+            Classmate(102, "Аліна Бондаренко"),
+            Classmate(103, "Артем Василенко"),
+            Classmate(104, "Вікторія Гаврилюк"),
+            Classmate(105, "Данило Гончар"),
+            Classmate(106, "Єва Гриценко"),
+            Classmate(107, "Ілля Демченко"),
+            Classmate(108, "Каміла Захарченко"),
+            Classmate(109, "Кирило Іваненко"),
+            Classmate(110, "Ліліана Ковальчук"),
+            Classmate(111, "Марко Кравченко"),
+            Classmate(112, "Мілана Лисенко"),
+            Classmate(113, "Назар Марченко"),
+            Classmate(114, "Олександра Мельник"),
+            Classmate(115, "Петро Олійник"),
+            Classmate(116, "Софія Павленко"),
+            Classmate(117, "Тимур Романюк"),
+            Classmate(118, "Юлія Савченко"),
+        ),
     )
 
     val baseDate: LocalDate = LocalDate.now()

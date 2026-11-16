@@ -5,6 +5,7 @@ import com.schooltoday.app.data.DataException
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
 
 /**
@@ -25,6 +26,8 @@ class GuestSchoolRepository : SchoolRepository {
     override suspend fun diaries(): DiarySnapshot = notSignedIn()
 
     override suspend fun homeworks(): List<HomeworkItem> = notSignedIn()
+
+    override suspend fun schoolClass(): SchoolClass? = notSignedIn()
 
     override suspend fun setHomeworkCompleted(id: String, completed: Boolean) = notSignedIn()
 }

@@ -87,8 +87,13 @@
     <string name="homework_completed">Готово</string>
 
     <!-- Клас -->
-    <string name="class_empty_title">Клас</string>
-    <string name="class_empty_body">Однокласники, класна стіна та оголошення для класу.</string>
+    <string name="class_subtitle">Однокласники</string>
+    <string name="class_empty_body">Учнів у класі не знайдено. Можливо, школа ще не додала список.</string>
+    <string name="class_count">%1$d %2$s</string>
+    <string name="class_pupils_one">учень</string>
+    <string name="class_pupils_few">учні</string>
+    <string name="class_pupils_many">учнів</string>
+    <string name="class_my_child">Моя дитина</string>
 
     <!-- Профіль -->
     <string name="profile_guest_name">Гість</string>

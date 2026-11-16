@@ -1,10 +1,12 @@
 package com.schooltoday.app.data.remote
 
+import com.schooltoday.app.model.Classmate
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.DisciplineDiary
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
+import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.StudyPeriod
 import org.json.JSONObject
 import java.time.LocalDate
@@ -100,12 +102,35 @@ class SchoolApi(private val client: ApiClient) {
      * Діти (або сам учень), доступні цьому акаунту.
      * Повертає плаский список — групи класів нам не потрібні.
      */
-    suspend fun pupils(): List<RemotePupil> {
+    suspend fun pupils(): List<RemotePupil> =
+        pupilGroups(includeAllPupils = false).flatMap { it.pupils }
+
+    /**
+     * Клас обраної дитини разом з однокласниками. `includeAllPupil=true` —
+     * саме так старий застосунок відкривав екран «Клас» (PupilClassViewModel).
+     * Якщо дитину не знайдено в жодній групі, беремо перший клас.
+     */
+    suspend fun schoolClass(pupilId: Int?): SchoolClass? {
+        val groups = pupilGroups(includeAllPupils = true)
+        val group = groups.firstOrNull { group ->
+            pupilId != null && group.pupils.any { it.id == pupilId }
+        } ?: groups.firstOrNull() ?: return null
+
+        return SchoolClass(
+            id = group.id,
+            name = group.name,
+            pupils = group.pupils.map { Classmate(id = it.id, name = it.name) },
+        )
+    }
+
+    private suspend fun pupilGroups(includeAllPupils: Boolean): List<RemotePupilGroup> {
         val response = JSONObject(
             client.get(
                 "api/Pupil/GetAllByUser",
-                // false = лише діти цього акаунта; true віддав би весь клас.
-                mapOf("includeAllPupil" to "false", "type" to "0"),
+                mapOf(
+                    "includeAllPupil" to includeAllPupils.toString(),
+                    "type" to "0",
+                ),
                 ttlMs = CACHE_TTL_MS,
             ).orEmpty(),
         )
@@ -116,16 +141,23 @@ class SchoolApi(private val client: ApiClient) {
             response.unwrapArray()
         }
 
-        return groups.flatMap { group ->
-            val className = group.string("Name").orEmpty()
-            group.array("PupilList").objects().map { pupil ->
+        return groups.mapNotNull { group ->
+            val className = group.string("Name", "ClassName").orEmpty()
+            val pupils = group.array("PupilList").objects().mapNotNull { pupil ->
+                val id = pupil.int("ID", "Id") ?: return@mapNotNull null
+                if (id == 0) return@mapNotNull null
                 RemotePupil(
-                    id = pupil.int("ID", "Id") ?: 0,
+                    id = id,
                     name = pupil.string("FullName", "Name").orEmpty(),
                     className = pupil.string("ClassName") ?: className,
                 )
             }
-        }.filter { it.id != 0 }
+            RemotePupilGroup(
+                id = group.int("ClassID", "Id") ?: 0,
+                name = className,
+                pupils = pupils,
+            )
+        }
     }
 
     /** Уроки одного дня: тема, кабінет, вчитель, домашнє завдання. */
@@ -263,6 +295,13 @@ data class RemotePupil(
     val id: Int,
     val name: String,
     val className: String,
+)
+
+/** Група з `GetAllByUser`: клас і його учні. */
+internal data class RemotePupilGroup(
+    val id: Int,
+    val name: String,
+    val pupils: List<RemotePupil>,
 )
 
 /** .NET віддає `TimeSpan` як "08:30:00" (інколи з днями), беремо години й хвилини. */

@@ -8,6 +8,7 @@ import com.schooltoday.app.data.remote.UkrainianWeekdays
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -79,6 +80,18 @@ class RemoteSchoolRepository(
     override suspend fun diaries(): DiarySnapshot {
         val pupilId = requirePupilId()
         return api.progress(pupilId)
+    }
+
+    override suspend fun schoolClass(): SchoolClass? {
+        val session = requireSession()
+        val schoolClass = api.schoolClass(session.selectedPupil?.id)
+            ?: return null
+        val ownPupilIds = session.pupils.mapTo(HashSet()) { it.id }
+        return schoolClass.copy(
+            pupils = schoolClass.pupils.map { pupil ->
+                pupil.copy(isMine = pupil.id in ownPupilIds)
+            },
+        )
     }
 
     override suspend fun homeworks(): List<HomeworkItem> {
