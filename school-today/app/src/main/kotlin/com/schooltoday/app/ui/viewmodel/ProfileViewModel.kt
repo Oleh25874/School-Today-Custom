@@ -34,6 +34,8 @@ class ProfileViewModel(container: AppContainer) : SessionAwareViewModel(containe
             _state.value = ProfileUiState()
             return
         }
+        // Об'єднуємо поточний стан з новою сесією, щоб не втратити profile,
+        // якщо він вже завантажений.
         _state.value = _state.value.copy(session = session, isLoading = true, error = null)
         launchData {
             try {

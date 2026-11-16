@@ -105,6 +105,7 @@ class ApiClient(
             storeCookies(connection)
 
             val code = connection.responseCode
+            println("[ApiClient] $method $url -> HTTP $code")
             when {
                 code in 200..299 -> return readBody(connection)
 
@@ -113,6 +114,7 @@ class ApiClient(
 
                 else -> {
                     val text = runCatching { readBody(connection) }.getOrNull()
+                    println("[ApiClient] $method $url error body: $text")
                     val message = runCatching { JSONObject(text.orEmpty()) }
                         .getOrNull()
                         ?.apiMessage()

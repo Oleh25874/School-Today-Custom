@@ -25,6 +25,7 @@ import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.SchoolReport
 import com.schooltoday.app.model.StudyPeriod
+import com.schooltoday.app.data.local.DeviceIdStore
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalTime
@@ -45,17 +46,22 @@ enum class TwoFactorMethod { Email, Authenticator, Unknown }
  * з декомпільованого `SchoolApp.dll` (див. `docs/legacy-api.md`), тому розбір
  * навмисно терпимий: невідомі поля ігноруються, відсутні дають null.
  */
-class SchoolApi(private val client: ApiClient) {
+class SchoolApi(
+    private val client: ApiClient,
+    private val deviceIds: DeviceIdStore,
+) {
 
     /** Сервер ставить culture-cookie, без нього частина назв приходить англійською. */
     suspend fun initialize() {
-        runCatching { client.postParams("api/Init/Initialize", mapOf("culture" to "uk")) }
+        val initResp = client.postParams("api/Init/Initialize", mapOf("culture" to "uk"))
+        println("[SchoolApi] Initialize response: $initResp")
     }
 
     suspend fun signIn(
         identifier: String,
         password: String,
         code: String? = null,
+        locationId: Int? = null,
     ): SignInOutcome {
         val loginModel = JSONObject()
             .put("LoginType", 0)
@@ -65,15 +71,22 @@ class SchoolApi(private val client: ApiClient) {
 
         val body = JSONObject()
             .put("LoginModel", loginModel)
+            .put("DeviceId", deviceIds.deviceId)
+            .put("OSDeviceId", deviceIds.osDeviceId)
+            .put("NativePushToken", "")
+            .put("NativePushEnvironment", "")
+            .put("SupportsNativePush", true)
             .put("Locale", "uk")
             .put("Platform", "Android")
             .put("AppVersion", "1.0.0")
             .put("AppID", APP_ID)
-            .put("SupportsNativePush", false)
+        if (locationId != null) body.put("LocationID", locationId)
 
         val response = JSONObject(client.post("api/Security/SignIn", body).orEmpty())
+        println("[SchoolApi] SignIn response: $response")
         val result = response.unwrap()
         val message = result.apiMessage() ?: response.apiMessage()
+        println("[SchoolApi] SignIn result: $result, message: $message")
 
         if (result.bool("TwoFactorRequired") == true) {
             val method = when (result.string("TwoFactorMethod")?.lowercase(Locale.ROOT)) {
@@ -84,12 +97,17 @@ class SchoolApi(private val client: ApiClient) {
             return SignInOutcome.NeedsCode(method)
         }
 
+        // Тимчасова помилка сервера (наприклад, перевантаження або блокування пристрою)
+        if (result.bool("TemporaryFailure") == true) {
+            return SignInOutcome.Rejected("Сервер тимчасово недоступний, спробуйте пізніше.")
+        }
+
         val userId = result.string("UserId")
         val success = result.bool("Success") ?: (userId != null)
         return if (success && userId != null) {
             SignInOutcome.Success(userId)
         } else {
-            SignInOutcome.Rejected(message)
+            SignInOutcome.Rejected(message ?: "Невідома помилка входу")
         }
     }
 

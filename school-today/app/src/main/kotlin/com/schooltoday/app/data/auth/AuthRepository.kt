@@ -37,6 +37,8 @@ class AuthRepository(
     suspend fun restore(): Session? {
         val stored = _session.value ?: return null
         return try {
+            // Культурна cookie потрібна, щоб поля приходили українською.
+            api.initialize()
             val user = api.user(stored.userId)
             if (user == null) {
                 clear()
@@ -64,9 +66,10 @@ class AuthRepository(
         identifier: String,
         password: String,
         code: String? = null,
+        locationId: Int? = null,
     ): AuthResult = try {
         api.initialize()
-        when (val outcome = api.signIn(identifier, password, code)) {
+        when (val outcome = api.signIn(identifier, password, code, locationId)) {
             is SignInOutcome.NeedsCode -> AuthResult.CodeRequired(outcome.method)
 
             is SignInOutcome.Rejected -> AuthResult.Failed(

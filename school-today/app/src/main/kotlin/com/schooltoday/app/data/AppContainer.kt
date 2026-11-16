@@ -5,6 +5,7 @@ import com.schooltoday.app.BuildConfig
 import com.schooltoday.app.data.auth.AuthRepository
 import com.schooltoday.app.data.auth.SessionStore
 import com.schooltoday.app.data.local.CookieJar
+import com.schooltoday.app.data.local.DeviceIdStore
 import com.schooltoday.app.data.local.JsonCache
 import com.schooltoday.app.data.remote.ApiClient
 import com.schooltoday.app.data.remote.SchoolApi
@@ -29,7 +30,11 @@ class AppContainer(context: Context) {
 
     private val cache = JsonCache(appContext)
     private val cookies = CookieJar(appContext)
-    private val api = SchoolApi(ApiClient(cache = cache, cookies = cookies))
+    private val deviceIds = DeviceIdStore(appContext)
+    private val api = SchoolApi(
+        ApiClient(cache = cache, cookies = cookies),
+        deviceIds = deviceIds,
+    )
 
     val sessionStore = SessionStore(appContext)
     val auth = AuthRepository(
