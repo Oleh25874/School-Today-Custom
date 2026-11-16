@@ -2,15 +2,20 @@ package com.schooltoday.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,6 +33,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import android.util.Log
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -39,12 +46,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
 import com.schooltoday.app.data.remote.TwoFactorMethod
+import com.schooltoday.app.model.School
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.LoginStep
 import com.schooltoday.app.ui.viewmodel.LoginViewModel
+
+/** Демо-школи ( поки немає окремого API списку шкіл ). */
+private val DemoSchools = listOf(
+    School(id = 1, name = "Фізико-математичний ліцей", region = "Львів"),
+    School(id = 2, name = "Львівська приватна гімназія-ліцей", region = "Львів"),
+    School(id = 3, name = "Одеська гімназія №1", region = "Одеса"),
+    School(id = 4, name = "Київська спецшкола №201", region = "Київ"),
+)
 
 @Composable
 fun LoginScreen(
@@ -55,6 +71,8 @@ fun LoginScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    var showSchools by rememberSaveable { mutableStateOf(false) }
+    var showRegions by rememberSaveable { mutableStateOf(false) }
 
     val emailValid = state.email.contains("@") && state.email.contains(".")
     val passwordValid = state.password.length >= 6
@@ -86,19 +104,41 @@ fun LoginScreen(
                 subtitle = stringResource(R.string.login_subtitle),
             )
 
+            // Вибір школи (як у старому додатку)
+            SchoolSelector(
+                selected = state.selectedSchool,
+                onSelect = { viewModel.setSchool(it); showSchools = false },
+                onOpen = { showSchools = true },
+                isOpen = showSchools,
+                onClose = { showSchools = false },
+            )
+
+            // Вибір регіону
+            RegionSelector(
+                selected = state.selectedRegion,
+                onSelect = { viewModel.setRegion(it); showRegions = false },
+                onOpen = { showRegions = true },
+                isOpen = showRegions,
+                onClose = { showRegions = false },
+            )
+
+            val errorText = state.error?.let { messageFor(it, state.errorMessage) }
+
             when (state.step) {
                 LoginStep.Credentials -> CredentialsForm(
                     email = state.email,
-                    onEmailChange = viewModel::setEmail,
+                    onEmailChange = { viewModel.setEmail(it) },
                     password = state.password,
-                    onPasswordChange = viewModel::setPassword,
+                    onPasswordChange = { viewModel.setPassword(it) },
                     passwordVisible = passwordVisible,
                     onTogglePasswordVisibility = { passwordVisible = !passwordVisible },
                     emailValid = emailValid,
                     passwordValid = passwordValid,
                     isLoading = state.isLoading,
-                    errorText = state.error?.let { messageFor(it, state.errorMessage) },
-                    onSubmit = viewModel::submit,
+                    errorText = errorText,
+                    rememberMe = state.rememberMe,
+                    onRememberMeChange = viewModel::setRememberMe,
+                    onSubmit = { viewModel.submit() },
                 )
 
                 LoginStep.Code -> CodeForm(
@@ -107,13 +147,15 @@ fun LoginScreen(
                     codeValid = codeValid,
                     method = state.codeMethod,
                     isLoading = state.isLoading,
-                    errorText = state.error?.let { messageFor(it, state.errorMessage) },
-                    onConfirm = viewModel::submit,
-                    onBackToCredentials = viewModel::backToCredentials,
+                    errorText = errorText,
+                    onConfirm = { viewModel.submit() },
+                    onBackToCredentials = { viewModel.backToCredentials() },
                 )
 
                 LoginStep.Done -> Unit
             }
+
+            RegisterFooter()
 
             Card(
                 colors = CardDefaults.cardColors(
@@ -134,6 +176,145 @@ fun LoginScreen(
                         text = stringResource(R.string.login_hint_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Рядок вибору школи з розкривним списком. */
+@Composable
+private fun SchoolSelector(
+    selected: School?,
+    onSelect: (School) -> Unit,
+    onOpen: () -> Unit,
+    isOpen: Boolean,
+    onClose: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.login_school),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 8.dp),
+        )
+        Text(
+            text = selected?.name ?: stringResource(R.string.login_select_school),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onOpen) {
+            Text(
+                text = "▼",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+
+    if (isOpen) {
+        SchoolDropdown(onSelect = onSelect, onClose = onClose)
+    }
+}
+
+/** Розкривний список шкіл. */
+@Composable
+private fun SchoolDropdown(
+    onSelect: (School) -> Unit,
+    onClose: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+        ),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+    ) {
+        LazyColumn(modifier = Modifier.fillMaxWidth()) {
+            items(DemoSchools, key = { it.id }) { school ->
+                TextButton(
+                    onClick = { onSelect(school) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = school.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Рядок вибору регіону з розкривним списком. */
+@Composable
+private fun RegionSelector(
+    selected: String?,
+    onSelect: (String) -> Unit,
+    onOpen: () -> Unit,
+    isOpen: Boolean,
+    onClose: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.login_region),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 8.dp),
+        )
+        Text(
+            text = selected ?: stringResource(R.string.login_select_region),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onOpen) {
+            Text(
+                text = "▼",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+
+    if (isOpen) {
+        RegionDropdown(onSelect = onSelect, onClose = onClose)
+    }
+}
+
+/** Розкривний список регіонів. */
+@Composable
+private fun RegionDropdown(
+    onSelect: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    val regions = listOf("Львів", "Київ", "Одеса", "Дніпро", "Харків")
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+        ),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+    ) {
+        LazyColumn(modifier = Modifier.fillMaxWidth()) {
+            items(regions, key = { it }) { region ->
+                TextButton(
+                    onClick = { onSelect(region) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = region,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
@@ -167,6 +348,8 @@ private fun CredentialsForm(
     passwordValid: Boolean,
     isLoading: Boolean,
     errorText: String?,
+    rememberMe: Boolean,
+    onRememberMeChange: (Boolean) -> Unit,
     onSubmit: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -229,8 +412,33 @@ private fun CredentialsForm(
             ErrorText(errorText)
         }
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            androidx.compose.material3.Checkbox(
+                checked = rememberMe,
+                onCheckedChange = onRememberMeChange,
+            )
+            Text(
+                text = stringResource(R.string.login_remember_me),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            TextButton(
+                onClick = { /* TODO: forgot password */ },
+                enabled = !isLoading,
+            ) {
+                Text(stringResource(R.string.login_forgot_password))
+            }
+        }
+
         Button(
-            onClick = onSubmit,
+            onClick = {
+                Log.d("LoginScreen", "Sign-in button clicked, emailValid=$emailValid, passwordValid=$passwordValid, isLoading=$isLoading")
+                onSubmit()
+            },
             enabled = emailValid && passwordValid && !isLoading,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -241,7 +449,7 @@ private fun CredentialsForm(
                     color = MaterialTheme.colorScheme.onPrimary,
                 )
             } else {
-                Text(stringResource(R.string.login_next))
+                Text(stringResource(R.string.login_sign_in))
             }
         }
     }
@@ -323,4 +531,27 @@ private fun ErrorText(text: String) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error,
     )
+}
+
+/** Заглушка «Немає облікового запису?» + реєстрація. */
+@Composable
+private fun RegisterFooter(
+    onRegister: () -> Unit = {},
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.login_no_account),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(
+            onClick = onRegister,
+        ) {
+            Text(stringResource(R.string.login_register))
+        }
+    }
 }

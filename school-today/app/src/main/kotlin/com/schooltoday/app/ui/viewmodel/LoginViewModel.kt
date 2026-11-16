@@ -1,11 +1,13 @@
 package com.schooltoday.app.ui.viewmodel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.auth.AuthRepository
 import com.schooltoday.app.data.auth.AuthResult
 import com.schooltoday.app.data.remote.TwoFactorMethod
+import com.schooltoday.app.model.School
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +25,9 @@ data class LoginUiState(
     val isLoading: Boolean = false,
     val error: DataError? = null,
     val errorMessage: String? = null,
+    val selectedSchool: School? = null,
+    val selectedRegion: String? = null,
+    val rememberMe: Boolean = false,
 )
 
 /**
@@ -52,8 +57,33 @@ class LoginViewModel(
         )
     }
 
+    fun setSchool(school: School?) {
+        _state.value = _state.value.copy(
+            selectedSchool = school,
+            error = null,
+            errorMessage = null,
+        )
+    }
+
+    fun setRegion(region: String?) {
+        _state.value = _state.value.copy(
+            selectedRegion = region,
+            error = null,
+            errorMessage = null,
+        )
+    }
+
+    fun setRememberMe(value: Boolean) {
+        _state.value = _state.value.copy(
+            rememberMe = value,
+            error = null,
+            errorMessage = null,
+        )
+    }
+
     fun submit() {
         val state = _state.value
+        Log.d("LoginViewModel", "submit called, email=${state.email}, password.length=${state.password.length}, step=${state.step}, isLoading=${state.isLoading}")
         if (state.isLoading) return
 
         val identifier = state.email.trim()
@@ -62,7 +92,7 @@ class LoginViewModel(
 
         viewModelScope.launch {
             _state.value = state.copy(isLoading = true, error = null, errorMessage = null)
-            when (val result = auth.signIn(identifier, password, code)) {
+            when (val result = auth.signIn(identifier, password, code, state.selectedSchool?.id)) {
                 is AuthResult.SignedIn -> _state.value = _state.value.copy(
                     step = LoginStep.Done,
                     isLoading = false,

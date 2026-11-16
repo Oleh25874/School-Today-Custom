@@ -16,6 +16,14 @@ data class ChatSummary(
     val participants: Int = 1,
 )
 
+/** Школа для вибору перед вхідом. */
+@Immutable
+data class School(
+    val id: Int,
+    val name: String,
+    val region: String,
+)
+
 /** Повідомлення в чаті. */
 @Immutable
 data class ChatMessage(
