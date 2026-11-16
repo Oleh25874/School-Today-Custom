@@ -12,16 +12,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import com.schooltoday.app.model.StudyPeriod
+import com.schooltoday.app.model.NamedPeriod
 import com.schooltoday.app.ui.theme.Spacing
 
 /**
- * Перемикач семестрів. Одна й та сама стрічка для щоденника й успішності —
- * так користувач не має згадувати, де який перемикач.
+ * Перемикач семестрів. Одна й та сама стрічка для щоденника, успішності
+ * й відвідуваності — так користувач не має згадувати, де який перемикач.
  */
 @Composable
 fun PeriodSelector(
-    periods: List<StudyPeriod>,
+    periods: List<NamedPeriod>,
     selectedId: Int?,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,

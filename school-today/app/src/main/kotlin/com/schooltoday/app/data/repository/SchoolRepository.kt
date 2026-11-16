@@ -1,9 +1,11 @@
 package com.schooltoday.app.data.repository
 
+import com.schooltoday.app.model.AttendanceSnapshot
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.ReportsSnapshot
 import com.schooltoday.app.model.RewardsSnapshot
 import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
@@ -41,6 +43,12 @@ interface SchoolRepository {
 
     /** Повідомлення класної стіни, найновіші першими. */
     suspend fun classMessages(): List<ClassMessage>
+
+    /** Відвідуваність обраної дитини за весь період. */
+    suspend fun attendance(): AttendanceSnapshot
+
+    /** Табелі, довідки й зауваження школи. */
+    suspend fun reports(): ReportsSnapshot
 
     /** Позначка «виконано» (поки що локальна — запису на сервер ще немає). */
     suspend fun setHomeworkCompleted(id: String, completed: Boolean)

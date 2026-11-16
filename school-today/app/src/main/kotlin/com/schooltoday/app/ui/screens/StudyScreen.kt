@@ -43,7 +43,7 @@ enum class StudySection(
     Tests(R.string.study_tests, Icons.Outlined.Quiz, null),
     Courses(R.string.study_courses, Icons.Outlined.School, null),
     Progress(R.string.study_progress, Icons.Outlined.Insights, Routes.Progress),
-    Certificates(R.string.study_certificates, Icons.Outlined.WorkspacePremium, null),
+    Certificates(R.string.study_certificates, Icons.Outlined.WorkspacePremium, Routes.Reports),
     Library(R.string.study_library, Icons.Outlined.LocalLibrary, null),
 }
 

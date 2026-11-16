@@ -102,6 +102,31 @@
     <string name="progress_bucket_other">Без оцінки</string>
     <string name="progress_empty_title">Оцінок за цей семестр ще немає</string>
     <string name="progress_empty_body">Тут з’явиться аналітика: середній бал, розподіл оцінок і відвідуваність.</string>
+    <string name="progress_open_attendance">Детальна відвідуваність</string>
+
+    <!-- Відвідуваність -->
+    <string name="attendance_title">Відвідуваність</string>
+    <string name="attendance_presence_label">Присутність</string>
+    <string name="attendance_present_count">%1$d %2$s</string>
+    <string name="attendance_absent_count">%1$d %2$s</string>
+    <string name="attendance_day_one">день</string>
+    <string name="attendance_day_few">дні</string>
+    <string name="attendance_day_many">днів</string>
+    <string name="attendance_present">Був</string>
+    <string name="attendance_absent">Не був</string>
+    <string name="attendance_empty_title">Даних про відвідуваність немає</string>
+    <string name="attendance_empty_body">Школа ще не передала відвідуваність за цей період.</string>
+
+    <!-- Табелі й свідоцтва -->
+    <string name="reports_all_types">Усі типи</string>
+    <string name="reports_untitled">Документ</string>
+    <string name="reports_important">Важливо</string>
+    <string name="reports_attachments">%1$d %2$s</string>
+    <string name="reports_file_one">файл</string>
+    <string name="reports_file_few">файли</string>
+    <string name="reports_file_many">файлів</string>
+    <string name="reports_empty_title">Документів немає</string>
+    <string name="reports_empty_body">Табелі, довідки й зауваження школи з’являться тут.</string>
 
     <!-- Домашні завдання -->
     <string name="filter_all">Усі</string>

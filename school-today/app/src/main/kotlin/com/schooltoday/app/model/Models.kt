@@ -79,9 +79,15 @@ data class DisciplineDiary(
         get() = marks.mapNotNull { it.value.trim().toIntOrNull() }
 }
 
+/** Період навчання для перемикача: потрібні лише ID і назва. */
+interface NamedPeriod {
+    val id: Int
+    val name: String
+}
+
 /** Семестр (або рік) у тому вигляді, як його називає школа. */
 @Immutable
-data class StudyPeriod(val id: Int, val name: String)
+data class StudyPeriod(override val id: Int, override val name: String) : NamedPeriod
 
 /** Усе, що потрібно екрану щоденника: семестри та оцінки за кожен із них. */
 @Immutable

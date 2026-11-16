@@ -5,6 +5,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.schooltoday.app.SchoolTodayApplication
+import com.schooltoday.app.ui.viewmodel.AttendanceViewModel
 import com.schooltoday.app.ui.viewmodel.CalendarViewModel
 import com.schooltoday.app.ui.viewmodel.ClassViewModel
 import com.schooltoday.app.ui.viewmodel.DiaryViewModel
@@ -13,6 +14,7 @@ import com.schooltoday.app.ui.viewmodel.HomeworkViewModel
 import com.schooltoday.app.ui.viewmodel.LoginViewModel
 import com.schooltoday.app.ui.viewmodel.ProfileViewModel
 import com.schooltoday.app.ui.viewmodel.ProgressViewModel
+import com.schooltoday.app.ui.viewmodel.ReportsViewModel
 import com.schooltoday.app.ui.viewmodel.RewardsViewModel
 
 /**
@@ -22,12 +24,14 @@ import com.schooltoday.app.ui.viewmodel.RewardsViewModel
 object AppViewModelProvider {
 
     val Factory = viewModelFactory {
+        initializer { AttendanceViewModel(container()) }
         initializer { CalendarViewModel(container()) }
         initializer { ClassViewModel(container()) }
         initializer { DiaryViewModel(container()) }
         initializer { HomeworkViewModel(container()) }
         initializer { ProfileViewModel(container()) }
         initializer { ProgressViewModel(container()) }
+        initializer { ReportsViewModel(container()) }
         initializer { RewardsViewModel(container()) }
         initializer { HomeViewModel(container()) }
         initializer { LoginViewModel(container().auth) }

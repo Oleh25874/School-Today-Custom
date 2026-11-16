@@ -68,6 +68,18 @@ internal fun JSONArray?.objects(): List<JSONObject> {
     return (0 until array.length()).mapNotNull { index -> array.optJSONObject(index) }
 }
 
+/** Масив рядків (часи входу, назви тощо) — кожен елемент як є. */
+internal fun JSONArray?.strings(): List<String> {
+    val array = this ?: return emptyList()
+    return (0 until array.length()).mapNotNull { index ->
+        when (val value = array.opt(index)) {
+            is String -> value.takeIf { it.isNotBlank() }
+            is Number -> value.toString()
+            else -> null
+        }
+    }
+}
+
 /**
  * Частина відповідей загорнута в `ApiResult<T>` — тоді дані лежать у `Result`.
  * Якщо `Result` немає, відповідь уже є самою моделлю.

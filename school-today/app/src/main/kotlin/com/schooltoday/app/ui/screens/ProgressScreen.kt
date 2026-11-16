@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,6 +24,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -63,6 +65,7 @@ private const val MAX_MARK = 12.0
 fun ProgressScreen(
     onBack: () -> Unit,
     onSignIn: () -> Unit,
+    onOpenAttendance: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProgressViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
@@ -122,6 +125,7 @@ fun ProgressScreen(
                             attendance = state.attendance,
                             hideAverage = state.hideAverage,
                             isAccumulating = state.isAccumulating,
+                            onOpenAttendance = onOpenAttendance,
                         )
                     }
                 }
@@ -154,6 +158,7 @@ private fun SummaryCard(
     attendance: Double?,
     hideAverage: Boolean,
     isAccumulating: Boolean,
+    onOpenAttendance: () -> Unit,
 ) {
     Card(
         colors = CardDefaults.cardColors(
@@ -213,6 +218,21 @@ private fun SummaryCard(
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
             )
+
+            TextButton(
+                onClick = onOpenAttendance,
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = Spacing.xs),
+            ) {
+                Text(
+                    text = stringResource(R.string.progress_open_attendance),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }

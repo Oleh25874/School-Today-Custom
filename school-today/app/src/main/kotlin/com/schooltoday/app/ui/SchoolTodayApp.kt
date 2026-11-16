@@ -40,6 +40,7 @@ import com.schooltoday.app.R
 import com.schooltoday.app.data.settings.ThemeStore
 import com.schooltoday.app.ui.navigation.Destination
 import com.schooltoday.app.ui.navigation.Routes
+import com.schooltoday.app.ui.screens.AttendanceScreen
 import com.schooltoday.app.ui.screens.CalendarScreen
 import com.schooltoday.app.ui.screens.ClassScreen
 import com.schooltoday.app.ui.screens.DiaryScreen
@@ -48,6 +49,7 @@ import com.schooltoday.app.ui.screens.HomeworkScreen
 import com.schooltoday.app.ui.screens.LoginScreen
 import com.schooltoday.app.ui.screens.ProfileScreen
 import com.schooltoday.app.ui.screens.ProgressScreen
+import com.schooltoday.app.ui.screens.ReportsScreen
 import com.schooltoday.app.ui.screens.RewardsScreen
 import com.schooltoday.app.ui.screens.StudyScreen
 import com.schooltoday.app.ui.screens.StudySection
@@ -252,6 +254,19 @@ fun SchoolTodayApp() {
                 }
                 composable(Routes.Progress) {
                     ProgressScreen(
+                        onBack = { navController.popBackStack() },
+                        onSignIn = { navController.navigate(Routes.Login) },
+                        onOpenAttendance = { navController.navigate(Routes.Attendance) },
+                    )
+                }
+                composable(Routes.Attendance) {
+                    AttendanceScreen(
+                        onBack = { navController.popBackStack() },
+                        onSignIn = { navController.navigate(Routes.Login) },
+                    )
+                }
+                composable(Routes.Reports) {
+                    ReportsScreen(
                         onBack = { navController.popBackStack() },
                         onSignIn = { navController.navigate(Routes.Login) },
                     )

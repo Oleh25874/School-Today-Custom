@@ -1,18 +1,24 @@
 package com.schooltoday.app.data.remote
 
+import com.schooltoday.app.model.AttendanceSnapshot
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.ClassReaction
 import com.schooltoday.app.model.Classmate
+import com.schooltoday.app.model.AttendanceDay
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.DisciplineDiary
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
+import com.schooltoday.app.model.PeriodRange
+import com.schooltoday.app.model.ReportTypeOption
+import com.schooltoday.app.model.ReportsSnapshot
 import com.schooltoday.app.model.RewardEntry
 import com.schooltoday.app.model.RewardGroup
 import com.schooltoday.app.model.RewardsSnapshot
 import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
+import com.schooltoday.app.model.SchoolReport
 import com.schooltoday.app.model.StudyPeriod
 import org.json.JSONObject
 import java.time.LocalDate
@@ -367,6 +373,97 @@ class SchoolApi(private val client: ApiClient) {
             entries = entries,
             hideAverage = data.bool("HideAverageMarkForParentsAndPupils") == true,
             isAccumulating = data.bool("IsAccumulating") == true,
+        )
+    }
+
+    /**
+     * Відвідуваність: `api/PupilPresence2/GetPupilPresenceView`.
+     * Повертає дні за весь період — з присутністю, причиною пропуску й
+     * коментарем. Семестри приходять окремо, з датами.
+     */
+    suspend fun attendance(pupilId: Int): AttendanceSnapshot {
+        val body = client.get(
+            "api/PupilPresence2/GetPupilPresenceView",
+            mapOf("pupilID" to pupilId.toString()),
+            ttlMs = CACHE_TTL_MS,
+        ).orEmpty()
+
+        val data = runCatching { JSONObject(body).unwrap() }.getOrNull()
+            ?: return AttendanceSnapshot()
+
+        val periods = data.array("SchoolPeriodList").objects().mapNotNull { period ->
+            val id = period.int("PeriodID") ?: return@mapNotNull null
+            PeriodRange(
+                id = id,
+                name = period.string("Name").orEmpty(),
+                start = period.string("StartDate").toLocalDateOrNull(),
+                end = period.string("EndDate").toLocalDateOrNull(),
+            )
+        }
+
+        val days = data.array("PupilPresenceList").objects().mapNotNull { item ->
+            val date = item.string("Day").toLocalDateOrNull() ?: return@mapNotNull null
+            AttendanceDay(
+                date = date,
+                isPresent = item.bool("IsPresent") == true,
+                absenceType = item.string("AbsenceTypeName")?.takeIf { it.isNotBlank() },
+                comment = item.string("Comment")?.takeIf { it.isNotBlank() },
+                isOnline = item.bool("IsOnline") == true,
+                attendanceTimes = item.array("AttendanceTimes").strings(),
+            )
+        }.sortedByDescending { it.date }
+
+        return AttendanceSnapshot(periods = periods, days = days)
+    }
+
+    /**
+     * Табелі й свідоцтва: `api/PupilReport/GetPupilReportList`.
+     * Це не файли, а записи школи: табель за період, довідки, зауваження.
+     */
+    suspend fun reports(pupilId: Int): ReportsSnapshot {
+        val body = client.postParams(
+            "api/PupilReport/GetPupilReportList",
+            mapOf("pupilID" to pupilId.toString()),
+            ttlMs = CACHE_TTL_MS,
+        ).orEmpty()
+
+        val data = runCatching { JSONObject(body).unwrap() }.getOrNull()
+            ?: return ReportsSnapshot()
+
+        val periods = data.array("SchoolPeriodList").objects().mapNotNull { period ->
+            val id = period.int("PeriodID") ?: return@mapNotNull null
+            PeriodRange(
+                id = id,
+                name = period.string("Name").orEmpty(),
+                start = period.string("StartDate").toLocalDateOrNull(),
+                end = period.string("EndDate").toLocalDateOrNull(),
+            )
+        }
+
+        val reportTypes = data.array("ReportTypeList").objects().mapNotNull { type ->
+            val id = type.int("ID") ?: return@mapNotNull null
+            ReportTypeOption(id = id, name = type.string("Name").orEmpty())
+        }
+
+        val reports = data.array("PupilReportList").objects().mapNotNull { item ->
+            val id = item.int("ID") ?: return@mapNotNull null
+            SchoolReport(
+                id = id,
+                date = item.string("Day").toLocalDateOrNull(),
+                reportTypeId = item.int("ReportTypeID") ?: 0,
+                typeName = item.string("ReportTypeName").orEmpty(),
+                additionalData = item.string("AdditionalData")?.takeIf { it.isNotBlank() },
+                author = item.string("UserFullName").orEmpty(),
+                message = item.string("Message").orEmpty(),
+                severity = item.int("Severity") ?: 0,
+                attachments = item.array("FileList").objects().size,
+            )
+        }.sortedByDescending { it.date }
+
+        return ReportsSnapshot(
+            periods = periods,
+            reportTypes = reportTypes,
+            reports = reports,
         )
     }
 

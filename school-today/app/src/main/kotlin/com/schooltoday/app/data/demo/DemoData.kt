@@ -1,11 +1,17 @@
 package com.schooltoday.app.data.demo
 
+import com.schooltoday.app.model.AttendanceDay
+import com.schooltoday.app.model.AttendanceSnapshot
 import com.schooltoday.app.model.ChildInfo
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DisciplineDiary
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
+import com.schooltoday.app.model.PeriodRange
+import com.schooltoday.app.model.ReportTypeOption
+import com.schooltoday.app.model.ReportsSnapshot
+import com.schooltoday.app.model.SchoolReport
 import com.schooltoday.app.model.StudyPeriod
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.ClassReaction
@@ -356,8 +362,90 @@ class DemoData {
         ),
     )
 
-    val homeworks: List<HomeworkItem> = listOf(
-        HomeworkItem(
+    /** Семестри з датами — потрібні для фільтрів відвідуваності й табелів. */
+    val periodRanges: List<PeriodRange> = listOf(
+        PeriodRange(1, "I семестр", baseDate.minusDays(120), baseDate.minusDays(8)),
+        PeriodRange(2, "II семестр", baseDate.minusDays(7), baseDate.plusDays(75)),
+        PeriodRange(3, "Річна", baseDate.minusDays(120), baseDate.plusDays(75)),
+    )
+
+    /** Відвідуваність за останні три тижні: два пропуски, решта — присутні. */
+    val attendance = AttendanceSnapshot(
+        periods = periodRanges,
+        days = buildAttendanceDays(),
+    )
+
+    /** Табелі, довідки й зауваження школи. */
+    val reports = ReportsSnapshot(
+        periods = periodRanges,
+        reportTypes = listOf(
+            ReportTypeOption(1, "Табель"),
+            ReportTypeOption(2, "Довідка"),
+            ReportTypeOption(3, "Зауваження"),
+        ),
+        reports = listOf(
+            SchoolReport(
+                id = 1,
+                date = baseDate.minusDays(3),
+                reportTypeId = 1,
+                typeName = "Табель",
+                additionalData = "II семестр",
+                author = "Секретар школи",
+                message = "Табель оцінок за I семестр підтверджено директором.",
+                attachments = 1,
+            ),
+            SchoolReport(
+                id = 2,
+                date = baseDate.minusDays(2),
+                reportTypeId = 3,
+                typeName = "Зауваження",
+                additionalData = "Українська мова",
+                author = "Шевченко Т. Г.",
+                message = "Прохання виправити роботу № 12 до наступного уроку.",
+                severity = 1,
+            ),
+            SchoolReport(
+                id = 3,
+                date = baseDate.minusDays(20),
+                reportTypeId = 2,
+                typeName = "Довідка",
+                additionalData = null,
+                author = "Секретар школи",
+                message = "Довідка про навчання учня 7-Б класу за період 01.09–30.11.",
+                attachments = 2,
+            ),
+            SchoolReport(
+                id = 4,
+                date = baseDate.minusDays(40),
+                reportTypeId = 1,
+                typeName = "Табель",
+                additionalData = "I семестр",
+                author = "Секретар школи",
+                message = "Проміжний табель за I семестр.",
+            ),
+        ),
+    )
+
+    private fun buildAttendanceDays(): List<AttendanceDay> {
+        val days = mutableListOf<AttendanceDay>()
+        var day = baseDate
+        while (days.size < 15) {
+            if (day.dayOfWeek.value <= 5) {
+                val absent = days.size == 3 || days.size == 9
+                days += AttendanceDay(
+                    date = day,
+                    isPresent = !absent,
+                    absenceType = if (absent) "Хвороба" else null,
+                    comment = if (absent) "Лікарняний лист" else null,
+                    attendanceTimes = if (absent) emptyList() else listOf("08:12", "08:15"),
+                )
+            }
+            day = day.minusDays(1)
+        }
+        return days
+    }
+
+    val homeworks: List<HomeworkItem> = listOf(        HomeworkItem(
             id = "hw1",
             subject = "Алгебра",
             task = "Розв'язати вправи № 245, 247 на стор. 88. Підготуватися до самостійної.",

@@ -8,5 +8,7 @@ object Routes {
     const val Homework = "homework"
     const val Rewards = "rewards"
     const val Progress = "progress"
+    const val Attendance = "attendance"
+    const val Reports = "reports"
     const val Login = "login"
 }

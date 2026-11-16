@@ -5,10 +5,12 @@ import com.schooltoday.app.data.DataException
 import com.schooltoday.app.data.auth.AuthRepository
 import com.schooltoday.app.data.remote.SchoolApi
 import com.schooltoday.app.data.remote.UkrainianWeekdays
+import com.schooltoday.app.model.AttendanceSnapshot
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.ReportsSnapshot
 import com.schooltoday.app.model.RewardsSnapshot
 import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
@@ -86,6 +88,10 @@ class RemoteSchoolRepository(
     }
 
     override suspend fun rewards(): RewardsSnapshot = api.rewards(requirePupilId())
+
+    override suspend fun attendance(): AttendanceSnapshot = api.attendance(requirePupilId())
+
+    override suspend fun reports(): ReportsSnapshot = api.reports(requirePupilId())
 
     override suspend fun classMessages(): List<ClassMessage> {
         val session = requireSession()
