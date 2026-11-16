@@ -42,6 +42,8 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val DayMonthFormat = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk"))
+
 @Composable
 fun HomeworkScreen(
     onBack: () -> Unit,
@@ -154,13 +156,20 @@ fun HomeworkScreen(
                     }
                 } else {
                     state.visible.groupBy { it.dueDate }.forEach { (date, group) ->
-                        item(key = "header-$date") {
+                        item(
+                            key = "header-$date",
+                            contentType = "homework-header",
+                        ) {
                             SectionHeader(
                                 title = dayLabel(date),
                                 modifier = Modifier.padding(top = Spacing.sm),
                             )
                         }
-                        items(group, key = { it.id }) { homework ->
+                        items(
+                            group,
+                            key = { it.id },
+                            contentType = { "homework-item" },
+                        ) { homework ->
                             HomeworkCard(
                                 homework = homework,
                                 onToggle = { checked ->
@@ -182,7 +191,7 @@ private fun dayLabel(date: LocalDate): String {
         today -> stringResource(R.string.day_today)
         today.plusDays(1) -> stringResource(R.string.day_tomorrow)
         today.minusDays(1) -> stringResource(R.string.day_yesterday)
-        else -> date.format(DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk")))
+        else -> date.format(DayMonthFormat)
     }
 }
 

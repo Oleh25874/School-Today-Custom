@@ -1,0 +1,30 @@
+package com.schooltoday.app.data.repository
+
+import com.schooltoday.app.data.DataError
+import com.schooltoday.app.data.DataException
+import com.schooltoday.app.model.DaySchedule
+import com.schooltoday.app.model.DiarySnapshot
+import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.UserProfile
+
+/**
+ * Джерело даних для користувача без сесії (release-збірка).
+ *
+ * Замість того щоб у кожному екрані робити мережевий запит, який однаково
+ * отримає 401, репозиторій одразу повертає [DataError.Unauthorized] —
+ * екран показує картку «Потрібен вхід» без зайвого трафіку.
+ */
+class GuestSchoolRepository : SchoolRepository {
+
+    private fun notSignedIn(): Nothing = throw DataException(DataError.Unauthorized)
+
+    override suspend fun profile(): UserProfile = notSignedIn()
+
+    override suspend fun weekSchedule(): List<DaySchedule> = notSignedIn()
+
+    override suspend fun diaries(): DiarySnapshot = notSignedIn()
+
+    override suspend fun homeworks(): List<HomeworkItem> = notSignedIn()
+
+    override suspend fun setHomeworkCompleted(id: String, completed: Boolean) = notSignedIn()
+}

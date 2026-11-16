@@ -26,22 +26,23 @@ data class HomeworkUiState(
     val isLoading: Boolean = true,
     val error: DataError? = null,
 ) {
-    /** Завдання після фільтра, найближчий дедлайн першим. */
-    val visible: List<HomeworkItem>
-        get() = items
-            .filter {
-                when (filter) {
-                    HomeworkFilter.All -> true
-                    HomeworkFilter.Active -> !it.isCompleted
-                    HomeworkFilter.Done -> it.isCompleted
-                }
+    /**
+     * Похідні значення рахуються один раз на стан, а не на кожну рекомпозицію:
+     * фільтр і сортування списку в гетері виконувались би кілька разів за кадр.
+     */
+    val visible: List<HomeworkItem> = items
+        .filter {
+            when (filter) {
+                HomeworkFilter.All -> true
+                HomeworkFilter.Active -> !it.isCompleted
+                HomeworkFilter.Done -> it.isCompleted
             }
-            .sortedBy { it.dueDate }
+        }
+        .sortedBy { it.dueDate }
 
-    val doneCount: Int get() = items.count { it.isCompleted }
+    val doneCount: Int = items.count { it.isCompleted }
 
-    val progress: Float
-        get() = if (items.isEmpty()) 0f else doneCount.toFloat() / items.size
+    val progress: Float = if (items.isEmpty()) 0f else doneCount.toFloat() / items.size
 }
 
 class HomeworkViewModel(container: AppContainer) : SessionAwareViewModel(container) {

@@ -1,8 +1,10 @@
 package com.schooltoday.app.model
 
+import androidx.compose.runtime.Immutable
 import java.time.LocalDate
 
 /** Обліковий запис, під яким відкрито застосунок. */
+@Immutable
 data class UserProfile(
     val id: String,
     val name: String,
@@ -15,6 +17,7 @@ data class UserProfile(
 )
 
 /** Дитина, за якою батько бачить щоденник. */
+@Immutable
 data class ChildInfo(
     val id: String,
     val name: String,
@@ -22,6 +25,7 @@ data class ChildInfo(
     val schoolName: String,
 )
 
+@Immutable
 data class Lesson(
     val id: Int,
     val number: Int,
@@ -35,6 +39,7 @@ data class Lesson(
     val isCancelled: Boolean = false,
 )
 
+@Immutable
 data class DaySchedule(
     val date: LocalDate,
     val dayOfWeekName: String,
@@ -42,6 +47,7 @@ data class DaySchedule(
 )
 
 /** Одна оцінка з щоденника; тип і тема необов'язкові. */
+@Immutable
 data class MarkEntry(
     val id: String,
     val value: String,
@@ -54,6 +60,7 @@ data class MarkEntry(
  * Предмет у межах одного семестру: середній бал, пропуски й самі оцінки.
  * Сервер віддає семестри своїми ID, тому період тут — не enum, а число.
  */
+@Immutable
 data class DisciplineDiary(
     val id: Int,
     val subject: String,
@@ -69,9 +76,11 @@ data class DisciplineDiary(
 }
 
 /** Семестр (або рік) у тому вигляді, як його називає школа. */
+@Immutable
 data class StudyPeriod(val id: Int, val name: String)
 
 /** Усе, що потрібно екрану щоденника: семестри та оцінки за кожен із них. */
+@Immutable
 data class DiarySnapshot(
     val periods: List<StudyPeriod>,
     val currentPeriodId: Int?,
@@ -80,6 +89,7 @@ data class DiarySnapshot(
     fun forPeriod(periodId: Int): List<DisciplineDiary> = entries.filter { it.periodId == periodId }
 }
 
+@Immutable
 data class HomeworkItem(
     val id: String,
     val subject: String,

@@ -104,7 +104,8 @@ class SchoolApi(private val client: ApiClient) {
         val response = JSONObject(
             client.get(
                 "api/Pupil/GetAllByUser",
-                mapOf("includeAllPupil" to "true", "type" to "0"),
+                // false = лише діти цього акаунта; true віддав би весь клас.
+                mapOf("includeAllPupil" to "false", "type" to "0"),
                 ttlMs = CACHE_TTL_MS,
             ).orEmpty(),
         )
@@ -206,7 +207,10 @@ class SchoolApi(private val client: ApiClient) {
 
         return DiarySnapshot(
             periods = periods,
-            currentPeriodId = periods.lastOrNull()?.id,
+            // `SchooldPeriodID` — семестр, який школа вважає поточним; інакше перший.
+            currentPeriodId = data.int("SchooldPeriodID")
+                ?.takeIf { id -> periods.any { it.id == id } }
+                ?: periods.firstOrNull()?.id,
             entries = entries,
         )
     }

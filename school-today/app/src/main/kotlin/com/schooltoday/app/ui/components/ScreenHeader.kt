@@ -15,8 +15,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun ScreenHeader(
     title: String,
-    subtitle: String? = null,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
 ) {
     Column(modifier = modifier.padding(top = 8.dp, bottom = 8.dp)) {
         Text(

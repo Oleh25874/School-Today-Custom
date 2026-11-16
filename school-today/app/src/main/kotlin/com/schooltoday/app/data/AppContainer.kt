@@ -9,6 +9,7 @@ import com.schooltoday.app.data.local.JsonCache
 import com.schooltoday.app.data.remote.ApiClient
 import com.schooltoday.app.data.remote.SchoolApi
 import com.schooltoday.app.data.repository.DemoSchoolRepository
+import com.schooltoday.app.data.repository.GuestSchoolRepository
 import com.schooltoday.app.data.repository.RemoteSchoolRepository
 import com.schooltoday.app.data.repository.SchoolRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +44,7 @@ class AppContainer(context: Context) {
 
     private val remote = RemoteSchoolRepository(api = api, auth = auth)
     private val demo = DemoSchoolRepository()
+    private val guest = GuestSchoolRepository()
 
     private val _repository = MutableStateFlow<SchoolRepository>(remote)
     val repository: StateFlow<SchoolRepository> = _repository.asStateFlow()
@@ -50,7 +52,13 @@ class AppContainer(context: Context) {
     /** Викликати після входу або виходу, щоб перемкнути джерело даних. */
     fun refreshRepository() {
         val signedIn = auth.session.value != null
-        _repository.value = if (!signedIn && BuildConfig.DEBUG) demo else remote
+        _repository.value = when {
+            signedIn -> remote
+            // Демо лише в debug, щоб можна було дивитися екрани без акаунта.
+            BuildConfig.DEBUG -> demo
+            // У release без входу — жодних мережевих запитів: одразу «Потрібен вхід».
+            else -> guest
+        }
     }
 
     init {

@@ -28,13 +28,9 @@ data class DiaryUiState(
     val isLoading: Boolean = true,
     val error: DataError? = null,
 ) {
-    /** Середній бал одним рядком; без оцінок — «—». */
-    val averageLabel: String
-        get() = if (marksCount == 0) {
-            "—"
-        } else {
-            String.format(Locale.forLanguageTag("uk"), "%.1f", average)
-        }
+    /** Середній бал одним рядком; без оцінок — «—». Формується раз на стан. */
+    val averageLabel: String =
+        if (marksCount == 0) "—" else String.format(Locale.forLanguageTag("uk"), "%.1f", average)
 }
 
 class DiaryViewModel(container: AppContainer) : SessionAwareViewModel(container) {

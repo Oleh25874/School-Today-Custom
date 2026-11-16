@@ -19,6 +19,18 @@ android {
         resourceConfigurations += listOf("uk")
     }
 
+    signingConfigs {
+        val debugKeystore = file("${System.getProperty("user.home")}/.android/debug.keystore")
+        if (debugKeystore.exists()) {
+            create("local") {
+                storeFile = debugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -27,6 +39,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            // Локальна перевірка на пристрої: підписуємо debug-ключем, якщо він є.
+            // Для публікації тут буде власний keystore.
+            signingConfig = signingConfigs.findByName("local")
         }
     }
 

@@ -49,6 +49,9 @@ import java.util.Locale
 
 private val ShortWeekdays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд")
 
+/** Формат дати створюється один раз: `ofPattern` у композиції — зайва робота. */
+private val DayMonthFormat = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk"))
+
 @Composable
 fun CalendarScreen(
     onSignIn: () -> Unit,
@@ -180,9 +183,7 @@ private fun WeekStrip(
 
 @Composable
 private fun DayLessons(day: DaySchedule) {
-    val dateText = day.date.format(
-        DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk")),
-    )
+    val dateText = day.date.format(DayMonthFormat)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -220,7 +221,11 @@ private fun DayLessons(day: DaySchedule) {
                 }
             }
         } else {
-            items(day.lessons, key = { it.id }) { lesson ->
+            items(
+                day.lessons,
+                key = { it.id },
+                contentType = { "lesson" },
+            ) { lesson ->
                 LessonCard(lesson)
             }
         }
