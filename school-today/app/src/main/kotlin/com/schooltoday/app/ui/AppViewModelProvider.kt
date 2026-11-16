@@ -12,6 +12,7 @@ import com.schooltoday.app.ui.viewmodel.HomeViewModel
 import com.schooltoday.app.ui.viewmodel.HomeworkViewModel
 import com.schooltoday.app.ui.viewmodel.LoginViewModel
 import com.schooltoday.app.ui.viewmodel.ProfileViewModel
+import com.schooltoday.app.ui.viewmodel.RewardsViewModel
 
 /**
  * Фабрика ViewModel без DI-бібліотеки: кожен екран створює свою модель
@@ -25,6 +26,7 @@ object AppViewModelProvider {
         initializer { DiaryViewModel(container()) }
         initializer { HomeworkViewModel(container()) }
         initializer { ProfileViewModel(container()) }
+        initializer { RewardsViewModel(container()) }
         initializer { HomeViewModel(container()) }
         initializer { LoginViewModel(container().auth) }
     }

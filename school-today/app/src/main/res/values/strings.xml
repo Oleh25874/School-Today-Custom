@@ -62,6 +62,14 @@
     <string name="study_subtitle">Щоденник, оцінки та завдання</string>
     <string name="study_diary">Щоденник</string>
     <string name="study_rewards">Заохочення</string>
+    <string name="rewards_total_label">Усього балів</string>
+    <string name="rewards_lessons_group">Бали за уроки</string>
+    <string name="rewards_entries_count">%1$d %2$s</string>
+    <string name="rewards_entries_one">запис</string>
+    <string name="rewards_entries_few">записи</string>
+    <string name="rewards_entries_many">записів</string>
+    <string name="rewards_empty_title">Заохочень ще немає</string>
+    <string name="rewards_empty_body">Бали за активність, олімпіади й поведінку з’являться тут.</string>
     <string name="study_tasks">Завдання</string>
     <string name="study_tests">Тести</string>
     <string name="study_courses">Курси</string>

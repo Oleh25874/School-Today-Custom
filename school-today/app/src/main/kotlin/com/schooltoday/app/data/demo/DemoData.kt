@@ -11,6 +11,9 @@ import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.ClassReaction
 import com.schooltoday.app.model.Classmate
 import com.schooltoday.app.model.NewsItem
+import com.schooltoday.app.model.RewardEntry
+import com.schooltoday.app.model.RewardGroup
+import com.schooltoday.app.model.RewardsSnapshot
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
 import java.time.LocalDate
@@ -58,6 +61,59 @@ class DemoData {
     )
 
     val baseDate: LocalDate = LocalDate.now()
+
+    /** Заохочення: бали за уроки, активність і поведінку. */
+    val rewards = RewardsSnapshot(
+        groups = listOf(
+            RewardGroup(
+                name = "",
+                entries = listOf(
+                    RewardEntry("Математика", 2.0, baseDate),
+                    RewardEntry("Українська мова", 1.0, baseDate.minusDays(1)),
+                    RewardEntry("Фізика", 1.0, baseDate.minusDays(2)),
+                    RewardEntry("Англійська мова", 2.0, baseDate.minusDays(3)),
+                ),
+            ),
+            RewardGroup(
+                name = "Активність",
+                entries = listOf(
+                    RewardEntry(
+                        title = "Активність",
+                        points = 5.0,
+                        date = baseDate.minusDays(2),
+                        author = "Коваленко О. М.",
+                        comment = "Участь у шкільній олімпіаді з математики",
+                    ),
+                    RewardEntry(
+                        title = "Активність",
+                        points = 3.0,
+                        date = baseDate.minusDays(5),
+                        author = "Шевченко Т. Г.",
+                        comment = "Допомога шкільній бібліотеці",
+                    ),
+                ),
+            ),
+            RewardGroup(
+                name = "Поведінка",
+                entries = listOf(
+                    RewardEntry(
+                        title = "Поведінка",
+                        points = 2.0,
+                        date = baseDate.minusDays(4),
+                        author = "Коваленко О. М.",
+                        comment = "Чергування в їдальні",
+                    ),
+                    RewardEntry(
+                        title = "Поведінка",
+                        points = -1.0,
+                        date = baseDate.minusDays(7),
+                        author = "Коваленко О. М.",
+                        comment = "Запізнення на перший урок",
+                    ),
+                ),
+            ),
+        ),
+    )
 
     /** Класна стіна: повідомлення класного керівника. */
     val classMessages = listOf(

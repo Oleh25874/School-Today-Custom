@@ -146,3 +146,29 @@ data class ClassMessage(
     val reactions: List<ClassReaction>,
     val attachments: Int,
 )
+
+/** Один запис у «Заохоченнях»: бал за урок, активність чи поведінку. */
+@Immutable
+data class RewardEntry(
+    val title: String,
+    val points: Double,
+    val date: LocalDate?,
+    val author: String = "",
+    val comment: String = "",
+)
+
+/** Група заохочень (бали за уроки або тип активності). */
+@Immutable
+data class RewardGroup(
+    /** Порожня назва — це група «Бали за уроки», підпис дає UI. */
+    val name: String,
+    val entries: List<RewardEntry>,
+) {
+    val total: Double get() = entries.sumOf { it.points }
+}
+
+/** Усі заохочення дитини. */
+@Immutable
+data class RewardsSnapshot(val groups: List<RewardGroup>) {
+    val total: Double get() = groups.sumOf { it.total }
+}

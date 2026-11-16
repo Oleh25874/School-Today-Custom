@@ -38,7 +38,7 @@ enum class StudySection(
     val route: String?,
 ) {
     Diary(R.string.study_diary, Icons.AutoMirrored.Outlined.MenuBook, Routes.Diary),
-    Rewards(R.string.study_rewards, Icons.Outlined.EmojiEvents, null),
+    Rewards(R.string.study_rewards, Icons.Outlined.EmojiEvents, Routes.Rewards),
     Tasks(R.string.study_tasks, Icons.AutoMirrored.Outlined.Assignment, Routes.Homework),
     Tests(R.string.study_tests, Icons.Outlined.Quiz, null),
     Courses(R.string.study_courses, Icons.Outlined.School, null),

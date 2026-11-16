@@ -6,5 +6,6 @@ package com.schooltoday.app.ui.navigation
 object Routes {
     const val Diary = "diary"
     const val Homework = "homework"
+    const val Rewards = "rewards"
     const val Login = "login"
 }

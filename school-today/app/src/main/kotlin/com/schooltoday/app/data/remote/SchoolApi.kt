@@ -8,6 +8,9 @@ import com.schooltoday.app.model.DisciplineDiary
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
+import com.schooltoday.app.model.RewardEntry
+import com.schooltoday.app.model.RewardGroup
+import com.schooltoday.app.model.RewardsSnapshot
 import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.StudyPeriod
@@ -163,6 +166,54 @@ class SchoolApi(private val client: ApiClient) {
                 pupils = pupils,
             )
         }
+    }
+
+    /**
+     * Заохочення: бали за уроки й за типами активності. Групи без записів
+     * не показуємо — інакше список заповнений порожніми картками.
+     */
+    suspend fun rewards(pupilId: Int): RewardsSnapshot {
+        val body = client.get(
+            "api/PupilPoint/GetPupilPointList",
+            mapOf("pupilID" to pupilId.toString()),
+            ttlMs = CACHE_TTL_MS,
+        ).orEmpty()
+
+        val root = runCatching { JSONObject(body).unwrap() }.getOrNull()
+            ?: return RewardsSnapshot(emptyList())
+
+        val groups = buildList {
+            val lessons = root.array("LessonPupilPointList").objects().mapNotNull { item ->
+                val point = item.double("Point") ?: return@mapNotNull null
+                RewardEntry(
+                    title = item.string("Name").orEmpty(),
+                    points = point,
+                    date = item.string("Date").toLocalDateOrNull(),
+                )
+            }
+            if (lessons.isNotEmpty()) {
+                add(RewardGroup(name = "", entries = lessons))
+            }
+
+            root.array("TypePointList").objects().forEach { type ->
+                val name = type.string("Name").orEmpty()
+                val entries = type.array("TypePupilPointList").objects().mapNotNull { item ->
+                    val point = item.double("Point") ?: return@mapNotNull null
+                    RewardEntry(
+                        title = name,
+                        points = point,
+                        date = item.string("Date").toLocalDateOrNull(),
+                        author = item.string("UserFullName").orEmpty(),
+                        comment = item.string("Comment").stripHtml(),
+                    )
+                }
+                if (entries.isNotEmpty()) {
+                    add(RewardGroup(name = name, entries = entries))
+                }
+            }
+        }
+
+        return RewardsSnapshot(groups)
     }
 
     /** Повідомлення класної стіни. Потрібен ID класу з `GetAllByUser`. */

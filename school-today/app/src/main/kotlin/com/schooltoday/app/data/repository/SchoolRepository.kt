@@ -4,6 +4,7 @@ import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.RewardsSnapshot
 import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
@@ -34,6 +35,9 @@ interface SchoolRepository {
 
     /** Клас обраної дитини з однокласниками; null — якщо школа не має списку. */
     suspend fun schoolClass(): SchoolClass?
+
+    /** Заохочення обраної дитини: бали за уроки й активності. */
+    suspend fun rewards(): RewardsSnapshot
 
     /** Повідомлення класної стіни, найновіші першими. */
     suspend fun classMessages(): List<ClassMessage>
