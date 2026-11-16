@@ -104,6 +104,15 @@
     <string name="progress_empty_body">Тут з’явиться аналітика: середній бал, розподіл оцінок і відвідуваність.</string>
     <string name="progress_open_attendance">Детальна відвідуваність</string>
 
+    <!-- Календар -->
+    <string name="calendar_events_title">Події</string>
+    <string name="calendar_event_birthday">День народження</string>
+    <string name="calendar_event_news">Новина</string>
+    <string name="calendar_event_own_meeting">Моя зустріч</string>
+    <string name="calendar_event_meeting">Зустріч</string>
+    <string name="calendar_event_other">Подія</string>
+    <string name="calendar_event_online">Онлайн</string>
+
     <!-- Відвідуваність -->
     <string name="attendance_title">Відвідуваність</string>
     <string name="attendance_presence_label">Присутність</string>

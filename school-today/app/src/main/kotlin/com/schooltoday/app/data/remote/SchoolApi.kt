@@ -1,6 +1,8 @@
 package com.schooltoday.app.data.remote
 
 import com.schooltoday.app.model.AttendanceSnapshot
+import com.schooltoday.app.model.CalendarEvent
+import com.schooltoday.app.model.CalendarEventType
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.ClassReaction
 import com.schooltoday.app.model.Classmate
@@ -467,6 +469,38 @@ class SchoolApi(private val client: ApiClient) {
         )
     }
 
+    /**
+     * Події календаря: `api/Calendar/GetPupilCalendarList`.
+     * Повертає зустрічі, новини й дні народження в календарі дитини.
+     */
+    suspend fun calendarEvents(pupilId: Int): List<CalendarEvent> {
+        val body = client.postParams(
+            "api/Calendar/GetPupilCalendarList",
+            mapOf("pupilID" to pupilId.toString()),
+            ttlMs = CACHE_TTL_MS,
+        ).orEmpty()
+
+        val data = runCatching { JSONObject(body).unwrap() }.getOrNull()
+            ?: return emptyList()
+
+        return data.array("CalendarList").objects().mapNotNull { item ->
+            val id = item.int("CalendarID", "ID") ?: return@mapNotNull null
+            val name = item.string("Name").orEmpty()
+            if (name.isBlank()) return@mapNotNull null
+
+            CalendarEvent(
+                id = id,
+                name = name,
+                date = item.string("Day").toLocalDateOrNull(),
+                time = item.string("MeetingTime")?.takeIf { it.isNotBlank() },
+                notes = item.string("Notes")?.takeIf { it.isNotBlank() },
+                type = item.int("Type").toCalendarEventType(),
+                meetingName = item.string("MeetingName")?.takeIf { it.isNotBlank() },
+                hasVideoConference = !item.string("VideoConferenceLink").isNullOrBlank(),
+            )
+        }.sortedBy { it.date }
+    }
+
     /** Домашні завдання збираємо з тижня щоденника — іншого джерела в API немає. */
     suspend fun homework(pupilId: Int, weekStart: LocalDate): List<HomeworkItem> {
         return (0..6).mapNotNull { offset ->
@@ -523,6 +557,15 @@ internal data class RemotePupilGroup(
     val name: String,
     val pupils: List<RemotePupil>,
 )
+
+/** `CalendarType`: 1 — день народження, 2 — новина, 3 — своя зустріч, 4 — зустріч. */
+private fun Int?.toCalendarEventType(): CalendarEventType = when (this) {
+    1 -> CalendarEventType.Birthday
+    2 -> CalendarEventType.News
+    3 -> CalendarEventType.OwnMeeting
+    4 -> CalendarEventType.Meeting
+    else -> CalendarEventType.Other
+}
 
 /** .NET віддає `TimeSpan` як "08:30:00" (інколи з днями), беремо години й хвилини. */
 internal fun String?.toTimeOrEmpty(): String {

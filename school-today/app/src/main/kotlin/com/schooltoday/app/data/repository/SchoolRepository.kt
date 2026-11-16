@@ -1,6 +1,7 @@
 package com.schooltoday.app.data.repository
 
 import com.schooltoday.app.model.AttendanceSnapshot
+import com.schooltoday.app.model.CalendarEvent
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
@@ -25,6 +26,9 @@ interface SchoolRepository {
 
     /** Розклад на поточний тиждень, понеділок першим. */
     suspend fun weekSchedule(): List<DaySchedule>
+
+    /** Події календаря школи: зустрічі, новини, дні народження. */
+    suspend fun calendarEvents(): List<CalendarEvent>
 
     /** Щоденник: семестри й оцінки за кожен із них. */
     suspend fun diaries(): DiarySnapshot

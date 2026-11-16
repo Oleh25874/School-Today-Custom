@@ -6,6 +6,7 @@ import com.schooltoday.app.data.auth.AuthRepository
 import com.schooltoday.app.data.remote.SchoolApi
 import com.schooltoday.app.data.remote.UkrainianWeekdays
 import com.schooltoday.app.model.AttendanceSnapshot
+import com.schooltoday.app.model.CalendarEvent
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
@@ -90,6 +91,8 @@ class RemoteSchoolRepository(
     override suspend fun rewards(): RewardsSnapshot = api.rewards(requirePupilId())
 
     override suspend fun attendance(): AttendanceSnapshot = api.attendance(requirePupilId())
+
+    override suspend fun calendarEvents(): List<CalendarEvent> = api.calendarEvents(requirePupilId())
 
     override suspend fun reports(): ReportsSnapshot = api.reports(requirePupilId())
 

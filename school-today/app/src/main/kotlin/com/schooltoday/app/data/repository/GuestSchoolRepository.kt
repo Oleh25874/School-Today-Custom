@@ -3,6 +3,7 @@ package com.schooltoday.app.data.repository
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.DataException
 import com.schooltoday.app.model.AttendanceSnapshot
+import com.schooltoday.app.model.CalendarEvent
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
@@ -27,6 +28,8 @@ class GuestSchoolRepository : SchoolRepository {
     override suspend fun profile(): UserProfile = notSignedIn()
 
     override suspend fun weekSchedule(): List<DaySchedule> = notSignedIn()
+
+    override suspend fun calendarEvents(): List<CalendarEvent> = notSignedIn()
 
     override suspend fun diaries(): DiarySnapshot = notSignedIn()
 

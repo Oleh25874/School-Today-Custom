@@ -51,6 +51,8 @@ private val ShortWeekdays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб
 
 /** Формат дати створюється один раз: `ofPattern` у композиції — зайва робота. */
 private val DayMonthFormat = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk"))
+private val EventDayFormat = DateTimeFormatter.ofPattern("d", Locale.forLanguageTag("uk"))
+private val EventMonthFormat = DateTimeFormatter.ofPattern("MMM", Locale.forLanguageTag("uk"))
 
 @Composable
 fun CalendarScreen(
@@ -107,8 +109,9 @@ fun CalendarScreen(
                 modifier = Modifier.padding(horizontal = Spacing.screenHorizontal),
             )
 
-            else -> DayLessons(
+            else -> CalendarContent(
                 day = state.days[state.selectedIndex.coerceIn(0, state.days.lastIndex)],
+                events = state.upcomingEvents,
             )
         }
     }
@@ -182,7 +185,10 @@ private fun WeekStrip(
 }
 
 @Composable
-private fun DayLessons(day: DaySchedule) {
+private fun CalendarContent(
+    day: DaySchedule,
+    events: List<com.schooltoday.app.model.CalendarEvent>,
+) {
     val dateText = day.date.format(DayMonthFormat)
 
     LazyColumn(
@@ -229,8 +235,123 @@ private fun DayLessons(day: DaySchedule) {
                 LessonCard(lesson)
             }
         }
+
+        if (events.isNotEmpty()) {
+            item(key = "events-header", contentType = "events-header") {
+                Text(
+                    text = stringResource(R.string.calendar_events_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Spacing.md, bottom = Spacing.xs),
+                )
+            }
+            items(
+                events,
+                key = { "event-${it.id}" },
+                contentType = { "event" },
+            ) { event ->
+                EventCard(event)
+            }
+        }
     }
 }
+
+@Composable
+private fun EventCard(event: com.schooltoday.app.model.CalendarEvent) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(Spacing.lg),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.width(56.dp),
+            ) {
+                Text(
+                    text = event.date?.format(EventDayFormat) ?: "—",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = event.date?.format(EventMonthFormat).orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = event.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val meta = listOfNotNull(
+                    event.time?.takeIf { it.isNotBlank() },
+                    event.meetingName?.takeIf { it.isNotBlank() && it != event.name },
+                ).joinToString(" · ")
+                if (meta.isNotBlank()) {
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (!event.notes.isNullOrBlank()) {
+                    Text(
+                        text = event.notes,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(
+                    modifier = Modifier.padding(top = Spacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    StatusChip(
+                        text = stringResource(eventTypeLabel(event.type)),
+                        tone = eventTypeTone(event.type),
+                    )
+                    if (event.hasVideoConference) {
+                        StatusChip(
+                            text = stringResource(R.string.calendar_event_online),
+                            tone = ChipTone.Info,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun eventTypeLabel(type: com.schooltoday.app.model.CalendarEventType): Int =
+    when (type) {
+        com.schooltoday.app.model.CalendarEventType.Birthday -> R.string.calendar_event_birthday
+        com.schooltoday.app.model.CalendarEventType.News -> R.string.calendar_event_news
+        com.schooltoday.app.model.CalendarEventType.OwnMeeting -> R.string.calendar_event_own_meeting
+        com.schooltoday.app.model.CalendarEventType.Meeting -> R.string.calendar_event_meeting
+        com.schooltoday.app.model.CalendarEventType.Other -> R.string.calendar_event_other
+    }
+
+private fun eventTypeTone(type: com.schooltoday.app.model.CalendarEventType): ChipTone =
+    when (type) {
+        com.schooltoday.app.model.CalendarEventType.Birthday -> ChipTone.Warning
+        com.schooltoday.app.model.CalendarEventType.News -> ChipTone.Info
+        com.schooltoday.app.model.CalendarEventType.OwnMeeting -> ChipTone.Success
+        com.schooltoday.app.model.CalendarEventType.Meeting -> ChipTone.Info
+        com.schooltoday.app.model.CalendarEventType.Other -> ChipTone.Neutral
+    }
 
 @Composable
 private fun LessonCard(lesson: Lesson) {

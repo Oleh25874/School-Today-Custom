@@ -2,6 +2,8 @@ package com.schooltoday.app.data.demo
 
 import com.schooltoday.app.model.AttendanceDay
 import com.schooltoday.app.model.AttendanceSnapshot
+import com.schooltoday.app.model.CalendarEvent
+import com.schooltoday.app.model.CalendarEventType
 import com.schooltoday.app.model.ChildInfo
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DisciplineDiary
@@ -367,6 +369,47 @@ class DemoData {
         PeriodRange(1, "I семестр", baseDate.minusDays(120), baseDate.minusDays(8)),
         PeriodRange(2, "II семестр", baseDate.minusDays(7), baseDate.plusDays(75)),
         PeriodRange(3, "Річна", baseDate.minusDays(120), baseDate.plusDays(75)),
+    )
+
+    /** Події календаря: зустрічі, новини, дні народження. */
+    val calendarEvents: List<CalendarEvent> = listOf(
+        CalendarEvent(
+            id = 1,
+            name = "Батьківські зустрічі",
+            date = baseDate.plusDays(3),
+            time = "18:00",
+            notes = "Зустріч батьків 7-х класів у кабінеті 302.",
+            type = CalendarEventType.Meeting,
+            meetingName = "Зустріч батьків",
+        ),
+        CalendarEvent(
+            id = 2,
+            name = "День народження Аліни Бондаренко",
+            date = baseDate.plusDays(5),
+            type = CalendarEventType.Birthday,
+        ),
+        CalendarEvent(
+            id = 3,
+            name = "Онлайн-зустріч із класним керівником",
+            date = baseDate.plusDays(7),
+            time = "16:30",
+            type = CalendarEventType.OwnMeeting,
+            hasVideoConference = true,
+        ),
+        CalendarEvent(
+            id = 4,
+            name = "Виставка учнівських робіт",
+            date = baseDate.plusDays(12),
+            notes = "Творчі роботи учнів 7-Б класу у вестибюлі.",
+            type = CalendarEventType.News,
+        ),
+        CalendarEvent(
+            id = 5,
+            name = "Навчальна поїздка до музею",
+            date = baseDate.plusDays(19),
+            time = "08:00",
+            type = CalendarEventType.Other,
+        ),
     )
 
     /** Відвідуваність за останні три тижні: два пропуски, решта — присутні. */

@@ -2,6 +2,7 @@ package com.schooltoday.app.data.repository
 
 import com.schooltoday.app.data.demo.DemoData
 import com.schooltoday.app.model.AttendanceSnapshot
+import com.schooltoday.app.model.CalendarEvent
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
@@ -63,6 +64,11 @@ class DemoSchoolRepository(
     override suspend fun attendance(): AttendanceSnapshot {
         delay(latencyMs)
         return data.attendance
+    }
+
+    override suspend fun calendarEvents(): List<CalendarEvent> {
+        delay(latencyMs)
+        return data.calendarEvents
     }
 
     override suspend fun reports(): ReportsSnapshot {
