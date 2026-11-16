@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!--
+      minSdk = 26, тож -v26 формально зайвий, але AAPT2 не компілює
+      адаптивну іконку з mipmap-anydpi (кваліфікатор стає anydpi-v4
+      і ресурс зникає зі збірки). Тримаємо -v26 і глушимо лише цю підказку.
+    -->
+    <issue id="ObsoleteSdkInt">
+        <ignore path="src/main/res/mipmap-anydpi-v26" />
+    </issue>
+</lint>

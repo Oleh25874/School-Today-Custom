@@ -41,6 +41,10 @@
     <string name="home_section_news">Новини школи</string>
     <string name="home_news_empty_title">Поки що тихо</string>
     <string name="home_news_empty_body">Новини, повідомлення та опитування з’являться після входу.</string>
+    <string name="home_news_empty_signed_in">Новин і оголошень школи ще немає.</string>
+    <string name="news_new_chip">Нове</string>
+    <string name="news_read_more">Читати далі</string>
+    <string name="news_collapse">Згорнути</string>
     <string name="home_homework_left">завдань лишилось</string>
     <string name="lessons_one">урок</string>
     <string name="lessons_few">уроки</string>

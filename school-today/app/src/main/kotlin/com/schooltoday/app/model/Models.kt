@@ -115,3 +115,14 @@ data class SchoolClass(
     val name: String,
     val pupils: List<Classmate>,
 )
+
+/** Оголошення або новина школи. */
+@Immutable
+data class NewsItem(
+    val id: Int,
+    val title: String,
+    val message: String,
+    val author: String,
+    val published: LocalDate?,
+    val isNew: Boolean = false,
+)

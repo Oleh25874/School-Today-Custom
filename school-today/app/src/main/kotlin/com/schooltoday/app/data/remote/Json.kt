@@ -2,6 +2,12 @@ package com.schooltoday.app.data.remote
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 
 /**
  * .NET серіалізує поля то в PascalCase, то в camelCase, тому дивимось на всі
@@ -79,3 +85,41 @@ internal fun JSONObject?.unwrapArray(): List<JSONObject> {
 
 /** `ApiResult.Message` або `ExecuteResult.Message` — текст помилки з сервера. */
 internal fun JSONObject?.apiMessage(): String? = string("Message")
+
+/** Відповідь може бути масивом або обʼєктом із `Result` — обидва варіанти в API. */
+internal fun parseObjectList(body: String): List<JSONObject> = runCatching {
+    when (val parsed = JSONTokener(body).nextValue()) {
+        is JSONArray -> parsed.objects()
+        is JSONObject -> parsed.unwrapArray()
+        else -> emptyList()
+    }
+}.getOrDefault(emptyList())
+
+/** .NET віддає дати як ISO, `/Date(...)/` або з мілісекундами. */
+internal fun String?.toLocalDateOrNull(): LocalDate? {
+    val text = this?.trim().orEmpty()
+    if (text.isBlank()) return null
+    return runCatching { LocalDate.parse(text.take(10)) }.getOrNull()
+        ?: runCatching { OffsetDateTime.parse(text).toLocalDate() }.getOrNull()
+        ?: runCatching { LocalDateTime.parse(text).toLocalDate() }.getOrNull()
+        ?: runCatching { Instant.parse(text).atZone(ZoneId.systemDefault()).toLocalDate() }
+            .getOrNull()
+        ?: Regex("""/Date\((-?\d+)""")
+            .find(text)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.toLongOrNull()
+            ?.let { millis -> Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate() }
+}
+
+/** Новинні тексти приходять HTML-ом; теги й entity прибираємо для звичайного тексту. */
+internal fun String?.stripHtml(): String = this.orEmpty()
+    .replace(Regex("<[^>]+>"), " ")
+    .replace("&nbsp;", " ")
+    .replace("&amp;", "&")
+    .replace("&quot;", "\"")
+    .replace("&#39;", "'")
+    .replace("&lt;", "<")
+    .replace("&gt;", ">")
+    .replace(Regex("\\s+"), " ")
+    .trim()

@@ -4,7 +4,10 @@ import com.schooltoday.app.data.AppContainer
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.auth.Session
 import com.schooltoday.app.data.toDataError
+import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.UserProfile
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,6 +65,7 @@ data class HomeUiState(
     val name: String = "",
     val lessons: List<com.schooltoday.app.model.Lesson> = emptyList(),
     val homeworkCount: Int = 0,
+    val news: List<NewsItem> = emptyList(),
     val isSignedIn: Boolean = false,
 )
 
@@ -86,15 +90,24 @@ class HomeViewModel(container: AppContainer) : SessionAwareViewModel(container) 
             isSignedIn = true,
         )
         launchData {
-            // Один запит на тиждень дає і сьогоднішні уроки, і всі домашні.
-            val week = runCatching { repository.weekSchedule() }.getOrDefault(emptyList())
-            val today = week.firstOrNull { it.date == java.time.LocalDate.now() }?.lessons
-            _state.value = _state.value.copy(
-                lessons = today.orEmpty(),
-                homeworkCount = week.sumOf { day ->
-                    day.lessons.count { !it.homework.isNullOrBlank() }
-                },
-            )
+            // Розклад і новини незалежні — вантажимо паралельно.
+            coroutineScope {
+                val weekRequest = async {
+                    runCatching { repository.weekSchedule() }.getOrDefault(emptyList())
+                }
+                val newsRequest = async {
+                    runCatching { repository.news(3) }.getOrDefault(emptyList())
+                }
+                val week = weekRequest.await()
+                val today = week.firstOrNull { it.date == java.time.LocalDate.now() }?.lessons
+                _state.value = _state.value.copy(
+                    lessons = today.orEmpty(),
+                    homeworkCount = week.sumOf { day ->
+                        day.lessons.count { !it.homework.isNullOrBlank() }
+                    },
+                    news = newsRequest.await(),
+                )
+            }
         }
     }
 }

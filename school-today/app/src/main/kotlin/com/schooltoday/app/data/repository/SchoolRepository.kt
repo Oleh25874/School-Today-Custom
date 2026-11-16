@@ -3,6 +3,7 @@ package com.schooltoday.app.data.repository
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
 
@@ -26,6 +27,9 @@ interface SchoolRepository {
 
     /** Домашні завдання на поточний тиждень. */
     suspend fun homeworks(): List<HomeworkItem>
+
+    /** Останні оголошення школи для головної. */
+    suspend fun news(limit: Int = 3): List<NewsItem>
 
     /** Клас обраної дитини з однокласниками; null — якщо школа не має списку. */
     suspend fun schoolClass(): SchoolClass?

@@ -8,6 +8,7 @@ import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
 import com.schooltoday.app.model.StudyPeriod
 import com.schooltoday.app.model.Classmate
+import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
 import java.time.LocalDate
@@ -55,6 +56,37 @@ class DemoData {
     )
 
     val baseDate: LocalDate = LocalDate.now()
+
+    /** Оголошення школи для головної. */
+    val news = listOf(
+        NewsItem(
+            id = 1,
+            title = "Тиждень математики",
+            message = "З 16 по 20 листопада в ліцеї проходить тиждень математики: " +
+                "олімпіада, квест і виставка проєктів. Розклад заходів — на стенді " +
+                "біля кабінету 302.",
+            author = "Адміністрація ліцею",
+            published = baseDate,
+            isNew = true,
+        ),
+        NewsItem(
+            id = 2,
+            title = "Батьківські збори 7-Б",
+            message = "У четвер, 19 листопада, о 18:00 відбудуться батьківські збори " +
+                "в кабінеті 210. Просимо підтвердити присутність у класного керівника.",
+            author = "Коваленко О. М.",
+            published = baseDate.minusDays(1),
+            isNew = true,
+        ),
+        NewsItem(
+            id = 3,
+            title = "Оновлено розклад дзвінків",
+            message = "З понеділка діє новий розклад дзвінків: перший урок починається " +
+                "о 08:30. Перевірте зміни в календарі.",
+            author = "Адміністрація ліцею",
+            published = baseDate.minusDays(4),
+        ),
+    )
 
     /** Ті самі семестри, що їх віддає сервер: ID + підпис. */
     val periods: List<StudyPeriod> = listOf(

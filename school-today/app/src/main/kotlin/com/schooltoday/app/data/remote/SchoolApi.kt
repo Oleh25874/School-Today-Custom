@@ -6,6 +6,7 @@ import com.schooltoday.app.model.DisciplineDiary
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
+import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.StudyPeriod
 import org.json.JSONObject
@@ -156,6 +157,32 @@ class SchoolApi(private val client: ApiClient) {
                 id = group.int("ClassID", "Id") ?: 0,
                 name = className,
                 pupils = pupils,
+            )
+        }
+    }
+
+    /** Останні оголошення школи. `getLast` — скільки записів просити. */
+    suspend fun news(limit: Int): List<NewsItem> {
+        val body = client.get(
+            "api/News/GetNewsList",
+            mapOf("getLast" to limit.toString()),
+            ttlMs = CACHE_TTL_MS,
+        ).orEmpty()
+
+        return parseObjectList(body).mapNotNull { item ->
+            val id = item.int("Id", "ID") ?: return@mapNotNull null
+            val title = item.string("Title").orEmpty().trim()
+            val message = item.string("Message").stripHtml()
+                .ifBlank { item.string("MessageHtml").stripHtml() }
+            if (title.isBlank() && message.isBlank()) return@mapNotNull null
+
+            NewsItem(
+                id = id,
+                title = title.ifBlank { message.take(80) },
+                message = message,
+                author = item.string("AuthorName").orEmpty(),
+                published = item.string("CreatedDate", "CreatedDateString").toLocalDateOrNull(),
+                isNew = item.bool("IsNew") == true,
             )
         }
     }
