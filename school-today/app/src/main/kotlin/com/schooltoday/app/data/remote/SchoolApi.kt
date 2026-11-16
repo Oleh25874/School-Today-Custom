@@ -353,6 +353,8 @@ class SchoolApi(private val client: ApiClient) {
                 averageMark = row.string("AverageMark"),
                 missedLessons = row.array("MissedLessons").objects().size,
                 marks = marks,
+                presenceProgress = row.double("PresenceProgress"),
+                presence = row.string("Presence"),
             )
         }
 
@@ -363,6 +365,8 @@ class SchoolApi(private val client: ApiClient) {
                 ?.takeIf { id -> periods.any { it.id == id } }
                 ?: periods.firstOrNull()?.id,
             entries = entries,
+            hideAverage = data.bool("HideAverageMarkForParentsAndPupils") == true,
+            isAccumulating = data.bool("IsAccumulating") == true,
         )
     }
 

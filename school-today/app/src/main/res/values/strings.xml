@@ -89,6 +89,20 @@
     <string name="diary_period_empty_title">Оцінок за цей період немає</string>
     <string name="diary_period_empty_body">Виберіть інший семестр або зачекайте, поки вчитель виставить оцінки.</string>
 
+    <!-- Успішність -->
+    <string name="progress_average_weighted">Зважений середній бал</string>
+    <string name="progress_average_accumulated">Накопичувальний середній бал</string>
+    <string name="progress_average_hidden">приховано школою</string>
+    <string name="progress_attendance_value">відвідуваність %1$s</string>
+    <string name="progress_distribution">Розподіл оцінок</string>
+    <string name="progress_bucket_excellent">Відмінно</string>
+    <string name="progress_bucket_good">Добре</string>
+    <string name="progress_bucket_fair">Задовільно</string>
+    <string name="progress_bucket_low">Незадовільно</string>
+    <string name="progress_bucket_other">Без оцінки</string>
+    <string name="progress_empty_title">Оцінок за цей семестр ще немає</string>
+    <string name="progress_empty_body">Тут з’явиться аналітика: середній бал, розподіл оцінок і відвідуваність.</string>
+
     <!-- Домашні завдання -->
     <string name="filter_all">Усі</string>
     <string name="filter_active">Активні</string>

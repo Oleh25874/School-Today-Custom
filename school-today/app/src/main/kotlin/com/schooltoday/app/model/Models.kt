@@ -69,6 +69,10 @@ data class DisciplineDiary(
     val averageMark: String? = null,
     val missedLessons: Int = 0,
     val marks: List<MarkEntry> = emptyList(),
+    /** Відвідуваність як частка 0..1 — так її віддає сервер (`PresenceProgress`). */
+    val presenceProgress: Double? = null,
+    /** Відвідуваність у вигляді сервера (напр. «92%») — для підпису. */
+    val presence: String? = null,
 ) {
     /** Числові оцінки — для середнього бала й тону бейджа. */
     val numericMarks: List<Int>
@@ -85,6 +89,10 @@ data class DiarySnapshot(
     val periods: List<StudyPeriod>,
     val currentPeriodId: Int?,
     val entries: List<DisciplineDiary>,
+    /** Сервер приховав середній бал для батьків і учнів. */
+    val hideAverage: Boolean = false,
+    /** Бал накопичуваний, а не зважений — тоді підпис в інший. */
+    val isAccumulating: Boolean = false,
 ) {
     fun forPeriod(periodId: Int): List<DisciplineDiary> = entries.filter { it.periodId == periodId }
 }

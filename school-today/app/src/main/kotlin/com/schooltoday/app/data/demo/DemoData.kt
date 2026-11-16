@@ -273,6 +273,8 @@ class DemoData {
             teacher = "Коваленко О. М.",
             averageMark = "10,5",
             missedLessons = 0,
+            presenceProgress = 1.0,
+            presence = "100%",
             marks = listOf(
                 MarkEntry("m1", "11", "Поточна", "Квадратичні функції"),
                 MarkEntry("m2", "10", "Самостійна", "Самостійна робота №2"),
@@ -287,6 +289,8 @@ class DemoData {
             teacher = "Шевченко Т. Г.",
             averageMark = "11,0",
             missedLessons = 1,
+            presenceProgress = 0.94,
+            presence = "94%",
             marks = listOf(
                 MarkEntry("m5", "12", "Поточна", "Твір-роздум"),
                 MarkEntry("m6", "10", "Поточна", "Складні речення"),
@@ -300,6 +304,8 @@ class DemoData {
             teacher = "Бойко В. П.",
             averageMark = "9,0",
             missedLessons = 0,
+            presenceProgress = 0.88,
+            presence = "88%",
             marks = listOf(
                 MarkEntry("m8", "9", "Поточна", "Закони Ньютона"),
                 MarkEntry("m9", "8", "Самостійна", "Фізичний диктант"),
@@ -313,6 +319,8 @@ class DemoData {
             teacher = "Smith J.",
             averageMark = "11,5",
             missedLessons = 0,
+            presenceProgress = 1.0,
+            presence = "100%",
             marks = listOf(
                 MarkEntry("m11", "12", "Поточна", "Essay Writing"),
                 MarkEntry("m12", "11", "Поточна", "Grammar Test"),
@@ -325,6 +333,8 @@ class DemoData {
             teacher = "Бондаренко І. С.",
             averageMark = "10,0",
             missedLessons = 2,
+            presenceProgress = 0.9,
+            presence = "90%",
             marks = listOf(
                 MarkEntry("m13", "10", "Поточна", "Козацькі повстання"),
                 MarkEntry("m14", "10", "Тематична", "Тематичне оцінювання"),
@@ -337,6 +347,8 @@ class DemoData {
             teacher = "Коваленко О. М.",
             averageMark = "9,5",
             missedLessons = 0,
+            presenceProgress = 1.0,
+            presence = "100%",
             marks = listOf(
                 MarkEntry("m15", "9", "Поточна", "Паралельні прямі"),
                 MarkEntry("m16", "10", "Поточна", "Сума кутів трикутника"),

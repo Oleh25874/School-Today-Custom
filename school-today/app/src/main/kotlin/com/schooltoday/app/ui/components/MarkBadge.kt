@@ -54,7 +54,7 @@ fun MarkBadge(
 }
 
 @Composable
-private fun markToneContentColor(tone: MarkTone): Color = when (tone) {
+internal fun markToneContentColor(tone: MarkTone): Color = when (tone) {
     MarkTone.Excellent -> LocalSuccessColor.current
     MarkTone.Good -> MaterialTheme.colorScheme.primary
     MarkTone.Fair -> LocalWarningColor.current

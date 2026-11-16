@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,13 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +37,6 @@ import com.schooltoday.app.R
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.model.DisciplineDiary
 import com.schooltoday.app.model.MarkEntry
-import com.schooltoday.app.model.StudyPeriod
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.DetailTopBar
@@ -48,6 +44,7 @@ import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
 import com.schooltoday.app.ui.components.MarkBadge
 import com.schooltoday.app.ui.components.MarkTone
+import com.schooltoday.app.ui.components.PeriodSelector
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.components.markToneOf
@@ -163,37 +160,6 @@ fun DiaryScreen(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun PeriodSelector(
-    periods: List<StudyPeriod>,
-    selectedId: Int?,
-    onSelect: (Int) -> Unit,
-) {
-    if (periods.isEmpty()) return
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(vertical = Spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        periods.forEach { period ->
-            FilterChip(
-                selected = period.id == selectedId,
-                onClick = { onSelect(period.id) },
-                label = {
-                    Text(
-                        text = period.name,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                    )
-                },
-            )
         }
     }
 }

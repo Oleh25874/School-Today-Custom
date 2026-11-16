@@ -7,5 +7,6 @@ object Routes {
     const val Diary = "diary"
     const val Homework = "homework"
     const val Rewards = "rewards"
+    const val Progress = "progress"
     const val Login = "login"
 }
