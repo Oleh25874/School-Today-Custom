@@ -3,6 +3,7 @@ package com.schooltoday.app.data.repository
 import com.schooltoday.app.data.demo.DemoData
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
+import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
@@ -44,6 +45,11 @@ class DemoSchoolRepository(
     override suspend fun homeworks(): List<HomeworkItem> {
         delay(latencyMs)
         return homeworks.toList()
+    }
+
+    override suspend fun classMessages(): List<ClassMessage> {
+        delay(latencyMs)
+        return data.classMessages
     }
 
     override suspend fun news(limit: Int): List<NewsItem> {

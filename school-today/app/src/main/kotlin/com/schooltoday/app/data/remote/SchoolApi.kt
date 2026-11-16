@@ -1,5 +1,7 @@
 package com.schooltoday.app.data.remote
 
+import com.schooltoday.app.model.ClassMessage
+import com.schooltoday.app.model.ClassReaction
 import com.schooltoday.app.model.Classmate
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.DisciplineDiary
@@ -124,6 +126,8 @@ class SchoolApi(private val client: ApiClient) {
         )
     }
 
+    private fun Int?.orZero(): Int = this ?: 0
+
     private suspend fun pupilGroups(includeAllPupils: Boolean): List<RemotePupilGroup> {
         val response = JSONObject(
             client.get(
@@ -159,6 +163,43 @@ class SchoolApi(private val client: ApiClient) {
                 pupils = pupils,
             )
         }
+    }
+
+    /** Повідомлення класної стіни. Потрібен ID класу з `GetAllByUser`. */
+    suspend fun classMessages(classId: Int): List<ClassMessage> {
+        if (classId <= 0) return emptyList()
+
+        val body = client.get(
+            "api/ClassMessage/GetClassMessages",
+            mapOf("classID" to classId.toString()),
+            ttlMs = CACHE_TTL_MS,
+        ).orEmpty()
+
+        val root = runCatching { JSONObject(body).unwrap() }.getOrNull() ?: return emptyList()
+        return root.array("Messages").objects().mapNotNull { item ->
+            val id = item.int("ID", "Id") ?: return@mapNotNull null
+            val message = item.string("Message").stripHtml()
+            if (message.isBlank()) return@mapNotNull null
+
+            ClassMessage(
+                id = id,
+                header = item.string("Header").orEmpty().trim(),
+                message = message,
+                sender = item.string("Sender", "SenderName").orEmpty().trim(),
+                created = item.string("CreatedDate", "Date").toLocalDateOrNull(),
+                isLesson = item.bool("IsLesson") == true,
+                reactions = item.array("Reactions").objects().mapNotNull { reaction ->
+                    val name = reaction.string("ReactionName") ?: return@mapNotNull null
+                    ClassReaction(
+                        name = name,
+                        count = reaction.array("SelectedUsers")?.length() ?: 0,
+                    )
+                },
+                attachments = item.array("Photos")?.length().orZero() +
+                    (item.array("Videos")?.length() ?: 0) +
+                    (item.array("Files")?.length() ?: 0),
+            )
+        }.sortedByDescending { it.created ?: LocalDate.MIN }
     }
 
     /** Останні оголошення школи. `getLast` — скільки записів просити. */

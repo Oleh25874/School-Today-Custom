@@ -126,3 +126,23 @@ data class NewsItem(
     val published: LocalDate?,
     val isNew: Boolean = false,
 )
+
+/** Реакція на повідомлення класної стіни (назва — емодзі або текст). */
+@Immutable
+data class ClassReaction(
+    val name: String,
+    val count: Int,
+)
+
+/** Повідомлення класної стіни. */
+@Immutable
+data class ClassMessage(
+    val id: Int,
+    val header: String,
+    val message: String,
+    val sender: String,
+    val created: LocalDate?,
+    val isLesson: Boolean,
+    val reactions: List<ClassReaction>,
+    val attachments: Int,
+)

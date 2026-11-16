@@ -7,6 +7,8 @@ import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
 import com.schooltoday.app.model.StudyPeriod
+import com.schooltoday.app.model.ClassMessage
+import com.schooltoday.app.model.ClassReaction
 import com.schooltoday.app.model.Classmate
 import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
@@ -56,6 +58,50 @@ class DemoData {
     )
 
     val baseDate: LocalDate = LocalDate.now()
+
+    /** Класна стіна: повідомлення класного керівника. */
+    val classMessages = listOf(
+        ClassMessage(
+            id = 1,
+            header = "Екскурсія до музею",
+            message = "У п’ятницю, 20 листопада, 7-Б їде до Національного музею " +
+                "історії України. Збір о 08:15 біля головного входу, повернення " +
+                "орієнтовно о 14:00. Візьміть із собою перекус і воду.",
+            sender = "Коваленко О. М.",
+            created = baseDate,
+            isLesson = false,
+            reactions = listOf(
+                ClassReaction("👍", 12),
+                ClassReaction("❤️", 5),
+            ),
+            attachments = 1,
+        ),
+        ClassMessage(
+            id = 2,
+            header = "Зміна в розкладі",
+            message = "Завтра фізика буде в кабінеті 214 замість 108. " +
+                "Підручники й зошити — як звичайно.",
+            sender = "Бойко В. П.",
+            created = baseDate.minusDays(1),
+            isLesson = true,
+            reactions = listOf(ClassReaction("👌", 7)),
+            attachments = 0,
+        ),
+        ClassMessage(
+            id = 3,
+            header = "",
+            message = "Дякую всім, хто долучився до збору макулатури! " +
+                "Разом ми зібрали 240 кг — це другий результат у школі.",
+            sender = "Коваленко О. М.",
+            created = baseDate.minusDays(3),
+            isLesson = false,
+            reactions = listOf(
+                ClassReaction("🎉", 18),
+                ClassReaction("👏", 9),
+            ),
+            attachments = 0,
+        ),
+    )
 
     /** Оголошення школи для головної. */
     val news = listOf(

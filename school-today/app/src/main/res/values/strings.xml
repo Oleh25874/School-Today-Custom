@@ -92,12 +92,23 @@
 
     <!-- Клас -->
     <string name="class_subtitle">Однокласники</string>
+    <string name="class_wall_subtitle">Стіна класу</string>
     <string name="class_empty_body">Учнів у класі не знайдено. Можливо, школа ще не додала список.</string>
     <string name="class_count">%1$d %2$s</string>
     <string name="class_pupils_one">учень</string>
     <string name="class_pupils_few">учні</string>
     <string name="class_pupils_many">учнів</string>
     <string name="class_my_child">Моя дитина</string>
+    <string name="class_section_wall">Стіна</string>
+    <string name="class_section_pupils">Учні</string>
+    <string name="class_wall_empty_title">Стіна класу порожня</string>
+    <string name="class_wall_empty_body">Тут з’являться повідомлення класного керівника та оголошення для класу.</string>
+    <string name="class_message_lesson">Урок</string>
+    <string name="class_message_author_unknown">Клас</string>
+    <string name="class_message_files">%1$d %2$s</string>
+    <string name="class_file_one">файл</string>
+    <string name="class_file_few">файли</string>
+    <string name="class_file_many">файлів</string>
 
     <!-- Профіль -->
     <string name="profile_guest_name">Гість</string>
