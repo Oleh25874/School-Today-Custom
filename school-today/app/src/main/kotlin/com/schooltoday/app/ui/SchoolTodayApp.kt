@@ -1,8 +1,16 @@
 package com.schooltoday.app.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -18,9 +26,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -71,6 +81,13 @@ fun SchoolTodayApp() {
         val signedInMessage = stringResource(R.string.login_signed_in)
         val sectionLabels = StudySection.entries.associateWith { stringResource(it.labelRes) }
 
+        // Перехід між вкладками — м'яке згасання; у другорівневий екран —
+        // короткий зсув уперед, як у Material 3 Expressive.
+        val tabRoutes = remember { Destination.entries.mapTo(HashSet()) { it.route } }
+        fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
+            initialState.destination.route in tabRoutes &&
+                targetState.destination.route in tabRoutes
+
         val showMessage: (String) -> Unit = { message ->
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
@@ -117,7 +134,16 @@ fun SchoolTodayApp() {
                                         contentDescription = null,
                                     )
                                 },
-                                label = { Text(stringResource(destination.labelRes)) },
+                                label = {
+                                    // На вузьких екранах (360 dp) підпис не має
+                                    // переноситися посеред слова.
+                                    Text(
+                                        text = stringResource(destination.labelRes),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
                             )
                         }
                     }
@@ -130,6 +156,38 @@ fun SchoolTodayApp() {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
+                enterTransition = {
+                    if (isTabSwitch()) {
+                        fadeIn(tween(durationMillis = 180))
+                    } else {
+                        fadeIn(tween(durationMillis = 260, delayMillis = 60)) +
+                            slideInHorizontally(
+                                animationSpec = tween(
+                                    durationMillis = 320,
+                                    easing = FastOutSlowInEasing,
+                                ),
+                            ) { width -> width / 5 }
+                    }
+                },
+                exitTransition = {
+                    fadeOut(
+                        tween(durationMillis = if (isTabSwitch()) 120 else 160),
+                    )
+                },
+                popEnterTransition = { fadeIn(tween(durationMillis = 200)) },
+                popExitTransition = {
+                    if (isTabSwitch()) {
+                        fadeOut(tween(durationMillis = 120))
+                    } else {
+                        fadeOut(tween(durationMillis = 220)) +
+                            slideOutHorizontally(
+                                animationSpec = tween(
+                                    durationMillis = 320,
+                                    easing = FastOutSlowInEasing,
+                                ),
+                            ) { width -> width / 5 }
+                    }
+                },
             ) {
                 composable(Destination.Home.route) {
                     HomeScreen(

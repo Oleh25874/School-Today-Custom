@@ -1,5 +1,13 @@
 package com.schooltoday.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,6 +61,12 @@ fun HomeworkScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val error = state.error
+    // Прогрес «перетікає» до нового значення, а не стрибає.
+    val progress by animateFloatAsState(
+        targetValue = state.progress,
+        animationSpec = tween(durationMillis = 350),
+        label = "homework-progress",
+    )
 
     Column(modifier = modifier.fillMaxSize()) {
         DetailTopBar(
@@ -101,7 +115,7 @@ fun HomeworkScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         LinearProgressIndicator(
-                            progress = { state.progress },
+                            progress = { progress },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -175,6 +189,9 @@ fun HomeworkScreen(
                                 onToggle = { checked ->
                                     viewModel.toggleCompleted(homework.id, checked)
                                 },
+                                // Перебудова списку після зміни фільтра або
+                                // позначки анімується, а не «стрибає».
+                                modifier = Modifier.animateItem(),
                             )
                         }
                     }
@@ -199,18 +216,22 @@ private fun dayLabel(date: LocalDate): String {
 private fun HomeworkCard(
     homework: HomeworkItem,
     onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val containerColor by animateColorAsState(
+        targetValue = if (homework.isCompleted) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = tween(durationMillis = 250),
+        label = "homework-card",
+    )
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (homework.isCompleted) {
-                MaterialTheme.colorScheme.surfaceContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-        ),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier.padding(
@@ -240,7 +261,11 @@ private fun HomeworkCard(
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (homework.isCompleted) {
+                    AnimatedVisibility(
+                        visible = homework.isCompleted,
+                        enter = fadeIn(tween(200)) + scaleIn(tween(200), initialScale = 0.8f),
+                        exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.8f),
+                    ) {
                         StatusChip(
                             text = stringResource(R.string.homework_completed),
                             tone = ChipTone.Success,

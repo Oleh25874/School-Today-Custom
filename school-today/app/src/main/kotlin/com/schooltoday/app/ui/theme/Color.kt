@@ -83,7 +83,9 @@ internal val DarkColors = androidx.compose.material3.darkColorScheme(
     onTertiaryContainer = Color(0xFFD3E4FF),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
+    // Не чистий Material-червоний: у темній темі він «світиться» на тлі
+    // графітових поверхонь, тому беремо глибокий приглушений тон.
+    errorContainer = Color(0xFF5C1A17),
     onErrorContainer = Color(0xFFFFDAD6),
     background = Slate10,
     onBackground = Color(0xFFDCE5E3),
