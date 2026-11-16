@@ -1,15 +1,14 @@
 package com.schooltoday.app.ui.viewmodel
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import com.schooltoday.app.data.AppContainer
 import com.schooltoday.app.data.DataError
-import com.schooltoday.app.data.repository.SchoolRepository
+import com.schooltoday.app.data.auth.Session
 import com.schooltoday.app.data.toDataError
 import com.schooltoday.app.model.DaySchedule
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /** Розклад на тиждень плюс день, який зараз відкритий. */
 data class CalendarUiState(
@@ -22,24 +21,25 @@ data class CalendarUiState(
     val isInitialLoading: Boolean get() = days.isEmpty() && isLoading
 }
 
-class CalendarViewModel(
-    private val repository: SchoolRepository,
-) : ViewModel() {
+class CalendarViewModel(container: AppContainer) : SessionAwareViewModel(container) {
 
     private val _state = MutableStateFlow(CalendarUiState())
     val state: StateFlow<CalendarUiState> = _state.asStateFlow()
 
     init {
+        observeSession()
+    }
+
+    override fun onSessionChanged(session: Session?) {
         load()
     }
 
     fun load() {
-        viewModelScope.launch {
+        launchData {
             _state.value = _state.value.copy(isLoading = true, error = null)
             try {
                 val days = repository.weekSchedule()
-                // Відкриваємо сьогоднішній день, якщо він є в тижні.
-                val today = days.indexOfFirst { it.date == java.time.LocalDate.now() }
+                val today = days.indexOfFirst { it.date == LocalDate.now() }
                 _state.value = CalendarUiState(
                     days = days,
                     selectedIndex = if (today >= 0) today else 0,

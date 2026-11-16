@@ -1,27 +1,25 @@
 package com.schooltoday.app.ui.viewmodel
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import com.schooltoday.app.data.AppContainer
 import com.schooltoday.app.data.DataError
-import com.schooltoday.app.data.repository.SchoolRepository
+import com.schooltoday.app.data.auth.Session
 import com.schooltoday.app.data.toDataError
+import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.DisciplineDiary
-import com.schooltoday.app.model.MarkEntry
-import com.schooltoday.app.model.Period
+import com.schooltoday.app.model.StudyPeriod
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Стан щоденника: обраний семестр, предмети цього семестру зі зведенням
+ * Стан щоденника: семестри з сервера, предмети обраного семестру зі зведенням
  * і розгорнутий предмет (якщо є).
  */
 data class DiaryUiState(
-    val period: Period = Period.FirstSemester,
+    val periods: List<StudyPeriod> = emptyList(),
+    val selectedPeriodId: Int? = null,
     val subjects: List<DisciplineDiary> = emptyList(),
     val expandedId: Int = -1,
     val average: Double = 0.0,
@@ -30,7 +28,7 @@ data class DiaryUiState(
     val isLoading: Boolean = true,
     val error: DataError? = null,
 ) {
-    /** Середній бал одним рядком; порожній щоденник дає «—». */
+    /** Середній бал одним рядком; без оцінок — «—». */
     val averageLabel: String
         get() = if (marksCount == 0) {
             "—"
@@ -39,25 +37,32 @@ data class DiaryUiState(
         }
 }
 
-class DiaryViewModel(
-    private val repository: SchoolRepository,
-) : ViewModel() {
+class DiaryViewModel(container: AppContainer) : SessionAwareViewModel(container) {
 
-    private var allDiaries: List<DisciplineDiary> = emptyList()
+    private var snapshot: DiarySnapshot? = null
 
     private val _state = MutableStateFlow(DiaryUiState())
     val state: StateFlow<DiaryUiState> = _state.asStateFlow()
 
     init {
+        observeSession()
+    }
+
+    override fun onSessionChanged(session: Session?) {
         load()
     }
 
     fun load() {
-        viewModelScope.launch {
+        launchData {
             _state.value = _state.value.copy(isLoading = true, error = null)
             try {
-                allDiaries = repository.diaries()
-                _state.value = applyPeriod(_state.value.period)
+                val data = repository.diaries()
+                snapshot = data
+                val preferred = _state.value.selectedPeriodId
+                    ?.takeIf { id -> data.periods.any { it.id == id } }
+                    ?: data.currentPeriodId
+                    ?: data.periods.lastOrNull()?.id
+                _state.value = applyPeriod(preferred, data)
             } catch (throwable: Throwable) {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -67,9 +72,10 @@ class DiaryViewModel(
         }
     }
 
-    fun selectPeriod(period: Period) {
-        if (period == _state.value.period && !_state.value.isLoading) return
-        _state.value = applyPeriod(period)
+    fun selectPeriod(periodId: Int) {
+        val data = snapshot ?: return
+        if (periodId == _state.value.selectedPeriodId) return
+        _state.value = applyPeriod(periodId, data)
     }
 
     fun toggleSubject(id: Int) {
@@ -78,15 +84,13 @@ class DiaryViewModel(
     }
 
     /** Фільтрує оцінки за семестром і рахує зведення в одному місці. */
-    private fun applyPeriod(period: Period): DiaryUiState {
-        val subjects = allDiaries
-            .map { diary -> diary.copy(marks = diary.marks.filter { it.date.inPeriod(period) }) }
-            .filter { it.marks.isNotEmpty() }
-
-        val marks = subjects.flatMap { it.marks }.mapNotNull { it.value.toIntOrNull() }
+    private fun applyPeriod(periodId: Int?, data: DiarySnapshot): DiaryUiState {
+        val subjects = periodId?.let { data.forPeriod(it) }.orEmpty()
+        val marks = subjects.flatMap { it.numericMarks }
 
         return DiaryUiState(
-            period = period,
+            periods = data.periods,
+            selectedPeriodId = periodId,
             subjects = subjects,
             expandedId = _state.value.expandedId.takeIf { id -> subjects.any { it.id == id } } ?: -1,
             average = if (marks.isEmpty()) 0.0 else marks.average(),
@@ -97,22 +101,9 @@ class DiaryViewModel(
     }
 }
 
-/**
- * Межі семестрів беремо від поточного календарного року:
- * I семестр — вересень–грудень, II — січень–травень.
- */
-fun LocalDate.inPeriod(period: Period): Boolean {
-    val year = LocalDate.now().year
-    return when (period) {
-        Period.FirstSemester -> !isBefore(LocalDate.of(year, 9, 1)) && !isAfter(LocalDate.of(year, 12, 31))
-        Period.SecondSemester -> !isBefore(LocalDate.of(year, 1, 1)) && !isAfter(LocalDate.of(year, 5, 31))
-        Period.Year -> true
-    }
-}
-
-/** Середня оцінка для бейджа предмета. */
+/** Значення для бейджа середнього балу предмета. */
 fun DisciplineDiary.averageToneValue(): String? {
-    val numeric = marks.mapNotNull { it.value.toIntOrNull() }
+    val numeric = numericMarks
     if (numeric.isEmpty()) return null
     return numeric.average().roundToInt().toString()
 }

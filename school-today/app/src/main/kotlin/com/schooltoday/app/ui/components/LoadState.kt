@@ -50,6 +50,7 @@ fun LoadErrorCard(
     error: DataError,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    actionLabel: String = stringResource(R.string.action_retry),
 ) {
     val icon: ImageVector
     val title: String
@@ -104,7 +105,7 @@ fun LoadErrorCard(
                 style = MaterialTheme.typography.bodyMedium,
             )
             TextButton(onClick = onRetry) {
-                Text(stringResource(R.string.action_retry))
+                Text(actionLabel)
             }
         }
     }

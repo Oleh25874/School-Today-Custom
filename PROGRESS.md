@@ -39,10 +39,27 @@
 | 2 | Дизайн-система: типографіка, відступи, компоненти, світла/темна тема | **готово** |
 | 3 | Екрани на статичних даних: розклад, оцінки, ДЗ, профіль, вхід | **готово** |
 | 4 | Шар даних: моделі, репозиторії за інтерфейсами, кеш на диску, ViewModel | **готово** |
-| 5 | Мережа й вхід: HttpURLConnection + cookie-сесія, `/api/Auth`, 2FA | не розпочато |
+| 5 | Мережа й вхід: HttpURLConnection + cookie-сесія, `/api/Security/SignIn`, 2FA | **готово** |
 | 6 | Продуктивність: ключі LazyColumn, стабільні моделі, baseline profile | не розпочато |
 | 7 | Полірування: анімації, splash, іконка, локалізація uk | не розпочато |
 | 8 | README + збірка debug APK | не розпочато |
+
+## Емулятор для перевірки
+
+Телефон не завжди під'єднаний, тому для перевірки UI є локальний AVD:
+
+```sh
+export JAVA_HOME="$HOME/.jdks/temurin-21"
+export ANDROID_HOME="$HOME/android-sdk"
+$ANDROID_HOME/emulator/emulator -avd st-test -no-window -no-audio \
+    -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
+adb wait-for-device   # ~70 с до sys.boot_completed=1
+```
+
+AVD `st-test` (pixel_5, `system-images;android-35;default;x86_64`, 1080×2340).
+Тапи рахувати від реального розміру: координата = частка × 2340 (по висоті),
+нижня панель — y≈2028, вкладки x≈98 / 331 / 540 / 759 / 977. Скріншоти —
+`adb exec-out screencap -p > shot.png`.
 
 ## Заміри на пристрої (OnePlus 5T, Android 15, 1080×2160)
 
@@ -222,13 +239,83 @@ compileSdk 35, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.12.01, Gradle 8.11.1.
   з різними текстами для мережі, сесії та невідомої помилки + кнопка «Повторити».
   Дані показуються одразу після першого завантаження, повторне не блимає індикатором.
 
+## Що зроблено (етап 5 — мережа й справжній вхід)
+
+Клієнт без жодної нової залежності: `HttpURLConnection` + `org.json`.
+
+- **`data/remote/ApiClient.kt`** — GET/POST/POST-з-параметрами, gzip, таймаути
+  15/25 с, `User-Agent`. 401/403 і редіректи перетворюються на
+  `DataError.Unauthorized` (сервер віддає саме 401 на захищені шляхи),
+  обрив мережі — на `DataError.Network`. Відповіді кешуються на диску
+  (`data/local/JsonCache.kt`, TTL 10 хв): свіжий кеш віддається одразу,
+  застарілий — лише коли мережа впала. Відповіді входу **не** кешуються.
+- **`data/local/CookieJar.kt`** — власне сховище cookie замість системного
+  `CookieManager` (той живе в WebView-провайдері й на частині пристроїв
+  недоступний). Пари `name=value` + термін дії лежать у `SharedPreferences`,
+  `Max-Age` має приоритет над `Expires`, вихід чистить jar і кеш.
+- **`data/remote/SchoolApi.kt`** — усі шляхи й поля звірені з декомпільованим
+  `SchoolApp.dll`: `POST api/Security/SignIn`
+  (`UserSignInModel{LoginModel{LoginType=0,Identifier,Token,TotpCode}}`),
+  `api/Init/Initialize?culture=uk`, `POST api/User/GetUserData`,
+  `GET api/Pupil/GetAllByUser?includeAllPupil=true&type=0`,
+  `POST api/PupilDaybook/GetPupilDaybook?pupilID&dateString=MM/dd/yyyy`
+  (розклад і домашнє на день), `GET api/Diary/GetPupilProgress?pupilID`
+  (семестри + середній бал + оцінки + пропуски одним запитом).
+  Розбір терпимий: регістр ключів не важливий, відсутні поля дають null.
+  Тиждень розкладу і ДЗ збираються з 7 денних запитів паралельно; якщо не
+  вдалося жодного — це помилка, а не порожній тиждень.
+- **`data/auth/`** — `AuthRepository` (вхід, 2FA, відновлення сесії, вихід,
+  вибір дитини) і `SessionStore` (користувач, діти, обрана дитина — у
+  `SharedPreferences`; пароль не зберігається).
+- **Моделі під форми сервера:** `MarkEntry(id,value,type,topic,comment)` без
+  дати, `DisciplineDiary(id,subject,periodId,teacher,averageMark,missedLessons,marks)`,
+  `StudyPeriod(id,name)`, `DiarySnapshot(periods,currentPeriodId,entries)`.
+  Enum-и `Period`/`MarkType` прибрано — семестри тепер серверні.
+- **Екрани:** вхід став справжнім (`LoginViewModel`, кроки Credentials → Code →
+  Done, помилки сервера українською); «Профіль» показує реального користувача,
+  перемикач дітей і вихід; «Головна» вітає на ім'я й показує огляд дня;
+  Календар/Щоденник/ДЗ на ViewModel-ях зі станами завантаження, помилки 401
+  мають кнопку «Увійти». `SessionAwareViewModel` перезавантажує дані після
+  входу/виходу/зміни дитини (підписка стартує явно з `observeSession()`, інакше
+  `StateFlow` віддає значення до створення полів підкласу — цей креш зловлено
+  й виправлено на емуляторі).
+- **Демо-режим** лишився тільки в debug і тільки без сесії
+  (`AppContainer.refreshRepository()`).
+
+### Перевірено на емуляторі (Android 15, x86_64, 1080×2340)
+
+Емулятор піднято локально: `sdkmanager` → `emulator` +
+`system-images;android-35;default;x86_64`, AVD `st-test` (pixel_5),
+запуск `-no-window -gpu swiftshader_indirect`. Час холодного старту не
+показовий (софтверний GPU), тому заміри лишаються з OnePlus 5T.
+
+- Головна: привітання, картка підключення, 3 швидкі дії, новини — без крешів.
+- Календар: смуга з 7 днів вміщається на 1080 px, «сьогодні» виділене й має
+  крапку, вихідні дають «Уроків немає», перемикання дня показує уроки.
+- Щоденник: чипи семестрів, зведення (10,4 / 14 оцінок / 3 пропуски),
+  середні бали предметів, розгортання показує тип роботи й тему; нижня панель
+  на другорівневому екрані схована, стрілка назад працює.
+- ДЗ: «Виконано N з M», фільтри, групування за датою, чекбокс оновлює прогрес
+  і закреслює текст.
+- Профіль: гість без сесії, сегментований перемикач теми; вибір «Темна»
+  пережив `force-stop` і перевстановлення APK (`install -r`), «Світла»
+  повертає світлу тему. Клас — порожній стан.
+- Вхід у реальний `school-today.com` з неіснуючим акаунтом: запит дійшов,
+  сервер відповів `temporaryFailure` з текстом «Не вдалося перевірити дані
+  входу. Спробуйте пізніше.», застосунок показав його під полями й не впав.
+
+### Що ще не перевірено
+
+- Повний вхід із справжнім шкільним акаунтом (немає облікових даних):
+  сесія, `GetAllByUser`, розклад і щоденник із сервера, вибір дитини, вихід.
+- 2FA-крок на живому сервері (потрібен акаунт із двофакторкою).
+- Запис домашнього «виконано» на сервер: потрібен
+  `TimetableItem/SaveTimetableHomework` з ID уроку; поки що позначка локальна.
+
 ## Наступний крок
 
-Етап 5 — мережа й справжній вхід: клієнт на `HttpURLConnection` + `org.json`
-(нуль нових залежностей), cookie-сесія `.AspNetCore.Identity.Application`
-через `CookieManager`, `POST /api/Security/SignIn` з
-`UserSignInModel{LoginModel{Identifier,Token,TotpCode,LoginType}}`, 2FA
-(`TwoFactorRequired` / `TwoFactorMethod`), `api/Init/Initialize?culture=uk`,
-`api/User/GetUserData`, `api/Pupil/GetAllByUser`,
-`api/PupilDaybook/GetPupilDaybook` (розклад і ДЗ на день) та
-`api/Diary/GetPupilProgress` (оцінки за семестр).
+Етап 6 — продуктивність: ключі й `contentType` у `LazyColumn`, стабільні моделі
+(`@Immutable`, `kotlinx.collections.immutable` не тягнемо — краще `List` +
+`@Immutable`), прибрати зайві рекомпозиції на екранах зі станом, release-збірка
+з R8 і `baseline profile` для головної та календаря, замір холодного старту
+на OnePlus 5T і порівняння зі старим застосунком.

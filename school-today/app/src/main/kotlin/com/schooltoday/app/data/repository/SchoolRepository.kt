@@ -1,13 +1,13 @@
 package com.schooltoday.app.data.repository
 
 import com.schooltoday.app.model.DaySchedule
-import com.schooltoday.app.model.DisciplineDiary
+import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.UserProfile
 
 /**
- * Єдине джерело даних для екранів. Реалізацій може бути кілька
- * (демо зараз, мережа й кеш на етапі 5), але екрани бачать лише цей інтерфейс.
+ * Єдине джерело даних для екранів. Реалізацій дві: мережева (справжній
+ * school-today.com) і демо (лише debug). Екрани бачать тільки цей інтерфейс.
  *
  * Методи кидають [com.schooltoday.app.data.DataException] — ViewModel перетворює
  * її в стан помилки, тому сам репозиторій не знає нічого про Compose.
@@ -20,12 +20,12 @@ interface SchoolRepository {
     /** Розклад на поточний тиждень, понеділок першим. */
     suspend fun weekSchedule(): List<DaySchedule>
 
-    /** Щоденник з оцінками за весь навчальний рік. */
-    suspend fun diaries(): List<DisciplineDiary>
+    /** Щоденник: семестри й оцінки за кожен із них. */
+    suspend fun diaries(): DiarySnapshot
 
-    /** Усі домашні завдання, найближчі першими. */
+    /** Домашні завдання на поточний тиждень. */
     suspend fun homeworks(): List<HomeworkItem>
 
-    /** Локальна позначка «виконано» — поки що лише в пам'яті. */
+    /** Позначка «виконано» (поки що локальна — запису на сервер ще немає). */
     suspend fun setHomeworkCompleted(id: String, completed: Boolean)
 }

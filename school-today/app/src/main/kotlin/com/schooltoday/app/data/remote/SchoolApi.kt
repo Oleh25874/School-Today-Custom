@@ -1,0 +1,279 @@
+package com.schooltoday.app.data.remote
+
+import com.schooltoday.app.model.DiarySnapshot
+import com.schooltoday.app.model.DisciplineDiary
+import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.Lesson
+import com.schooltoday.app.model.MarkEntry
+import com.schooltoday.app.model.StudyPeriod
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** Результат входу так, як його розуміє UI. */
+sealed interface SignInOutcome {
+    data class Success(val userId: String) : SignInOutcome
+    data class NeedsCode(val method: TwoFactorMethod) : SignInOutcome
+    data class Rejected(val message: String?) : SignInOutcome
+}
+
+enum class TwoFactorMethod { Email, Authenticator, Unknown }
+
+/**
+ * Обгортка над ендпоінтами School Today. Усі шляхи й назви полів відновлені
+ * з декомпільованого `SchoolApp.dll` (див. `docs/legacy-api.md`), тому розбір
+ * навмисно терпимий: невідомі поля ігноруються, відсутні дають null.
+ */
+class SchoolApi(private val client: ApiClient) {
+
+    /** Сервер ставить culture-cookie, без нього частина назв приходить англійською. */
+    suspend fun initialize() {
+        runCatching { client.postParams("api/Init/Initialize", mapOf("culture" to "uk")) }
+    }
+
+    suspend fun signIn(
+        identifier: String,
+        password: String,
+        code: String? = null,
+    ): SignInOutcome {
+        val loginModel = JSONObject()
+            .put("LoginType", 0)
+            .put("Identifier", identifier)
+            .put("Token", password)
+        if (code != null) loginModel.put("TotpCode", code)
+
+        val body = JSONObject()
+            .put("LoginModel", loginModel)
+            .put("Locale", "uk")
+            .put("Platform", "Android")
+            .put("AppVersion", "1.0.0")
+            .put("AppID", APP_ID)
+            .put("SupportsNativePush", false)
+
+        val response = JSONObject(client.post("api/Security/SignIn", body).orEmpty())
+        val result = response.unwrap()
+        val message = result.apiMessage() ?: response.apiMessage()
+
+        if (result.bool("TwoFactorRequired") == true) {
+            val method = when (result.string("TwoFactorMethod")?.lowercase(Locale.ROOT)) {
+                "email" -> TwoFactorMethod.Email
+                "authenticator" -> TwoFactorMethod.Authenticator
+                else -> TwoFactorMethod.Unknown
+            }
+            return SignInOutcome.NeedsCode(method)
+        }
+
+        val userId = result.string("UserId")
+        val success = result.bool("Success") ?: (userId != null)
+        return if (success && userId != null) {
+            SignInOutcome.Success(userId)
+        } else {
+            SignInOutcome.Rejected(message)
+        }
+    }
+
+    suspend fun signOut() {
+        runCatching { client.postParams("api/Security/SignOutOS", mapOf("deviceId" to null)) }
+    }
+
+    /** Профіль користувача: ім'я, пошта, школа. */
+    suspend fun user(userId: String): RemoteUser? {
+        val body = JSONObject()
+            .put("AppID", APP_ID)
+            .put("UserID", userId)
+            .put("IsShopSupportedByMobileAppVersion", true)
+        val response = JSONObject(client.post("api/User/GetUserData", body).orEmpty())
+        val obj = response.unwrap() ?: return null
+        val id = obj.string("ID", "Id") ?: userId
+        return RemoteUser(
+            id = id,
+            name = obj.string("FullName", "Name").orEmpty(),
+            email = obj.string("Email").orEmpty(),
+            type = obj.string("UserType").toRoleName(),
+            code = obj.string("Code"),
+        )
+    }
+
+    /**
+     * Діти (або сам учень), доступні цьому акаунту.
+     * Повертає плаский список — групи класів нам не потрібні.
+     */
+    suspend fun pupils(): List<RemotePupil> {
+        val response = JSONObject(
+            client.get(
+                "api/Pupil/GetAllByUser",
+                mapOf("includeAllPupil" to "true", "type" to "0"),
+                ttlMs = CACHE_TTL_MS,
+            ).orEmpty(),
+        )
+
+        val groups = if (response.has("Result")) {
+            response.array("Result")?.objects().orEmpty()
+        } else {
+            response.unwrapArray()
+        }
+
+        return groups.flatMap { group ->
+            val className = group.string("Name").orEmpty()
+            group.array("PupilList").objects().map { pupil ->
+                RemotePupil(
+                    id = pupil.int("ID", "Id") ?: 0,
+                    name = pupil.string("FullName", "Name").orEmpty(),
+                    className = pupil.string("ClassName") ?: className,
+                )
+            }
+        }.filter { it.id != 0 }
+    }
+
+    /** Уроки одного дня: тема, кабінет, вчитель, домашнє завдання. */
+    suspend fun daybook(pupilId: Int, date: LocalDate): List<Lesson> {
+        val response = JSONObject(
+            client.postParams(
+                "api/PupilDaybook/GetPupilDaybook",
+                mapOf(
+                    "pupilID" to pupilId.toString(),
+                    "dateString" to date.format(ApiDateFormat),
+                ),
+                ttlMs = CACHE_TTL_MS,
+            ).orEmpty(),
+        )
+
+        val lessons = response.unwrap()?.array("DaybookLessonList").objects().orEmpty()
+        return lessons.mapIndexed { index, lesson ->
+            val homework = lesson.obj("Homework")?.string("Homework")
+            Lesson(
+                id = lesson.int("LessonID") ?: (date.toEpochDay().toInt() * 100 + index),
+                number = index + 1,
+                timeStart = lesson.string("StartTime").toTimeOrEmpty(),
+                timeEnd = lesson.string("EndTime").toTimeOrEmpty(),
+                subject = lesson.string("DisciplineName").orEmpty(),
+                room = lesson.string("ClassroomName").orEmpty(),
+                teacher = lesson.string("TeacherFullName").orEmpty(),
+                topic = lesson.string("Topic").orEmpty(),
+                homework = homework,
+                isCancelled = lesson.bool("IsCanceled") == true,
+            )
+        }
+    }
+
+    /**
+     * Оцінки: `GetPupilProgress` віддає семестри й по кожному предмету середній
+     * бал, пропуски та список оцінок. Один запит — весь щоденник.
+     */
+    suspend fun progress(pupilId: Int): DiarySnapshot {
+        val response = JSONObject(
+            client.get(
+                "api/Diary/GetPupilProgress",
+                mapOf("pupilID" to pupilId.toString()),
+                ttlMs = CACHE_TTL_MS,
+            ).orEmpty(),
+        )
+        val data = response.unwrap() ?: return DiarySnapshot(emptyList(), null, emptyList())
+
+        val markTypeNames = data.array("MarkTypes").objects()
+            .mapNotNull { type -> type.int("ID")?.let { it to type.string("Name").orEmpty() } }
+            .toMap()
+
+        val periods = data.array("SchoolPeriodList").objects().mapNotNull { period ->
+            period.int("PeriodID")?.let { StudyPeriod(id = it, name = period.string("Name").orEmpty()) }
+        }
+
+        val entries = data.array("DiaryDisciplinePeriodList").objects().mapNotNull { row ->
+            val periodId = row.int("SchoolPeriodID") ?: return@mapNotNull null
+            val disciplineId = row.int("DisciplineID") ?: return@mapNotNull null
+
+            val marks = row.array("Marks").objects().mapIndexed { index, mark ->
+                MarkEntry(
+                    id = "$disciplineId-$periodId-$index",
+                    value = mark.string("Mark").orEmpty(),
+                    type = mark.int("MarkTypeID")?.let { markTypeNames[it] },
+                    topic = mark.string("Topic"),
+                    comment = mark.string("Comment"),
+                )
+            }.filter { it.value.isNotBlank() }
+
+            DisciplineDiary(
+                id = disciplineId,
+                subject = row.string("DisciplineName").orEmpty(),
+                periodId = periodId,
+                averageMark = row.string("AverageMark"),
+                missedLessons = row.array("MissedLessons").objects().size,
+                marks = marks,
+            )
+        }
+
+        return DiarySnapshot(
+            periods = periods,
+            currentPeriodId = periods.lastOrNull()?.id,
+            entries = entries,
+        )
+    }
+
+    /** Домашні завдання збираємо з тижня щоденника — іншого джерела в API немає. */
+    suspend fun homework(pupilId: Int, weekStart: LocalDate): List<HomeworkItem> {
+        return (0..6).mapNotNull { offset ->
+            val date = weekStart.plusDays(offset.toLong())
+            val lessons = runCatching { daybook(pupilId, date) }.getOrNull() ?: return@mapNotNull null
+            lessons.mapNotNull { lesson ->
+                val task = lesson.homework?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                HomeworkItem(
+                    id = "${lesson.id}-$date",
+                    subject = lesson.subject,
+                    task = task,
+                    dueDate = date,
+                    teacher = lesson.teacher,
+                )
+            }
+        }.flatten()
+    }
+
+    companion object {
+        private const val APP_ID = 1
+        private const val CACHE_TTL_MS = 10 * 60 * 1000L
+        private val ApiDateFormat = DateTimeFormatter.ofPattern("MM/dd/yyyy", Locale.US)
+    }
+}
+
+data class RemoteUser(
+    val id: String,
+    val name: String,
+    val email: String,
+    val type: String,
+    val code: String?,
+)
+
+/** `UserGroupType` серіалізується числом; показуємо людську назву. */
+private fun String?.toRoleName(): String = when (this?.trim()) {
+    "1" -> "Адміністратор"
+    "2" -> "Вчитель"
+    "3" -> "Батьки"
+    "4" -> "Користувач"
+    "5" -> "Учень"
+    "9" -> "Гість"
+    else -> this.orEmpty()
+}
+
+data class RemotePupil(
+    val id: Int,
+    val name: String,
+    val className: String,
+)
+
+/** .NET віддає `TimeSpan` як "08:30:00" (інколи з днями), беремо години й хвилини. */
+internal fun String?.toTimeOrEmpty(): String {
+    if (this.isNullOrBlank()) return ""
+    val match = TIME_PATTERN.find(this) ?: return ""
+    val hours = match.groupValues[1].toIntOrNull() ?: return ""
+    val minutes = match.groupValues[2].toIntOrNull() ?: return ""
+    return LocalTime.of(hours % 24, minutes).format(TimeFormat)
+}
+
+private val TIME_PATTERN = Regex("(\\d{1,2}):(\\d{2})")
+private val TimeFormat = DateTimeFormatter.ofPattern("HH:mm")
+
+/** Дні тижня українською — сервер їх не надсилає. */
+internal val UkrainianWeekdays = listOf(
+    "Понеділок", "Вівторок", "Середа", "Четвер", "П'ятниця", "Субота", "Неділя",
+)

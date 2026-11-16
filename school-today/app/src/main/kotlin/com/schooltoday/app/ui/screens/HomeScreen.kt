@@ -22,18 +22,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
+import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.CompactActionCard
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.SectionHeader
 import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.theme.Spacing
+import com.schooltoday.app.ui.viewmodel.HomeViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -45,7 +50,10 @@ fun HomeScreen(
     onOpenHomework: () -> Unit,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: HomeViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
     val today = remember {
         val formatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("uk"))
         LocalDate.now().format(formatter).replaceFirstChar { it.uppercase() }
@@ -67,13 +75,26 @@ fun HomeScreen(
     ) {
         item {
             ScreenHeader(
-                title = stringResource(R.string.home_greeting),
+                title = if (state.name.isBlank()) {
+                    stringResource(R.string.home_greeting)
+                } else {
+                    stringResource(R.string.home_greeting_name, state.name)
+                },
                 subtitle = today,
             )
         }
 
-        item {
-            ConnectAccountCard(onSignIn = onSignIn)
+        if (!state.isSignedIn) {
+            item {
+                ConnectAccountCard(onSignIn = onSignIn)
+            }
+        } else {
+            item {
+                DayOverviewCard(
+                    lessonsCount = state.lessons.size,
+                    homeworkCount = state.homeworkCount,
+                )
+            }
         }
 
         item {
@@ -144,6 +165,56 @@ fun HomeScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Короткий огляд дня для того, хто вже ввійшов. */
+@Composable
+private fun DayOverviewCard(lessonsCount: Int, homeworkCount: Int) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Spacing.xl),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = lessonsCount.toString(),
+                    style = MaterialTheme.typography.displaySmall,
+                )
+                Text(
+                    text = com.schooltoday.app.ui.util.ukPlural(
+                        lessonsCount,
+                        stringResource(R.string.lessons_one),
+                        stringResource(R.string.lessons_few),
+                        stringResource(R.string.lessons_many),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = homeworkCount.toString(),
+                    style = MaterialTheme.typography.displaySmall,
+                )
+                Text(
+                    text = stringResource(R.string.home_homework_left),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
         }
     }

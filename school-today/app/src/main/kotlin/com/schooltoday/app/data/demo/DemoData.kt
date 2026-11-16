@@ -6,7 +6,7 @@ import com.schooltoday.app.model.DisciplineDiary
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
-import com.schooltoday.app.model.MarkType
+import com.schooltoday.app.model.StudyPeriod
 import com.schooltoday.app.model.UserProfile
 import java.time.LocalDate
 
@@ -27,6 +27,15 @@ class DemoData {
     )
 
     val baseDate: LocalDate = LocalDate.now()
+
+    /** Ті самі семестри, що їх віддає сервер: ID + підпис. */
+    val periods: List<StudyPeriod> = listOf(
+        StudyPeriod(1, "I семестр"),
+        StudyPeriod(2, "II семестр"),
+        StudyPeriod(3, "Річна"),
+    )
+
+    val currentPeriodId: Int = 1
 
     val weekSchedule: List<DaySchedule> = listOf(
         DaySchedule(
@@ -81,66 +90,94 @@ class DemoData {
                 Lesson(22, 4, "11:35", "12:20", "Фізична культура", "Спортзал", "Клименко О. В.", "Волейбол: передача м'яча"),
             ),
         ),
+        // Вихідні теж у тижні: смуга днів має бути повною, а «сьогодні» — знайденим.
+        DaySchedule(
+            date = baseDate.minusDays(baseDate.dayOfWeek.value.toLong() - 6),
+            dayOfWeekName = "Субота",
+            lessons = emptyList(),
+        ),
+        DaySchedule(
+            date = baseDate.minusDays(baseDate.dayOfWeek.value.toLong() - 7),
+            dayOfWeekName = "Неділя",
+            lessons = emptyList(),
+        ),
     )
 
     val diaries: List<DisciplineDiary> = listOf(
         DisciplineDiary(
             id = 1,
             subject = "Алгебра",
+            periodId = 1,
             teacher = "Коваленко О. М.",
-            averageMark = 10.4,
+            averageMark = "10,5",
             missedLessons = 0,
             marks = listOf(
-                MarkEntry("m1", "11", baseDate.minusDays(12), MarkType.Current, "Квадратичні функції"),
-                MarkEntry("m2", "10", baseDate.minusDays(8), MarkType.Independent, "Самостійна робота №2"),
-                MarkEntry("m3", "11", baseDate.minusDays(3), MarkType.Control, "Тематична контрольна"),
-                MarkEntry("m4", "10", baseDate.minusDays(1), MarkType.Current, "Квадратні рівняння"),
+                MarkEntry("m1", "11", "Поточна", "Квадратичні функції"),
+                MarkEntry("m2", "10", "Самостійна", "Самостійна робота №2"),
+                MarkEntry("m3", "11", "Контрольна", "Тематична контрольна"),
+                MarkEntry("m4", "10", "Поточна", "Квадратні рівняння"),
             ),
         ),
         DisciplineDiary(
             id = 2,
             subject = "Українська мова",
+            periodId = 1,
             teacher = "Шевченко Т. Г.",
-            averageMark = 11.0,
+            averageMark = "11,0",
             missedLessons = 1,
             marks = listOf(
-                MarkEntry("m5", "12", baseDate.minusDays(14), MarkType.Current, "Твір-роздум"),
-                MarkEntry("m6", "10", baseDate.minusDays(7), MarkType.Current, "Складні речення"),
-                MarkEntry("m7", "11", baseDate.minusDays(2), MarkType.Control, "Контрольний диктант"),
+                MarkEntry("m5", "12", "Поточна", "Твір-роздум"),
+                MarkEntry("m6", "10", "Поточна", "Складні речення"),
+                MarkEntry("m7", "11", "Контрольна", "Контрольний диктант"),
             ),
         ),
         DisciplineDiary(
             id = 3,
             subject = "Фізика",
+            periodId = 1,
             teacher = "Бойко В. П.",
-            averageMark = 9.2,
+            averageMark = "9,0",
             missedLessons = 0,
             marks = listOf(
-                MarkEntry("m8", "9", baseDate.minusDays(10), MarkType.Current, "Закони Ньютона"),
-                MarkEntry("m9", "8", baseDate.minusDays(5), MarkType.Independent, "Фізичний диктант"),
-                MarkEntry("m10", "10", baseDate.minusDays(1), MarkType.Current, "Закон Гука"),
+                MarkEntry("m8", "9", "Поточна", "Закони Ньютона"),
+                MarkEntry("m9", "8", "Самостійна", "Фізичний диктант"),
+                MarkEntry("m10", "10", "Поточна", "Закон Гука"),
             ),
         ),
         DisciplineDiary(
             id = 4,
             subject = "Англійська мова",
+            periodId = 1,
             teacher = "Smith J.",
-            averageMark = 11.5,
+            averageMark = "11,5",
             missedLessons = 0,
             marks = listOf(
-                MarkEntry("m11", "12", baseDate.minusDays(11), MarkType.Current, "Essay Writing"),
-                MarkEntry("m12", "11", baseDate.minusDays(4), MarkType.Current, "Grammar Test"),
+                MarkEntry("m11", "12", "Поточна", "Essay Writing"),
+                MarkEntry("m12", "11", "Поточна", "Grammar Test"),
             ),
         ),
         DisciplineDiary(
             id = 5,
             subject = "Історія України",
+            periodId = 1,
             teacher = "Бондаренко І. С.",
-            averageMark = 10.0,
+            averageMark = "10,0",
             missedLessons = 2,
             marks = listOf(
-                MarkEntry("m13", "10", baseDate.minusDays(9), MarkType.Current, "Козацькі повстання"),
-                MarkEntry("m14", "10", baseDate.minusDays(3), MarkType.Thematic, "Тематичне оцінювання"),
+                MarkEntry("m13", "10", "Поточна", "Козацькі повстання"),
+                MarkEntry("m14", "10", "Тематична", "Тематичне оцінювання"),
+            ),
+        ),
+        DisciplineDiary(
+            id = 6,
+            subject = "Геометрія",
+            periodId = 2,
+            teacher = "Коваленко О. М.",
+            averageMark = "9,5",
+            missedLessons = 0,
+            marks = listOf(
+                MarkEntry("m15", "9", "Поточна", "Паралельні прямі"),
+                MarkEntry("m16", "10", "Поточна", "Сума кутів трикутника"),
             ),
         ),
     )

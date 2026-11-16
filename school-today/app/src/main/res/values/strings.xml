@@ -28,7 +28,7 @@
 
     <!-- Головна -->
     <string name="home_greeting">Привіт!</string>
-    <string name="home_subtitle">Огляд на сьогодні</string>
+    <string name="home_greeting_name">Привіт, %1$s!</string>
     <string name="home_connect_title">Підключіть шкільний акаунт</string>
     <string name="home_connect_body">Розклад, оцінки та домашні завдання з’являться тут після входу.</string>
     <string name="home_section_quick">Швидкий доступ</string>
@@ -41,6 +41,10 @@
     <string name="home_section_news">Новини школи</string>
     <string name="home_news_empty_title">Поки що тихо</string>
     <string name="home_news_empty_body">Новини, повідомлення та опитування з’являться після входу.</string>
+    <string name="home_homework_left">завдань лишилось</string>
+    <string name="lessons_one">урок</string>
+    <string name="lessons_few">уроки</string>
+    <string name="lessons_many">уроків</string>
     <string name="home_soon_chip">Скоро</string>
 
     <!-- Календар -->
@@ -100,6 +104,9 @@
     <string name="profile_about_body">Новий клієнт шкільного щоденника: розклад, оцінки, домашні завдання.</string>
     <string name="profile_version">Версія %1$s</string>
     <string name="profile_theme_hint">Тема застосунку. «Системна» повторює налаштування телефона.</string>
+    <string name="profile_children">Діти</string>
+    <string name="profile_child_selected">Обрано для щоденника</string>
+    <string name="profile_sign_out">Вийти з акаунта</string>
 
     <!-- Тема -->
     <string name="theme_system">Системна</string>
@@ -109,21 +116,21 @@
     <!-- Вхід -->
     <string name="login_title">Вхід</string>
     <string name="login_subtitle">Шкільний акаунт School Today</string>
-    <string name="login_demo_chip">Демо</string>
+    <string name="login_error_invalid">Невірна пошта або пароль</string>
     <string name="login_email">Електронна пошта</string>
     <string name="login_email_error">Схоже, це не пошта</string>
     <string name="login_password">Пароль</string>
     <string name="login_password_error">Щонайменше 6 символів</string>
     <string name="login_show_password">Показати пароль</string>
-    <string name="login_remember">Запам’ятати мене</string>
     <string name="login_next">Далі</string>
     <string name="login_2fa_title">Двофакторний код</string>
-    <string name="login_2fa_body">Введіть 6-значний код із застосунку-автентифікатора або листа.</string>
+    <string name="login_2fa_body">Введіть 6-значний код підтвердження.</string>
+    <string name="login_2fa_email">Ми надіслали код на вашу електронну пошту. Введіть його нижче.</string>
+    <string name="login_2fa_auth">Введіть код із застосунку-автентифікатора.</string>
     <string name="login_code">Код підтвердження</string>
     <string name="login_confirm">Підтвердити</string>
     <string name="login_change_data">Змінити дані</string>
-    <string name="login_resend">Надіслати ще раз</string>
-    <string name="login_demo_title">Це демонстраційний вхід</string>
-    <string name="login_demo_body">Справжня авторизація з’явиться на наступному етапі. Зараз будь-яка пошта й пароль ведуть далі.</string>
-    <string name="login_demo_done">Демо-вхід виконано</string>
+    <string name="login_hint_title">Справжній акаунт School Today</string>
+    <string name="login_hint_body">Використовуйте ту саму пошту й пароль, що й на school-today.com. Пароль не зберігається на пристрої.</string>
+    <string name="login_signed_in">Вітаємо в School Today!</string>
 </resources>

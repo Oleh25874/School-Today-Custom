@@ -2,7 +2,6 @@ package com.schooltoday.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,7 +14,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -23,11 +22,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -35,31 +35,34 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
-import com.schooltoday.app.ui.components.ChipTone
+import com.schooltoday.app.data.remote.TwoFactorMethod
+import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.ScreenHeader
-import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.theme.Spacing
-
-private enum class LoginStep { Credentials, TwoFactor }
+import com.schooltoday.app.ui.viewmodel.LoginStep
+import com.schooltoday.app.ui.viewmodel.LoginViewModel
 
 @Composable
 fun LoginScreen(
     onBack: () -> Unit,
-    onDemoSignedIn: () -> Unit,
+    onSignedIn: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: LoginViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
-    var step by rememberSaveable { mutableStateOf(LoginStep.Credentials) }
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
+    val state by viewModel.state.collectAsStateWithLifecycle()
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
-    var rememberMe by rememberSaveable { mutableStateOf(true) }
 
-    val emailValid = email.contains("@") && email.contains(".")
-    val passwordValid = password.length >= 6
-    val codeValid = code.length == 6 && code.all { it.isDigit() }
+    val emailValid = state.email.contains("@") && state.email.contains(".")
+    val passwordValid = state.password.length >= 6
+    val codeValid = state.code.length == 6
+
+    LaunchedEffect(state.step) {
+        if (state.step == LoginStep.Done) onSignedIn()
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         DetailTopBar(
@@ -78,49 +81,38 @@ fun LoginScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                ScreenHeader(
-                    title = stringResource(R.string.app_name),
-                    subtitle = stringResource(R.string.login_subtitle),
-                    modifier = Modifier.weight(1f),
-                )
-                StatusChip(
-                    text = stringResource(R.string.login_demo_chip),
-                    tone = ChipTone.Info,
-                )
-            }
+            ScreenHeader(
+                title = stringResource(R.string.app_name),
+                subtitle = stringResource(R.string.login_subtitle),
+            )
 
-            when (step) {
+            when (state.step) {
                 LoginStep.Credentials -> CredentialsForm(
-                    email = email,
-                    onEmailChange = { email = it },
-                    password = password,
-                    onPasswordChange = { password = it },
+                    email = state.email,
+                    onEmailChange = viewModel::setEmail,
+                    password = state.password,
+                    onPasswordChange = viewModel::setPassword,
                     passwordVisible = passwordVisible,
                     onTogglePasswordVisibility = { passwordVisible = !passwordVisible },
-                    rememberMe = rememberMe,
-                    onRememberMeChange = { rememberMe = it },
                     emailValid = emailValid,
                     passwordValid = passwordValid,
-                    onSubmit = { step = LoginStep.TwoFactor },
+                    isLoading = state.isLoading,
+                    errorText = state.error?.let { messageFor(it, state.errorMessage) },
+                    onSubmit = viewModel::submit,
                 )
 
-                LoginStep.TwoFactor -> TwoFactorForm(
-                    code = code,
-                    onCodeChange = { value ->
-                        code = value.filter { it.isDigit() }.take(6)
-                    },
+                LoginStep.Code -> CodeForm(
+                    code = state.code,
+                    onCodeChange = viewModel::setCode,
                     codeValid = codeValid,
-                    onConfirm = onDemoSignedIn,
-                    onBackToCredentials = {
-                        code = ""
-                        step = LoginStep.Credentials
-                    },
+                    method = state.codeMethod,
+                    isLoading = state.isLoading,
+                    errorText = state.error?.let { messageFor(it, state.errorMessage) },
+                    onConfirm = viewModel::submit,
+                    onBackToCredentials = viewModel::backToCredentials,
                 )
+
+                LoginStep.Done -> Unit
             }
 
             Card(
@@ -135,11 +127,11 @@ fun LoginScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
                     Text(
-                        text = stringResource(R.string.login_demo_title),
+                        text = stringResource(R.string.login_hint_title),
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        text = stringResource(R.string.login_demo_body),
+                        text = stringResource(R.string.login_hint_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -147,6 +139,20 @@ fun LoginScreen(
             }
         }
     }
+}
+
+/** Мережеві й серверні помилки — людською мовою. */
+@Composable
+private fun messageFor(
+    error: com.schooltoday.app.data.DataError,
+    serverMessage: String?,
+): String = when (error) {
+    com.schooltoday.app.data.DataError.Network -> stringResource(R.string.error_network_body)
+    com.schooltoday.app.data.DataError.Unauthorized ->
+        serverMessage ?: stringResource(R.string.login_error_invalid)
+
+    is com.schooltoday.app.data.DataError.Unknown ->
+        serverMessage ?: error.detail ?: stringResource(R.string.error_unknown_body)
 }
 
 @Composable
@@ -157,10 +163,10 @@ private fun CredentialsForm(
     onPasswordChange: (String) -> Unit,
     passwordVisible: Boolean,
     onTogglePasswordVisibility: () -> Unit,
-    rememberMe: Boolean,
-    onRememberMeChange: (Boolean) -> Unit,
     emailValid: Boolean,
     passwordValid: Boolean,
+    isLoading: Boolean,
+    errorText: String?,
     onSubmit: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -169,6 +175,7 @@ private fun CredentialsForm(
             onValueChange = onEmailChange,
             label = { Text(stringResource(R.string.login_email)) },
             singleLine = true,
+            enabled = !isLoading,
             isError = email.isNotEmpty() && !emailValid,
             supportingText = if (email.isNotEmpty() && !emailValid) {
                 { Text(stringResource(R.string.login_email_error)) }
@@ -187,6 +194,7 @@ private fun CredentialsForm(
             onValueChange = onPasswordChange,
             label = { Text(stringResource(R.string.login_password)) },
             singleLine = true,
+            enabled = !isLoading,
             isError = password.isNotEmpty() && !passwordValid,
             supportingText = if (password.isNotEmpty() && !passwordValid) {
                 { Text(stringResource(R.string.login_password_error)) }
@@ -217,34 +225,36 @@ private fun CredentialsForm(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(
-                checked = rememberMe,
-                onCheckedChange = onRememberMeChange,
-            )
-            Text(
-                text = stringResource(R.string.login_remember),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        if (errorText != null) {
+            ErrorText(errorText)
         }
 
         Button(
             onClick = onSubmit,
-            enabled = emailValid && passwordValid,
+            enabled = emailValid && passwordValid && !isLoading,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(stringResource(R.string.login_next))
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.padding(vertical = 2.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+            } else {
+                Text(stringResource(R.string.login_next))
+            }
         }
     }
 }
 
 @Composable
-private fun TwoFactorForm(
+private fun CodeForm(
     code: String,
     onCodeChange: (String) -> Unit,
     codeValid: Boolean,
+    method: TwoFactorMethod,
+    isLoading: Boolean,
+    errorText: String?,
     onConfirm: () -> Unit,
     onBackToCredentials: () -> Unit,
 ) {
@@ -254,7 +264,11 @@ private fun TwoFactorForm(
             style = MaterialTheme.typography.titleLarge,
         )
         Text(
-            text = stringResource(R.string.login_2fa_body),
+            text = when (method) {
+                TwoFactorMethod.Email -> stringResource(R.string.login_2fa_email)
+                TwoFactorMethod.Authenticator -> stringResource(R.string.login_2fa_auth)
+                TwoFactorMethod.Unknown -> stringResource(R.string.login_2fa_body)
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -264,6 +278,7 @@ private fun TwoFactorForm(
             onValueChange = onCodeChange,
             label = { Text(stringResource(R.string.login_code)) },
             singleLine = true,
+            enabled = !isLoading,
             isError = code.isNotEmpty() && !codeValid,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.NumberPassword,
@@ -272,24 +287,40 @@ private fun TwoFactorForm(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        Button(
-            onClick = onConfirm,
-            enabled = codeValid,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.login_confirm))
+        if (errorText != null) {
+            ErrorText(errorText)
         }
 
-        Row(
+        Button(
+            onClick = onConfirm,
+            enabled = codeValid && !isLoading,
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            TextButton(onClick = onBackToCredentials) {
-                Text(stringResource(R.string.login_change_data))
-            }
-            TextButton(onClick = {}, enabled = false) {
-                Text(stringResource(R.string.login_resend))
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.padding(vertical = 2.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+            } else {
+                Text(stringResource(R.string.login_confirm))
             }
         }
+
+        TextButton(
+            onClick = onBackToCredentials,
+            enabled = !isLoading,
+        ) {
+            Text(stringResource(R.string.login_change_data))
+        }
     }
+}
+
+@Composable
+private fun ErrorText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+    )
 }

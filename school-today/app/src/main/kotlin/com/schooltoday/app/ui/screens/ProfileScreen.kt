@@ -13,7 +13,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.SwitchAccount
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,18 +27,23 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.BuildConfig
 import com.schooltoday.app.R
+import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.SectionHeader
 import com.schooltoday.app.ui.components.SettingsRow
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.theme.ThemeMode
+import com.schooltoday.app.ui.viewmodel.ProfileViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,9 +53,11 @@ fun ProfileScreen(
     onSignIn: () -> Unit,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: ProfileViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
-    val signInLabel = stringResource(R.string.profile_sign_in)
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val notificationsLabel = stringResource(R.string.profile_notifications)
+    val session = state.session
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -65,7 +74,49 @@ fun ProfileScreen(
         }
 
         item {
-            ProfileCard()
+            ProfileCard(
+                name = session?.name?.takeIf { it.isNotBlank() }
+                    ?: stringResource(R.string.profile_guest_name),
+                subtitle = when {
+                    session == null -> stringResource(R.string.profile_account_none)
+                    !session.selectedPupil?.className.isNullOrBlank() ->
+                        session.selectedPupil?.className.orEmpty()
+
+                    else -> session.email
+                },
+            )
+        }
+
+        if (session != null && session.pupils.size > 1) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    SectionHeader(title = stringResource(R.string.profile_children))
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column {
+                            session.pupils.forEach { pupil ->
+                                val selected = pupil.id == session.selectedPupilId
+                                SettingsRow(
+                                    icon = Icons.Outlined.SwitchAccount,
+                                    title = pupil.name,
+                                    subtitle = if (selected) {
+                                        stringResource(R.string.profile_child_selected)
+                                    } else {
+                                        pupil.className
+                                    },
+                                    onClick = { viewModel.selectPupil(pupil.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         item {
@@ -126,12 +177,21 @@ fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {
-                        SettingsRow(
-                            icon = Icons.AutoMirrored.Outlined.Login,
-                            title = signInLabel,
-                            subtitle = stringResource(R.string.profile_sign_in_sub),
-                            onClick = onSignIn,
-                        )
+                        if (session == null) {
+                            SettingsRow(
+                                icon = Icons.AutoMirrored.Outlined.Login,
+                                title = stringResource(R.string.profile_sign_in),
+                                subtitle = stringResource(R.string.profile_sign_in_sub),
+                                onClick = onSignIn,
+                            )
+                        } else {
+                            SettingsRow(
+                                icon = Icons.AutoMirrored.Outlined.ExitToApp,
+                                title = stringResource(R.string.profile_sign_out),
+                                subtitle = session.email,
+                                onClick = viewModel::signOut,
+                            )
+                        }
                         SettingsRow(
                             icon = Icons.Outlined.NotificationsNone,
                             title = stringResource(R.string.profile_notifications),
@@ -181,7 +241,7 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun ProfileCard() {
+private fun ProfileCard(name: String, subtitle: String) {
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -211,12 +271,16 @@ private fun ProfileCard() {
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = stringResource(R.string.profile_guest_name),
+                    text = name,
                     style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = stringResource(R.string.profile_account_none),
+                    text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

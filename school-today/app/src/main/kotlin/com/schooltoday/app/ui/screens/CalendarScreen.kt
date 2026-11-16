@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
+import com.schooltoday.app.data.DataError
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.ui.AppViewModelProvider
@@ -50,6 +51,7 @@ private val ShortWeekdays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб
 
 @Composable
 fun CalendarScreen(
+    onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CalendarViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
@@ -81,6 +83,13 @@ fun CalendarScreen(
 
         when {
             state.isInitialLoading -> LoadingState()
+
+            error == DataError.Unauthorized -> LoadErrorCard(
+                error = error,
+                onRetry = onSignIn,
+                actionLabel = stringResource(R.string.action_sign_in),
+                modifier = Modifier.padding(horizontal = Spacing.screenHorizontal),
+            )
 
             error != null && state.days.isEmpty() -> LoadErrorCard(
                 error = error,

@@ -2,17 +2,16 @@ package com.schooltoday.app.data.repository
 
 import com.schooltoday.app.data.demo.DemoData
 import com.schooltoday.app.model.DaySchedule
-import com.schooltoday.app.model.DisciplineDiary
+import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.UserProfile
 import kotlinx.coroutines.delay
 
 /**
- * Тимчасова реалізація на демо-даних: дозволяє довести екрани й навігацію
- * до появи мережі. На етапі 5 її замінить [com.schooltoday.app.data.remote.RemoteSchoolRepository].
+ * Демо-реалізація для розробки без шкільного акаунта: ті самі екрани,
+ * але дані з пам'яті. Вмикається лише в debug-збірці й лише доки немає сесії.
  *
- * Затримка імітує мережу, щоб стани завантаження й помилок були справжніми,
- * а не декоративними.
+ * Затримка імітує мережу, щоб стани завантаження перевірялись насправді.
  */
 class DemoSchoolRepository(
     private val latencyMs: Long = 250L,
@@ -31,9 +30,13 @@ class DemoSchoolRepository(
         return data.weekSchedule
     }
 
-    override suspend fun diaries(): List<DisciplineDiary> {
+    override suspend fun diaries(): DiarySnapshot {
         delay(latencyMs)
-        return data.diaries
+        return DiarySnapshot(
+            periods = data.periods,
+            currentPeriodId = data.currentPeriodId,
+            entries = data.diaries,
+        )
     }
 
     override suspend fun homeworks(): List<HomeworkItem> {

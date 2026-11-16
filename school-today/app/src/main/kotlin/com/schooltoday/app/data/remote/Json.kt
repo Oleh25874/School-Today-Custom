@@ -1,0 +1,81 @@
+package com.schooltoday.app.data.remote
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * .NET серіалізує поля то в PascalCase, то в camelCase, тому дивимось на всі
+ * варіанти без урахування регістру. Відсутнє поле — це null, а не виняток:
+ * клієнт має пережити нову версію API.
+ */
+internal fun JSONObject?.raw(vararg names: String): Any? {
+    val obj = this ?: return null
+    val keys = obj.keys().asSequence().toList()
+    for (name in names) {
+        val key = keys.firstOrNull { it.equals(name, ignoreCase = true) } ?: continue
+        val value = obj.opt(key) ?: continue
+        if (value == JSONObject.NULL) continue
+        return value
+    }
+    return null
+}
+
+internal fun JSONObject?.string(vararg names: String): String? =
+    raw(*names)?.let { value ->
+        when (value) {
+            is String -> value.takeIf { it.isNotBlank() }
+            is Number -> value.toString()
+            is Boolean -> value.toString()
+            else -> null
+        }
+    }
+
+internal fun JSONObject?.int(vararg names: String): Int? =
+    when (val value = raw(*names)) {
+        is Number -> value.toInt()
+        is String -> value.trim().toIntOrNull() ?: value.trim().toDoubleOrNull()?.toInt()
+        else -> null
+    }
+
+internal fun JSONObject?.double(vararg names: String): Double? =
+    when (val value = raw(*names)) {
+        is Number -> value.toDouble()
+        is String -> value.trim().replace(',', '.').toDoubleOrNull()
+        else -> null
+    }
+
+internal fun JSONObject?.bool(vararg names: String): Boolean? =
+    when (val value = raw(*names)) {
+        is Boolean -> value
+        is Number -> value.toInt() != 0
+        is String -> value.equals("true", ignoreCase = true) || value == "1"
+        else -> null
+    }
+
+internal fun JSONObject?.obj(vararg names: String): JSONObject? = raw(*names) as? JSONObject
+
+internal fun JSONObject?.array(vararg names: String): JSONArray? = raw(*names) as? JSONArray
+
+/** Ітерує масив об'єктів, пропускаючи все, що не є об'єктом. */
+internal fun JSONArray?.objects(): List<JSONObject> {
+    val array = this ?: return emptyList()
+    return (0 until array.length()).mapNotNull { index -> array.optJSONObject(index) }
+}
+
+/**
+ * Частина відповідей загорнута в `ApiResult<T>` — тоді дані лежать у `Result`.
+ * Якщо `Result` немає, відповідь уже є самою моделлю.
+ */
+internal fun JSONObject?.unwrap(): JSONObject? {
+    val obj = this ?: return null
+    return obj.obj("Result") ?: obj
+}
+
+internal fun JSONObject?.unwrapArray(): List<JSONObject> {
+    val obj = this ?: return emptyList()
+    obj.array("Result")?.let { return it.objects() }
+    return if (obj.has("Result")) emptyList() else listOf(obj)
+}
+
+/** `ApiResult.Message` або `ExecuteResult.Message` — текст помилки з сервера. */
+internal fun JSONObject?.apiMessage(): String? = string("Message")

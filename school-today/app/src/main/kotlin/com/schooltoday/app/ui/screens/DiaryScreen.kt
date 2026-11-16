@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -35,9 +37,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
+import com.schooltoday.app.data.DataError
 import com.schooltoday.app.model.DisciplineDiary
 import com.schooltoday.app.model.MarkEntry
-import com.schooltoday.app.model.Period
+import com.schooltoday.app.model.StudyPeriod
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.DetailTopBar
@@ -52,12 +55,12 @@ import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.util.ukPlural
 import com.schooltoday.app.ui.viewmodel.DiaryViewModel
 import com.schooltoday.app.ui.viewmodel.averageToneValue
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
 fun DiaryScreen(
     onBack: () -> Unit,
+    onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DiaryViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
@@ -72,6 +75,15 @@ fun DiaryScreen(
 
         when {
             state.isLoading -> LoadingState()
+
+            error == DataError.Unauthorized -> LoadErrorCard(
+                error = error,
+                onRetry = onSignIn,
+                actionLabel = stringResource(R.string.action_sign_in),
+                modifier = Modifier
+                    .padding(horizontal = Spacing.screenHorizontal)
+                    .padding(top = Spacing.md),
+            )
 
             error != null && state.subjects.isEmpty() -> LoadErrorCard(
                 error = error,
@@ -100,7 +112,8 @@ fun DiaryScreen(
 
                 item {
                     PeriodSelector(
-                        selected = state.period,
+                        periods = state.periods,
+                        selectedId = state.selectedPeriodId,
                         onSelect = viewModel::selectPeriod,
                     )
                 }
@@ -156,22 +169,26 @@ fun DiaryScreen(
 
 @Composable
 private fun PeriodSelector(
-    selected: Period,
-    onSelect: (Period) -> Unit,
+    periods: List<StudyPeriod>,
+    selectedId: Int?,
+    onSelect: (Int) -> Unit,
 ) {
+    if (periods.isEmpty()) return
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Period.entries.forEach { period ->
+        periods.forEach { period ->
             FilterChip(
-                selected = period == selected,
-                onClick = { onSelect(period) },
+                selected = period.id == selectedId,
+                onClick = { onSelect(period.id) },
                 label = {
                     Text(
-                        text = period.title,
+                        text = period.name,
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                     )
@@ -246,15 +263,10 @@ private fun SubjectCard(
 ) {
     val averageValue = diary.averageToneValue()
     val averageTone = if (averageValue == null) MarkTone.Missing else markToneOf(averageValue)
-    val averageLabel = if (averageValue == null) {
-        "—"
-    } else {
-        String.format(
-            Locale.forLanguageTag("uk"),
-            "%.1f",
-            diary.marks.mapNotNull { it.value.toIntOrNull() }.average(),
-        )
-    }
+    // Середній бал показуємо так, як його порахував сервер, інакше рахуємо самі.
+    val averageLabel = diary.averageMark?.takeIf { it.isNotBlank() }
+        ?: averageValue?.let { String.format(Locale.forLanguageTag("uk"), "%.1f", diary.numericMarks.average()) }
+        ?: "—"
 
     Card(
         colors = CardDefaults.cardColors(
@@ -278,15 +290,22 @@ private fun SubjectCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = diary.teacher,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (!diary.teacher.isNullOrBlank()) {
+                        Text(
+                            text = diary.teacher.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 if (diary.missedLessons > 0) {
                     StatusChip(
-                        text = diary.missedLessons.toString(),
+                        text = ukPlural(
+                            diary.missedLessons,
+                            stringResource(R.string.missed_one),
+                            stringResource(R.string.missed_few),
+                            stringResource(R.string.missed_many),
+                        ),
                         tone = ChipTone.Warning,
                     )
                 }
@@ -326,8 +345,6 @@ private fun SubjectCard(
     }
 }
 
-private val MarkDateFormat = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("uk"))
-
 @Composable
 private fun MarkRow(mark: MarkEntry) {
     Row(
@@ -339,13 +356,15 @@ private fun MarkRow(mark: MarkEntry) {
     ) {
         MarkBadge(value = mark.value)
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = mark.type.title,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (mark.topic != null) {
+            mark.type?.let { type ->
                 Text(
-                    text = mark.topic,
+                    text = type,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            mark.topic?.let { topic ->
+                Text(
+                    text = topic,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -353,10 +372,5 @@ private fun MarkRow(mark: MarkEntry) {
                 )
             }
         }
-        Text(
-            text = mark.date.format(MarkDateFormat),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }

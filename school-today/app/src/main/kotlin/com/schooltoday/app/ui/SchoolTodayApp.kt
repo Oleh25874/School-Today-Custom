@@ -10,6 +10,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,8 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -44,8 +45,19 @@ import kotlinx.coroutines.launch
 @Composable
 fun SchoolTodayApp() {
     val context = LocalContext.current
+    val application = context.applicationContext as com.schooltoday.app.SchoolTodayApplication
+    val container = remember(application) { application.container }
+
     val themeStore = remember(context) { ThemeStore(context) }
     var themeMode by rememberSaveable { mutableStateOf(themeStore.load()) }
+
+    val session by container.auth.session.collectAsStateWithLifecycle()
+
+    // Сесію треба перевірити один раз: cookie могла лишитись з минулого запуску.
+    LaunchedEffect(Unit) {
+        container.auth.restore()
+        container.refreshRepository()
+    }
 
     SchoolTodayTheme(themeMode = themeMode) {
         val navController = rememberNavController()
@@ -56,7 +68,7 @@ fun SchoolTodayApp() {
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         val soonTemplate = stringResource(R.string.section_soon)
-        val demoLoginMessage = stringResource(R.string.login_demo_done)
+        val signedInMessage = stringResource(R.string.login_signed_in)
         val sectionLabels = StudySection.entries.associateWith { stringResource(it.labelRes) }
 
         val showMessage: (String) -> Unit = { message ->
@@ -76,6 +88,11 @@ fun SchoolTodayApp() {
                 launchSingleTop = true
                 restoreState = true
             }
+        }
+
+        // Після входу чи виходу екрани мають перезавантажити дані з іншого джерела.
+        LaunchedEffect(session?.userId) {
+            container.refreshRepository()
         }
 
         Scaffold(
@@ -123,7 +140,9 @@ fun SchoolTodayApp() {
                     )
                 }
                 composable(Destination.Calendar.route) {
-                    CalendarScreen()
+                    CalendarScreen(
+                        onSignIn = { navController.navigate(Routes.Login) },
+                    )
                 }
                 composable(Destination.Study.route) {
                     StudyScreen(
@@ -152,17 +171,24 @@ fun SchoolTodayApp() {
                     )
                 }
                 composable(Routes.Diary) {
-                    DiaryScreen(onBack = { navController.popBackStack() })
+                    DiaryScreen(
+                        onBack = { navController.popBackStack() },
+                        onSignIn = { navController.navigate(Routes.Login) },
+                    )
                 }
                 composable(Routes.Homework) {
-                    HomeworkScreen(onBack = { navController.popBackStack() })
+                    HomeworkScreen(
+                        onBack = { navController.popBackStack() },
+                        onSignIn = { navController.navigate(Routes.Login) },
+                    )
                 }
                 composable(Routes.Login) {
                     LoginScreen(
                         onBack = { navController.popBackStack() },
-                        onDemoSignedIn = {
+                        onSignedIn = {
+                            container.refreshRepository()
                             navController.popBackStack()
-                            showMessage(demoLoginMessage)
+                            showMessage(signedInMessage)
                         },
                     )
                 }

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
+import com.schooltoday.app.data.DataError
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ChipTone
@@ -44,6 +45,7 @@ import java.util.Locale
 @Composable
 fun HomeworkScreen(
     onBack: () -> Unit,
+    onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeworkViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
@@ -58,6 +60,15 @@ fun HomeworkScreen(
 
         when {
             state.isLoading -> LoadingState()
+
+            error == DataError.Unauthorized -> LoadErrorCard(
+                error = error,
+                onRetry = onSignIn,
+                actionLabel = stringResource(R.string.action_sign_in),
+                modifier = Modifier
+                    .padding(horizontal = Spacing.screenHorizontal)
+                    .padding(top = Spacing.md),
+            )
 
             error != null && state.items.isEmpty() -> LoadErrorCard(
                 error = error,

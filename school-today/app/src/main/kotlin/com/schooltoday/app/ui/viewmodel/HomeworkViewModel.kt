@@ -1,11 +1,10 @@
 package com.schooltoday.app.ui.viewmodel
 
 import androidx.annotation.StringRes
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.schooltoday.app.R
+import com.schooltoday.app.data.AppContainer
 import com.schooltoday.app.data.DataError
-import com.schooltoday.app.data.repository.SchoolRepository
+import com.schooltoday.app.data.auth.Session
 import com.schooltoday.app.data.toDataError
 import com.schooltoday.app.model.HomeworkItem
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,19 +44,21 @@ data class HomeworkUiState(
         get() = if (items.isEmpty()) 0f else doneCount.toFloat() / items.size
 }
 
-class HomeworkViewModel(
-    private val repository: SchoolRepository,
-) : ViewModel() {
+class HomeworkViewModel(container: AppContainer) : SessionAwareViewModel(container) {
 
     private val _state = MutableStateFlow(HomeworkUiState())
     val state: StateFlow<HomeworkUiState> = _state.asStateFlow()
 
     init {
+        observeSession()
+    }
+
+    override fun onSessionChanged(session: Session?) {
         load()
     }
 
     fun load() {
-        viewModelScope.launch {
+        launchData {
             _state.update { it.copy(isLoading = true, error = null) }
             try {
                 val items = repository.homeworks()
@@ -84,7 +85,7 @@ class HomeworkViewModel(
                 },
             )
         }
-        viewModelScope.launch {
+        launchData {
             runCatching { repository.setHomeworkCompleted(id, completed) }
                 .onFailure { throwable ->
                     _state.update {

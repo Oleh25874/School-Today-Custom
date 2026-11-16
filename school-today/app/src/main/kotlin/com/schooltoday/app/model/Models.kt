@@ -2,6 +2,7 @@ package com.schooltoday.app.model
 
 import java.time.LocalDate
 
+/** Обліковий запис, під яким відкрито застосунок. */
 data class UserProfile(
     val id: String,
     val name: String,
@@ -13,6 +14,7 @@ data class UserProfile(
     val selectedChildId: String? = null,
 )
 
+/** Дитина, за якою батько бачить щоденник. */
 data class ChildInfo(
     val id: String,
     val name: String,
@@ -39,35 +41,43 @@ data class DaySchedule(
     val lessons: List<Lesson>,
 )
 
-enum class MarkType(val title: String) {
-    Current("Поточна"),
-    Thematic("Тематична"),
-    Control("Контрольна"),
-    Independent("Самостійна"),
-    Semester("Семестрова"),
-}
-
+/** Одна оцінка з щоденника; тип і тема необов'язкові. */
 data class MarkEntry(
     val id: String,
     val value: String,
-    val date: LocalDate,
-    val type: MarkType,
+    val type: String? = null,
     val topic: String? = null,
+    val comment: String? = null,
 )
 
+/**
+ * Предмет у межах одного семестру: середній бал, пропуски й самі оцінки.
+ * Сервер віддає семестри своїми ID, тому період тут — не enum, а число.
+ */
 data class DisciplineDiary(
     val id: Int,
     val subject: String,
-    val teacher: String,
-    val averageMark: Double,
-    val missedLessons: Int,
-    val marks: List<MarkEntry>,
-)
+    val periodId: Int,
+    val teacher: String? = null,
+    val averageMark: String? = null,
+    val missedLessons: Int = 0,
+    val marks: List<MarkEntry> = emptyList(),
+) {
+    /** Числові оцінки — для середнього бала й тону бейджа. */
+    val numericMarks: List<Int>
+        get() = marks.mapNotNull { it.value.trim().toIntOrNull() }
+}
 
-enum class Period(val title: String) {
-    FirstSemester("I семестр"),
-    SecondSemester("II семестр"),
-    Year("Річна"),
+/** Семестр (або рік) у тому вигляді, як його називає школа. */
+data class StudyPeriod(val id: Int, val name: String)
+
+/** Усе, що потрібно екрану щоденника: семестри та оцінки за кожен із них. */
+data class DiarySnapshot(
+    val periods: List<StudyPeriod>,
+    val currentPeriodId: Int?,
+    val entries: List<DisciplineDiary>,
+) {
+    fun forPeriod(periodId: Int): List<DisciplineDiary> = entries.filter { it.periodId == periodId }
 }
 
 data class HomeworkItem(
@@ -75,6 +85,6 @@ data class HomeworkItem(
     val subject: String,
     val task: String,
     val dueDate: LocalDate,
-    val isCompleted: Boolean = false,
     val teacher: String,
+    val isCompleted: Boolean = false,
 )
