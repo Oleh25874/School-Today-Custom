@@ -15,6 +15,7 @@ import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
 import com.schooltoday.app.model.PeriodRange
+import com.schooltoday.app.model.RemotePupil
 import com.schooltoday.app.model.ReportTypeOption
 import com.schooltoday.app.model.ReportsSnapshot
 import com.schooltoday.app.model.RewardEntry
@@ -575,6 +576,64 @@ class SchoolApi(private val client: ApiClient) {
         return parsed?.int("Content") ?: parsed?.int("Result") ?: response.trim().toIntOrNull() ?: 0
     }
 
+    /**
+     * Зміна даних облікового запису: `api/User/UpdateUser`.
+     * Сервер очікує UserUpdateModel з прапорами, що poli по якому полі оновлюється.
+     */
+    suspend fun updateUser(
+        userId: String,
+        email: String? = null,
+        password: String? = null,
+    ): Boolean {
+        val payload = JSONObject()
+            .put("ID", userId)
+            .put("EmailChanged", email != null)
+            .put("Email", email.orEmpty())
+            .put("PasswordChanged", password != null)
+            .put("Password", password.orEmpty())
+        val response = client.post("api/User/UpdateUser", payload).orEmpty()
+        return runCatching { JSONObject(response).bool("Result") == true }.getOrDefault(false)
+    }
+
+    /**
+     * Підключення дитини за кодом: `api/User/ConnectUser`.
+     * Повертає true, якщо дитину знайдено і додано.
+     */
+    suspend fun connectUser(code: String): Boolean {
+        val response = client.get(
+            "api/User/ConnectUser",
+            mapOf("code" to code),
+        ).orEmpty()
+        return runCatching { JSONObject(response).bool("Result") == true }.getOrDefault(false)
+    }
+
+    /**
+     * Підключені користувачі (дитини): `api/User/GetConnectUsers`.
+     */
+    suspend fun connectUsers(): List<RemotePupil> {
+        val body = client.get("api/User/GetConnectUsers", ttlMs = CACHE_TTL_MS).orEmpty()
+        val data = runCatching { JSONObject(body).unwrap() }.getOrNull() ?: return emptyList()
+        return data.array("ConnectUsers").objects().mapNotNull { item ->
+            val id = item.int("UserID") ?: return@mapNotNull null
+            RemotePupil(
+                id = id,
+                name = item.string("Name").orEmpty(),
+                className = item.string("SchoolID")?.let { "Клас $it" }.orEmpty(),
+            )
+        }
+    }
+
+    /**
+     * Сповіщення батьків: `api/Parent/GetParentNotifications`.
+     */
+    suspend fun parentNotifications(): List<String> {
+        val body = client.get("api/Parent/GetParentNotifications", ttlMs = CACHE_TTL_MS).orEmpty()
+        val data = runCatching { JSONObject(body).unwrap() }.getOrNull() ?: return emptyList()
+        return data.array("Notifications").objects().mapNotNull { item ->
+            item.string("Message")?.takeIf { it.isNotBlank() }
+        }
+    }
+
     /** Домашні завдання збираємо з тижня щоденника — іншого джерела в API немає. */
     suspend fun homework(pupilId: Int, weekStart: LocalDate): List<HomeworkItem> {
         return (0..6).mapNotNull { offset ->
@@ -618,12 +677,6 @@ private fun String?.toRoleName(): String = when (this?.trim()) {
     "9" -> "Гість"
     else -> this.orEmpty()
 }
-
-data class RemotePupil(
-    val id: Int,
-    val name: String,
-    val className: String,
-)
 
 /** Група з `GetAllByUser`: клас і його учні. */
 internal data class RemotePupilGroup(

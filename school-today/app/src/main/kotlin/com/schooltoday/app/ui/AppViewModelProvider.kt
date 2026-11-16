@@ -5,15 +5,18 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.schooltoday.app.SchoolTodayApplication
+import com.schooltoday.app.ui.viewmodel.AccountViewModel
 import com.schooltoday.app.ui.viewmodel.AttendanceViewModel
 import com.schooltoday.app.ui.viewmodel.CalendarViewModel
 import com.schooltoday.app.ui.viewmodel.ChatListViewModel
 import com.schooltoday.app.ui.viewmodel.ChatThreadViewModel
 import com.schooltoday.app.ui.viewmodel.ClassViewModel
+import com.schooltoday.app.ui.viewmodel.ConnectChildViewModel
 import com.schooltoday.app.ui.viewmodel.DiaryViewModel
 import com.schooltoday.app.ui.viewmodel.HomeViewModel
 import com.schooltoday.app.ui.viewmodel.HomeworkViewModel
 import com.schooltoday.app.ui.viewmodel.LoginViewModel
+import com.schooltoday.app.ui.viewmodel.NotificationsViewModel
 import com.schooltoday.app.ui.viewmodel.ProfileViewModel
 import com.schooltoday.app.ui.viewmodel.ProgressViewModel
 import com.schooltoday.app.ui.viewmodel.ReportsViewModel
@@ -46,5 +49,18 @@ object AppViewModelProvider {
     /** Окрема фабрика для стрічки чату: їй потрібен ID діалогу. */
     fun chatThread(chatId: Int) = viewModelFactory {
         initializer { ChatThreadViewModel(container(), chatId) }
+    }
+
+    /** Окрема фабрика для екрана акаунта: модель залежить від контейнера, але без параметрів. */
+    fun account() = viewModelFactory {
+        initializer { AccountViewModel(container()) }
+    }
+
+    fun connectChild() = viewModelFactory {
+        initializer { ConnectChildViewModel(container()) }
+    }
+
+    fun notifications() = viewModelFactory {
+        initializer { NotificationsViewModel(container()) }
     }
 }

@@ -130,6 +130,14 @@ data class SchoolClass(
     val pupils: List<Classmate>,
 )
 
+/** Учаaleч/дитина у списку зв’язаних користувачів. */
+@Immutable
+data class RemotePupil(
+    val id: Int,
+    val name: String,
+    val className: String = "",
+)
+
 /** Оголошення або новина школи. */
 @Immutable
 data class NewsItem(

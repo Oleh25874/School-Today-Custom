@@ -12,6 +12,9 @@ object Routes {
     const val Reports = "reports"
     const val ChatList = "chat"
     const val ChatThread = "chat/{chatId}?chatName={chatName}"
+    const val Account = "account"
+    const val ConnectChild = "connect-child"
+    const val Notifications = "notifications"
 
     /** Маршрут стрічки чату з назвою діалогу в аргументах. */
     fun chatThread(chatId: Int, chatName: String): String =

@@ -13,9 +13,10 @@ import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.NewsItem
+import com.schooltoday.app.model.RemotePupil
 import com.schooltoday.app.model.ReportsSnapshot
 import com.schooltoday.app.model.RewardsSnapshot
-import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
 import kotlinx.coroutines.async
@@ -109,6 +110,26 @@ class RemoteSchoolRepository(
     override suspend fun sendChatMessage(chatId: Int, text: String, replyToId: Int?): Int {
         requireSession()
         return api.sendChatMessage(chatId, text, replyToId)
+    }
+
+    override suspend fun updateUser(email: String?, password: String?): Boolean {
+        val session = requireSession()
+        return api.updateUser(session.userId, email, password)
+    }
+
+    override suspend fun connectUser(code: String): Boolean {
+        requireSession()
+        return api.connectUser(code)
+    }
+
+    override suspend fun connectUsers(): List<RemotePupil> {
+        requireSession()
+        return api.connectUsers()
+    }
+
+    override suspend fun parentNotifications(): List<String> {
+        requireSession()
+        return api.parentNotifications()
     }
 
     override suspend fun reports(): ReportsSnapshot = api.reports(requirePupilId())

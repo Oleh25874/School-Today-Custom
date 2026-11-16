@@ -200,6 +200,26 @@
     <string name="profile_child_selected">Обрано для щоденника</string>
     <string name="profile_sign_out">Вийти з акаунта</string>
 
+    <!-- Обліковий запис -->
+    <string name="account_title">Зміна даних облікового запису</string>
+    <string name="account_subtitle">Електронна пошта й пароль</string>
+    <string name="account_updated">Дані оновлено</string>
+    <string name="account_email">Електронна пошта</string>
+    <string name="account_password">Пароль</string>
+    <string name="account_confirm_password">Підтвердження пароля</string>
+    <string name="account_save">Зберегти</string>
+
+    <!-- Підключення дитини -->
+    <string name="connect_child_title">Підключити дитину</string>
+    <string name="connect_child_subtitle">Код запросу від школи</string>
+    <string name="connect_child_hint">Введіть код, який надала школа, щоб пов\'язати дитину з обліковим записом.</string>
+    <string name="connect_child_code">Код</string>
+    <string name="connect_child_connect">Підключити</string>
+    <string name="connect_child_success">Дитину підключено</string>
+
+    <!-- Сповіщення -->
+    <string name="notifications_empty">Сповіщень немає</string>
+
     <!-- Тема -->
     <string name="theme_system">Системна</string>
     <string name="theme_light">Світла</string>

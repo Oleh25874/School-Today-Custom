@@ -9,9 +9,10 @@ import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.NewsItem
+import com.schooltoday.app.model.RemotePupil
 import com.schooltoday.app.model.ReportsSnapshot
 import com.schooltoday.app.model.RewardsSnapshot
-import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
 import kotlinx.coroutines.delay
@@ -100,6 +101,31 @@ class DemoSchoolRepository(
             isReceived = false,
         )
         return id
+    }
+
+    override suspend fun updateUser(email: String?, password: String?): Boolean {
+        delay(latencyMs)
+        return true
+    }
+
+    override suspend fun connectUser(code: String): Boolean {
+        delay(latencyMs)
+        return code == "DEMO123"
+    }
+
+    override suspend fun connectUsers(): List<RemotePupil> {
+        delay(latencyMs)
+        return data.chatList.mapNotNull { chat ->
+            RemotePupil(id = chat.id, name = chat.name, className = "")
+        }
+    }
+
+    override suspend fun parentNotifications(): List<String> {
+        delay(latencyMs)
+        return listOf(
+            "У п’ятницю навчання закінчується о 12:00.",
+            "Завтра батьківські зустрічі о 18:00.",
+        )
     }
 
     override suspend fun reports(): ReportsSnapshot {

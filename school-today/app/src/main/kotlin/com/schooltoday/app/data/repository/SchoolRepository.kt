@@ -11,6 +11,7 @@ import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.ReportsSnapshot
 import com.schooltoday.app.model.RewardsSnapshot
 import com.schooltoday.app.model.NewsItem
+import com.schooltoday.app.model.RemotePupil
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
 
@@ -40,6 +41,18 @@ interface SchoolRepository {
 
     /** Надсилає повідомлення в чат; повертає ID створеного повідомлення. */
     suspend fun sendChatMessage(chatId: Int, text: String, replyToId: Int? = null): Int
+
+    /** Зміна даних облікового запису (пошта / пароль). */
+    suspend fun updateUser(email: String?, password: String?): Boolean
+
+    /** Підключення дитини за кодом запросу. */
+    suspend fun connectUser(code: String): Boolean
+
+    /** Список підключених дітей. */
+    suspend fun connectUsers(): List<RemotePupil>
+
+    /** Сповіщення батьків. */
+    suspend fun parentNotifications(): List<String>
 
     /** Щоденник: семестри й оцінки за кожен із них. */
     suspend fun diaries(): DiarySnapshot

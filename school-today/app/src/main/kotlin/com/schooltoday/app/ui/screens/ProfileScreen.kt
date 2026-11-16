@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.SwitchAccount
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -57,6 +59,8 @@ fun ProfileScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val notificationsLabel = stringResource(R.string.profile_notifications)
+    val accountTitle = stringResource(R.string.account_title)
+    val connectChildTitle = stringResource(R.string.connect_child_title)
     val session = state.session
 
     LazyColumn(
@@ -81,7 +85,6 @@ fun ProfileScreen(
                     session == null -> stringResource(R.string.profile_account_none)
                     !session.selectedPupil?.className.isNullOrBlank() ->
                         session.selectedPupil?.className.orEmpty()
-
                     else -> session.email
                 },
             )
@@ -191,13 +194,27 @@ fun ProfileScreen(
                                 subtitle = session.email,
                                 onClick = viewModel::signOut,
                             )
+                            SettingsRow(
+                                icon = Icons.Outlined.Edit,
+                                title = accountTitle,
+                                subtitle = stringResource(R.string.account_subtitle),
+                                onClick = { onOpen(accountTitle) },
+                            )
+                            if (session.pupils.isNotEmpty()) {
+                                SettingsRow(
+                                    icon = Icons.Outlined.PersonAdd,
+                                    title = connectChildTitle,
+                                    subtitle = stringResource(R.string.connect_child_subtitle),
+                                    onClick = { onOpen(connectChildTitle) },
+                                )
+                            }
+                            SettingsRow(
+                                icon = Icons.Outlined.NotificationsNone,
+                                title = stringResource(R.string.profile_notifications),
+                                subtitle = stringResource(R.string.profile_notifications_sub),
+                                onClick = { onOpen(notificationsLabel) },
+                            )
                         }
-                        SettingsRow(
-                            icon = Icons.Outlined.NotificationsNone,
-                            title = stringResource(R.string.profile_notifications),
-                            subtitle = stringResource(R.string.profile_notifications_sub),
-                            onClick = { onOpen(notificationsLabel) },
-                        )
                     }
                 }
             }
@@ -257,7 +274,7 @@ private fun ProfileCard(name: String, subtitle: String) {
             horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
             Surface(
-                shape = CircleShape,
+                shape = androidx.compose.foundation.shape.CircleShape,
                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f),
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             ) {

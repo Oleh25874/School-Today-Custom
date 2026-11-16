@@ -10,6 +10,7 @@ import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.RemotePupil
 import com.schooltoday.app.model.ReportsSnapshot
 import com.schooltoday.app.model.RewardsSnapshot
 import com.schooltoday.app.model.NewsItem
@@ -39,6 +40,14 @@ class GuestSchoolRepository : SchoolRepository {
 
     override suspend fun sendChatMessage(chatId: Int, text: String, replyToId: Int?): Int =
         notSignedIn()
+
+    override suspend fun updateUser(email: String?, password: String?): Boolean = notSignedIn()
+
+    override suspend fun connectUser(code: String): Boolean = notSignedIn()
+
+    override suspend fun connectUsers(): List<RemotePupil> = notSignedIn()
+
+    override suspend fun parentNotifications(): List<String> = notSignedIn()
 
     override suspend fun diaries(): DiarySnapshot = notSignedIn()
 
