@@ -1,6 +1,5 @@
 package com.schooltoday.app.data.auth
 
-import android.util.Log
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.remote.SchoolApi
 import com.schooltoday.app.data.remote.SignInOutcome
@@ -69,7 +68,6 @@ class AuthRepository(
         code: String? = null,
         locationId: Int? = null,
     ): AuthResult = try {
-        Log.d("AuthRepository", "signIn called, identifier=$identifier, locationId=$locationId")
         api.initialize()
         when (val outcome = api.signIn(identifier, password, code, locationId)) {
             is SignInOutcome.NeedsCode -> AuthResult.CodeRequired(outcome.method)

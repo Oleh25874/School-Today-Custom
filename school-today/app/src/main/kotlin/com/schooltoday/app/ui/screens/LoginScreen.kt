@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -33,7 +33,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import android.util.Log
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -42,7 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
 import com.schooltoday.app.data.remote.TwoFactorMethod
@@ -69,7 +68,7 @@ fun LoginScreen(
     modifier: Modifier = Modifier,
     viewModel: LoginViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsState()
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var showSchools by rememberSaveable { mutableStateOf(false) }
     var showRegions by rememberSaveable { mutableStateOf(false) }
@@ -91,7 +90,6 @@ fun LoginScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(
                     start = Spacing.screenHorizontal,
                     end = Spacing.screenHorizontal,
@@ -434,24 +432,19 @@ private fun CredentialsForm(
             }
         }
 
-        Button(
-            onClick = {
-                Log.d("LoginScreen", "Sign-in button clicked, emailValid=$emailValid, passwordValid=$passwordValid, isLoading=$isLoading")
-                onSubmit()
-            },
-            enabled = emailValid && passwordValid && !isLoading,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.padding(vertical = 2.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-            } else {
-                Text(stringResource(R.string.login_sign_in))
-            }
-        }
+        Text(
+            text = stringResource(R.string.login_sign_in),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (emailValid && passwordValid && !isLoading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp)
+                .clickable {
+                    if (emailValid && passwordValid && !isLoading) {
+                        onSubmit()
+                    }
+                },
+        )
     }
 }
 

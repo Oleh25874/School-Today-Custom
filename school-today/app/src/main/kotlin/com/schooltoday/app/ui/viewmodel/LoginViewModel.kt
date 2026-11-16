@@ -1,6 +1,5 @@
 package com.schooltoday.app.ui.viewmodel
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.schooltoday.app.data.DataError
@@ -83,7 +82,6 @@ class LoginViewModel(
 
     fun submit() {
         val state = _state.value
-        Log.d("LoginViewModel", "submit called, email=${state.email}, password.length=${state.password.length}, step=${state.step}, isLoading=${state.isLoading}")
         if (state.isLoading) return
 
         val identifier = state.email.trim()
