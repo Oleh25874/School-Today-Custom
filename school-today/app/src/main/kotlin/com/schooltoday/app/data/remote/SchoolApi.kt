@@ -3,6 +3,8 @@ package com.schooltoday.app.data.remote
 import com.schooltoday.app.model.AttendanceSnapshot
 import com.schooltoday.app.model.CalendarEvent
 import com.schooltoday.app.model.CalendarEventType
+import com.schooltoday.app.model.ChatMessage
+import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.ClassReaction
 import com.schooltoday.app.model.Classmate
@@ -499,6 +501,78 @@ class SchoolApi(private val client: ApiClient) {
                 hasVideoConference = !item.string("VideoConferenceLink").isNullOrBlank(),
             )
         }.sortedBy { it.date }
+    }
+
+    /**
+     * Список чатів: `api/ChatMessage/GetChatList`.
+     * Повертає `ChatListModel{ChatModels, Groups}` — по одному запису на
+     * діалог: назва, останнє повідомлення, час і кількість непрочитаних.
+     */
+    suspend fun chatList(): List<ChatSummary> {
+        val body = client.get("api/ChatMessage/GetChatList", ttlMs = CACHE_TTL_MS).orEmpty()
+        val data = runCatching { JSONObject(body).unwrap() }.getOrNull() ?: return emptyList()
+
+        return data.array("ChatModels").objects().mapNotNull { item ->
+            val id = item.int("ChatID") ?: return@mapNotNull null
+            val name = item.string("ChatName")?.takeIf { it.isNotBlank() }
+                ?: item.string("UserFullName").orEmpty()
+            if (name.isBlank()) return@mapNotNull null
+
+            val users = item.array("Users").objects().size
+            ChatSummary(
+                id = id,
+                name = name,
+                lastMessage = item.string("Message")?.stripHtml().orEmpty(),
+                created = item.string("CreatedDate").toLocalDateTimeOrNull(),
+                unreadCount = item.int("UnreadCount") ?: 0,
+                isGroup = item.int("ChatGroupID") != null || users > 1,
+                participants = users.coerceAtLeast(1),
+            )
+        }.sortedByDescending { it.created }
+    }
+
+    /** Повідомлення діалогу: `api/ChatMessage/GetChatMessages`. */
+    suspend fun chatMessages(chatId: Int): List<ChatMessage> {
+        val body = client.get(
+            "api/ChatMessage/GetChatMessages",
+            mapOf("selectedChatID" to chatId.toString()),
+            ttlMs = CACHE_TTL_MS,
+        ).orEmpty()
+
+        return parseObjectList(body).mapNotNull { item ->
+            val id = item.int("ID") ?: return@mapNotNull null
+            val reply = item.obj("ReplyMessage")
+            ChatMessage(
+                id = id,
+                author = item.string("UserFullName").orEmpty(),
+                text = item.string("Message")?.stripHtml().orEmpty(),
+                created = item.string("CreatedDate").toLocalDateTimeOrNull(),
+                isReceived = item.bool("IsReceived") != false,
+                isRemoved = item.bool("IsRemoved") == true,
+                isPinned = item.bool("IsPinned") == true,
+                attachments = item.array("Files").objects().size,
+                isVoice = item.bool("IsVoiceMessage") == true,
+                replyText = reply?.string("Message"),
+                replyAuthor = reply?.string("UserFrom"),
+            )
+        }.sortedBy { it.created }
+    }
+
+    /**
+     * Надсилання повідомлення: `api/ChatMessage/SendChatMessage`.
+     * Сервер відповідає ID створеного повідомлення.
+     */
+    suspend fun sendChatMessage(chatId: Int, text: String, replyToId: Int? = null): Int {
+        val payload = JSONObject()
+            .put("Message", text)
+            .put("ChatID", chatId)
+        if (replyToId != null) payload.put("ReplyMessageID", replyToId)
+
+        val response = client.post("api/ChatMessage/SendChatMessage", payload).orEmpty()
+        val parsed = runCatching { JSONObject(response) }.getOrNull()
+        // Сервер повертає ExchangeResult<int> — створений ID у полі «Content»,
+        // а не «Result» (також приймаємо початковий варіант на жаль непрямий).
+        return parsed?.int("Content") ?: parsed?.int("Result") ?: response.trim().toIntOrNull() ?: 0
     }
 
     /** Домашні завдання збираємо з тижня щоденника — іншого джерела в API немає. */

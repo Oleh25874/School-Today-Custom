@@ -7,6 +7,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.schooltoday.app.SchoolTodayApplication
 import com.schooltoday.app.ui.viewmodel.AttendanceViewModel
 import com.schooltoday.app.ui.viewmodel.CalendarViewModel
+import com.schooltoday.app.ui.viewmodel.ChatListViewModel
+import com.schooltoday.app.ui.viewmodel.ChatThreadViewModel
 import com.schooltoday.app.ui.viewmodel.ClassViewModel
 import com.schooltoday.app.ui.viewmodel.DiaryViewModel
 import com.schooltoday.app.ui.viewmodel.HomeViewModel
@@ -26,6 +28,7 @@ object AppViewModelProvider {
     val Factory = viewModelFactory {
         initializer { AttendanceViewModel(container()) }
         initializer { CalendarViewModel(container()) }
+        initializer { ChatListViewModel(container()) }
         initializer { ClassViewModel(container()) }
         initializer { DiaryViewModel(container()) }
         initializer { HomeworkViewModel(container()) }
@@ -39,4 +42,9 @@ object AppViewModelProvider {
 
     private fun CreationExtras.container() =
         (this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as SchoolTodayApplication).container
+
+    /** Окрема фабрика для стрічки чату: їй потрібен ID діалогу. */
+    fun chatThread(chatId: Int) = viewModelFactory {
+        initializer { ChatThreadViewModel(container(), chatId) }
+    }
 }

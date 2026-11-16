@@ -38,6 +38,8 @@
     <string name="home_quick_marks_sub">Щоденник і бали</string>
     <string name="home_quick_homework">Завдання</string>
     <string name="home_quick_homework_sub">Що задано додому</string>
+    <string name="home_quick_chat">Чат</string>
+    <string name="home_quick_chat_sub">Повідомлення вчителів</string>
     <string name="home_section_news">Новини школи</string>
     <string name="home_news_empty_title">Поки що тихо</string>
     <string name="home_news_empty_body">Новини, повідомлення та опитування з’являться після входу.</string>
@@ -112,6 +114,20 @@
     <string name="calendar_event_meeting">Зустріч</string>
     <string name="calendar_event_other">Подія</string>
     <string name="calendar_event_online">Онлайн</string>
+
+    <!-- Чат -->
+    <string name="chat_title">Чат</string>
+    <string name="chat_empty_title">Чатів поки немає</string>
+    <string name="chat_empty_body">Діалоги з учителями й класом з’являться тут.</string>
+    <string name="chat_input_hint">Повідомлення</string>
+    <string name="chat_send">Надіслати</string>
+    <string name="chat_message_removed">Повідомлення видалено</string>
+    <!-- множину визначаємо нижче для коректного відмінювання «файл(ів)» -->
+    <plurals name="chat_file_count">
+        <item quantity="one">файл</item>
+        <item quantity="few">файли</item>
+        <item quantity="many">файлів</item>
+    </plurals>
 
     <!-- Відвідуваність -->
     <string name="attendance_title">Відвідуваність</string>

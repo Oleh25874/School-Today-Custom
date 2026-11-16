@@ -3,6 +3,8 @@ package com.schooltoday.app.data.repository
 import com.schooltoday.app.data.demo.DemoData
 import com.schooltoday.app.model.AttendanceSnapshot
 import com.schooltoday.app.model.CalendarEvent
+import com.schooltoday.app.model.ChatMessage
+import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
@@ -13,6 +15,7 @@ import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
 import kotlinx.coroutines.delay
+import java.time.LocalDateTime
 
 /**
  * Демо-реалізація для розробки без шкільного акаунта: ті самі екрани,
@@ -26,6 +29,10 @@ class DemoSchoolRepository(
 
     private val data = DemoData()
     private val homeworks = data.homeworks.toMutableList()
+
+    /** Надіслані в демо повідомлення: зберігаються, поки живий репозиторій. */
+    private val demoMessages: MutableMap<Int, MutableList<ChatMessage>> =
+        data.chatMessages.mapValues { (_, value) -> value.toMutableList() }.toMutableMap()
 
     override suspend fun profile(): UserProfile {
         delay(latencyMs)
@@ -69,6 +76,30 @@ class DemoSchoolRepository(
     override suspend fun calendarEvents(): List<CalendarEvent> {
         delay(latencyMs)
         return data.calendarEvents
+    }
+
+    override suspend fun chatList(): List<ChatSummary> {
+        delay(latencyMs)
+        return data.chatList
+    }
+
+    override suspend fun chatMessages(chatId: Int): List<ChatMessage> {
+        delay(latencyMs)
+        return demoMessages[chatId].orEmpty().toList()
+    }
+
+    override suspend fun sendChatMessage(chatId: Int, text: String, replyToId: Int?): Int {
+        delay(latencyMs)
+        val messages = demoMessages.getOrPut(chatId) { mutableListOf() }
+        val id = (messages.maxOfOrNull { it.id } ?: 0) + 1
+        messages += ChatMessage(
+            id = id,
+            author = data.currentUser.name,
+            text = text,
+            created = LocalDateTime.now(),
+            isReceived = false,
+        )
+        return id
     }
 
     override suspend fun reports(): ReportsSnapshot {

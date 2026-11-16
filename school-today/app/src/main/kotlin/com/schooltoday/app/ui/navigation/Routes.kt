@@ -10,5 +10,11 @@ object Routes {
     const val Progress = "progress"
     const val Attendance = "attendance"
     const val Reports = "reports"
+    const val ChatList = "chat"
+    const val ChatThread = "chat/{chatId}?chatName={chatName}"
+
+    /** Маршрут стрічки чату з назвою діалогу в аргументах. */
+    fun chatThread(chatId: Int, chatName: String): String =
+        "chat/$chatId?chatName=${android.net.Uri.encode(chatName)}"
     const val Login = "login"
 }

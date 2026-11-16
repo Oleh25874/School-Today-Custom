@@ -124,8 +124,25 @@ internal fun String?.toLocalDateOrNull(): LocalDate? {
             ?.let { millis -> Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate() }
 }
 
-/** Новинні тексти приходять HTML-ом; теги й entity прибираємо для звичайного тексту. */
-internal fun String?.stripHtml(): String = this.orEmpty()
+/** Дата й час повідомлення: .NET віддає ISO або `/Date(...)/`. */
+internal fun String?.toLocalDateTimeOrNull(): LocalDateTime? {
+    val text = this?.trim().orEmpty()
+    if (text.isBlank()) return null
+    return runCatching { LocalDateTime.parse(text.take(19)) }.getOrNull()
+        ?: runCatching { OffsetDateTime.parse(text).toLocalDateTime() }.getOrNull()
+        ?: runCatching { Instant.parse(text).atZone(ZoneId.systemDefault()).toLocalDateTime() }
+            .getOrNull()
+        ?: Regex("""/Date\((-?\d+)""")
+            .find(text)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.toLongOrNull()
+            ?.let { millis ->
+                Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDateTime()
+            }
+}
+
+/** Новинні тексти приходять HTML-ом; теги й entity прибираємо для звичайного тексту. */internal fun String?.stripHtml(): String = this.orEmpty()
     .replace(Regex("<[^>]+>"), " ")
     .replace("&nbsp;", " ")
     .replace("&amp;", "&")

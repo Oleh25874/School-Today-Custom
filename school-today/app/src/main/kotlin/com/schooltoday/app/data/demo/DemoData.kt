@@ -4,6 +4,8 @@ import com.schooltoday.app.model.AttendanceDay
 import com.schooltoday.app.model.AttendanceSnapshot
 import com.schooltoday.app.model.CalendarEvent
 import com.schooltoday.app.model.CalendarEventType
+import com.schooltoday.app.model.ChatMessage
+import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.ChildInfo
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DisciplineDiary
@@ -369,6 +371,87 @@ class DemoData {
         PeriodRange(1, "I семестр", baseDate.minusDays(120), baseDate.minusDays(8)),
         PeriodRange(2, "II семестр", baseDate.minusDays(7), baseDate.plusDays(75)),
         PeriodRange(3, "Річна", baseDate.minusDays(120), baseDate.plusDays(75)),
+    )
+
+    /** Чати: список діалогів із непрочитаними. */
+    val chatList: List<ChatSummary> = listOf(
+        ChatSummary(
+            id = 1,
+            name = "Коваленко О. М.",
+            lastMessage = "Не забудьте підписати щоденник до п’ятниці.",
+            created = baseDate.atTime(9, 42),
+            unreadCount = 2,
+        ),
+        ChatSummary(
+            id = 2,
+            name = "7-Б клас",
+            lastMessage = "Добрий день! Сьогодні урок фізики відбудеться онлайн.",
+            created = baseDate.atTime(8, 15),
+            unreadCount = 0,
+            isGroup = true,
+            participants = 19,
+        ),
+        ChatSummary(
+            id = 3,
+            name = "Адміністрація",
+            lastMessage = "У п’ятницю навчання закінчується о 12:00.",
+            created = baseDate.minusDays(1).atTime(16, 5),
+            unreadCount = 1,
+        ),
+    )
+
+    /** Повідомлення діалогів. */
+    val chatMessages: Map<Int, List<ChatMessage>> = mapOf(
+        1 to listOf(
+            ChatMessage(
+                id = 101,
+                author = "Коваленко О. М.",
+                text = "Вітаю! Завтра контрольна з алгебри, будь ласка повторити параграф 14.",
+                created = baseDate.atTime(9, 30),
+            ),
+            ChatMessage(
+                id = 102,
+                author = "Олена Мельник",
+                text = "Дякую, вже повторила.",
+                created = baseDate.atTime(9, 35),
+                isReceived = false,
+            ),
+            ChatMessage(
+                id = 103,
+                author = "Коваленко О. М.",
+                text = "Не забудьте підписати щоденник до п’ятниці.",
+                created = baseDate.atTime(9, 42),
+            ),
+        ),
+        2 to listOf(
+            ChatMessage(
+                id = 201,
+                author = "Шевченко Т. Г.",
+                text = "Добрий день! Сьогодні урок фізики відбудеться онлайн.",
+                created = baseDate.atTime(8, 15),
+            ),
+            ChatMessage(
+                id = 202,
+                author = "Аліна Бондаренко",
+                text = "А лінк буде?",
+                created = baseDate.atTime(8, 20),
+            ),
+            ChatMessage(
+                id = 203,
+                author = "Шевченко Т. Г.",
+                text = "Так, кину в класному чаті.",
+                created = baseDate.atTime(8, 25),
+                attachments = 1,
+            ),
+        ),
+        3 to listOf(
+            ChatMessage(
+                id = 301,
+                author = "Адміністрація",
+                text = "У п’ятницю навчання закінчується о 12:00.",
+                created = baseDate.minusDays(1).atTime(16, 5),
+            ),
+        ),
     )
 
     /** Події календаря: зустрічі, новини, дні народження. */

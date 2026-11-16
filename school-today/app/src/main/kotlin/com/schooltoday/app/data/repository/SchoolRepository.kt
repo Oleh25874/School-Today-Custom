@@ -2,6 +2,8 @@ package com.schooltoday.app.data.repository
 
 import com.schooltoday.app.model.AttendanceSnapshot
 import com.schooltoday.app.model.CalendarEvent
+import com.schooltoday.app.model.ChatMessage
+import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
@@ -29,6 +31,15 @@ interface SchoolRepository {
 
     /** Події календаря школи: зустрічі, новини, дні народження. */
     suspend fun calendarEvents(): List<CalendarEvent>
+
+    /** Список чатів, нові зверху. */
+    suspend fun chatList(): List<ChatSummary>
+
+    /** Повідомлення діалогу, від старих до нових. */
+    suspend fun chatMessages(chatId: Int): List<ChatMessage>
+
+    /** Надсилає повідомлення в чат; повертає ID створеного повідомлення. */
+    suspend fun sendChatMessage(chatId: Int, text: String, replyToId: Int? = null): Int
 
     /** Щоденник: семестри й оцінки за кожен із них. */
     suspend fun diaries(): DiarySnapshot

@@ -42,6 +42,8 @@ import com.schooltoday.app.ui.navigation.Destination
 import com.schooltoday.app.ui.navigation.Routes
 import com.schooltoday.app.ui.screens.AttendanceScreen
 import com.schooltoday.app.ui.screens.CalendarScreen
+import com.schooltoday.app.ui.screens.ChatListScreen
+import com.schooltoday.app.ui.screens.ChatThreadScreen
 import com.schooltoday.app.ui.screens.ClassScreen
 import com.schooltoday.app.ui.screens.DiaryScreen
 import com.schooltoday.app.ui.screens.HomeScreen
@@ -54,6 +56,8 @@ import com.schooltoday.app.ui.screens.RewardsScreen
 import com.schooltoday.app.ui.screens.StudyScreen
 import com.schooltoday.app.ui.screens.StudySection
 import com.schooltoday.app.ui.theme.SchoolTodayTheme
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 
 @Composable
@@ -198,6 +202,7 @@ fun SchoolTodayApp() {
                         onOpenSchedule = { openTab(Destination.Calendar) },
                         onOpenDiary = { navController.navigate(Routes.Diary) },
                         onOpenHomework = { navController.navigate(Routes.Homework) },
+                        onOpenChat = { navController.navigate(Routes.ChatList) },
                         onSignIn = { navController.navigate(Routes.Login) },
                     )
                 }
@@ -267,6 +272,37 @@ fun SchoolTodayApp() {
                 }
                 composable(Routes.Reports) {
                     ReportsScreen(
+                        onBack = { navController.popBackStack() },
+                        onSignIn = { navController.navigate(Routes.Login) },
+                    )
+                }
+                composable(Routes.ChatList) {
+                    ChatListScreen(
+                        onBack = { navController.popBackStack() },
+                        onSignIn = { navController.navigate(Routes.Login) },
+                        onOpenChat = { chatId, chatName ->
+                            navController.navigate(Routes.chatThread(chatId, chatName)) {
+                                launchSingleTop = true
+                            }
+                        },
+                    )
+                }
+                composable(
+                    route = Routes.ChatThread,
+                    arguments = listOf(
+                        navArgument("chatId") { type = NavType.IntType },
+                        navArgument("chatName") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = ""
+                        },
+                    ),
+                ) { entry ->
+                    val chatId = entry.arguments?.getInt("chatId") ?: 0
+                    val chatName = entry.arguments?.getString("chatName").orEmpty()
+                    ChatThreadScreen(
+                        chatId = chatId,
+                        chatName = chatName.ifBlank { stringResource(R.string.chat_title) },
                         onBack = { navController.popBackStack() },
                         onSignIn = { navController.navigate(Routes.Login) },
                     )

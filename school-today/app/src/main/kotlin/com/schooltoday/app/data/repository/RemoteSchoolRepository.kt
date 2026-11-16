@@ -7,6 +7,8 @@ import com.schooltoday.app.data.remote.SchoolApi
 import com.schooltoday.app.data.remote.UkrainianWeekdays
 import com.schooltoday.app.model.AttendanceSnapshot
 import com.schooltoday.app.model.CalendarEvent
+import com.schooltoday.app.model.ChatMessage
+import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
@@ -93,6 +95,21 @@ class RemoteSchoolRepository(
     override suspend fun attendance(): AttendanceSnapshot = api.attendance(requirePupilId())
 
     override suspend fun calendarEvents(): List<CalendarEvent> = api.calendarEvents(requirePupilId())
+
+    override suspend fun chatList(): List<ChatSummary> {
+        requireSession()
+        return api.chatList()
+    }
+
+    override suspend fun chatMessages(chatId: Int): List<ChatMessage> {
+        requireSession()
+        return api.chatMessages(chatId)
+    }
+
+    override suspend fun sendChatMessage(chatId: Int, text: String, replyToId: Int?): Int {
+        requireSession()
+        return api.sendChatMessage(chatId, text, replyToId)
+    }
 
     override suspend fun reports(): ReportsSnapshot = api.reports(requirePupilId())
 

@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Button
@@ -56,6 +57,7 @@ fun HomeScreen(
     onOpenSchedule: () -> Unit,
     onOpenDiary: () -> Unit,
     onOpenHomework: () -> Unit,
+    onOpenChat: () -> Unit,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(factory = AppViewModelProvider.Factory),
@@ -128,6 +130,15 @@ fun HomeScreen(
                         title = homeworkLabel,
                         subtitle = stringResource(R.string.home_quick_homework_sub),
                         onClick = onOpenHomework,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    CompactActionCard(
+                        icon = Icons.AutoMirrored.Outlined.Chat,
+                        title = stringResource(R.string.home_quick_chat),
+                        subtitle = stringResource(R.string.home_quick_chat_sub),
+                        onClick = onOpenChat,
                         modifier = Modifier.weight(1f),
                     )
                 }

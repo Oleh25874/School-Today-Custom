@@ -4,6 +4,8 @@ import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.DataException
 import com.schooltoday.app.model.AttendanceSnapshot
 import com.schooltoday.app.model.CalendarEvent
+import com.schooltoday.app.model.ChatMessage
+import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
@@ -30,6 +32,13 @@ class GuestSchoolRepository : SchoolRepository {
     override suspend fun weekSchedule(): List<DaySchedule> = notSignedIn()
 
     override suspend fun calendarEvents(): List<CalendarEvent> = notSignedIn()
+
+    override suspend fun chatList(): List<ChatSummary> = notSignedIn()
+
+    override suspend fun chatMessages(chatId: Int): List<ChatMessage> = notSignedIn()
+
+    override suspend fun sendChatMessage(chatId: Int, text: String, replyToId: Int?): Int =
+        notSignedIn()
 
     override suspend fun diaries(): DiarySnapshot = notSignedIn()
 

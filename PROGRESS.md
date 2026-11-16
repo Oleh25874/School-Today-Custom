@@ -50,6 +50,7 @@
 | 13 | «Тести» (`PupilTest`, `api/Poll`) | **пропущено** |
 | 14 | Відвідуваність і табелі/звіти (`PupilPresence2`, `PupilReport`) | **готово** |
 | 15 | Події календаря (`Calendar/GetPupilCalendarList`) | **готово** |
+| 16 | Чат і повідомлення (`api/ChatMessage/*`) | **готово** |
 
 ## Емулятор для перевірки
 
@@ -662,8 +663,16 @@ compileSdk 35, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.12.01, Gradle 8.11.1.
 - Відкриття відеозв’язку: сервер віддає посилання, але перехід у дзвінок
   залежить від зовнішнього застосунку — показуємо лише позначку.
 
-## Наступний крок
+## Що зроблено (етап 16 — чат і повідомлення)
 
-Етап 16 — чат і повідомлення: `api/ChatMessage/*` (15 методів) і
-`api/Messages/*`. Це найбільший шматок, що лишився: список діалогів,
-стрічка повідомлень і надсилання.
+- **`SchoolApi`**: `chatList()` (`GetChatList`), `chatMessages(chatId)` (`GetChatMessages`), `sendChatMessage(chatId, text, replyToId)` (`SendChatMessage`). Відповідь сервера на надсилання читається з `Content` (`ExchangeResult<int>`), тексти очищуються від HTML (`stripHtml`), дати парсяться через `toLocalDateTimeOrNull`.
+- **Моделі** `model/Chat.kt`: `ChatSummary` і `ChatMessage` (`@Immutable`).
+- **Репозиторій:** методи додано в інтерфейс `SchoolRepository` і реалізовано в `RemoteSchoolRepository` (`requireSession`), `DemoSchoolRepository` (пам’ять із затримкою) і `GuestSchoolRepository` (`Unauthorized` без сесії).
+- **ViewModel-и:** `ChatListViewModel` і `ChatThreadViewModel` на `SessionAwareViewModel`, перезавантажуються після входу/виходу/зміни дитини; надсилання оновлює стрічку і прокручує її до останнього повідомлення.
+- **UI:** `ChatListScreen` (список діалогів із чипом непрочитаних, порожній стан), `ChatThreadScreen` (стрічка з пуширами власних/чужих повідомлень, відповіді, файли, відправка через `OutlinedTextField`, іме-пад), картка «Чат» на «Головній», маршрути `Routes.ChatList` / `Routes.ChatThread` у `SchoolTodayApp`.
+- **Локалізація:** нові рядки у `strings.xml`, множина «файл/файли/файлів» через `plurals`.
+- **Перевірка:** `assembleDebug` + `lintDebug` — `BUILD SUCCESSFUL`, 0 помилок lint. Емулятор `st-test`: встановлення, запуск, картка «Чат» на головній — без крешів.
+
+### Наступний крок
+
+Етап 13 («Тести», `api/Poll`) — пропущений раніше, можна повернутися, або приступити до полірування перед публікацією (baseline profile на OnePlus 5T, власний keystore для release, повний вхід зі справжнім акаунтом).
