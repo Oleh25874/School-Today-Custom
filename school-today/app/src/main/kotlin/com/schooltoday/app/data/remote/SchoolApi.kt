@@ -22,13 +22,20 @@ import com.schooltoday.app.model.RewardEntry
 import com.schooltoday.app.model.RewardGroup
 import com.schooltoday.app.model.RewardsSnapshot
 import com.schooltoday.app.model.NewsItem
+import com.schooltoday.app.model.School
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.SchoolReport
 import com.schooltoday.app.model.StudyPeriod
 import com.schooltoday.app.data.local.DeviceIdStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -51,10 +58,16 @@ class SchoolApi(
     private val deviceIds: DeviceIdStore,
 ) {
 
+    /** Колбек на 401 Unauthorized для автоматичного повторного входу. */
+    var onUnauthorized: (() -> Unit)? = null
+        set(value) {
+            field = value
+            client.onUnauthorized = value
+        }
+
     /** Сервер ставить culture-cookie, без нього частина назв приходить англійською. */
     suspend fun initialize() {
-        val initResp = client.postParams("api/Init/Initialize", mapOf("culture" to "uk"))
-        println("[SchoolApi] Initialize response: $initResp")
+        client.postParams("api/Init/Initialize", mapOf("culture" to "uk"))
     }
 
     suspend fun signIn(
@@ -73,20 +86,22 @@ class SchoolApi(
             .put("LoginModel", loginModel)
             .put("DeviceId", deviceIds.deviceId)
             .put("OSDeviceId", deviceIds.osDeviceId)
-            .put("NativePushToken", "")
-            .put("NativePushEnvironment", "")
+            .put("NativePushToken", org.json.JSONObject.NULL)
+            .put("NativePushEnvironment", org.json.JSONObject.NULL)
             .put("SupportsNativePush", true)
             .put("Locale", "uk")
             .put("Platform", "Android")
             .put("AppVersion", "1.0.0")
             .put("AppID", APP_ID)
-        if (locationId != null) body.put("LocationID", locationId)
+        // Легаси шле LocationID як null у тілі і передає школу виключно через cookie `school=<id>`.
+        body.put("LocationID", org.json.JSONObject.NULL)
+        if (locationId != null) {
+            client.setSchoolId(locationId)
+        }
 
         val response = JSONObject(client.post("api/Security/SignIn", body).orEmpty())
-        println("[SchoolApi] SignIn response: $response")
         val result = response.unwrap()
         val message = result.apiMessage() ?: response.apiMessage()
-        println("[SchoolApi] SignIn result: $result, message: $message")
 
         if (result.bool("TwoFactorRequired") == true) {
             val method = when (result.string("TwoFactorMethod")?.lowercase(Locale.ROOT)) {
@@ -111,6 +126,21 @@ class SchoolApi(
         }
     }
 
+    /**
+     * Отримує список реальних шкіл із API (легаси: `IAppService.GetSchools` -> `GET api/App/GetSchools`).
+     * Поля відповіді: `SchoolID`, `Name`, `Region`.
+     */
+    suspend fun getSchools(): List<School> {
+        return parseObjectList(client.get("api/App/GetSchools").orEmpty()).mapNotNull { item ->
+            val id = item.int("SchoolID", "Id") ?: return@mapNotNull null
+            School(
+                id = id,
+                name = item.string("Name").orEmpty(),
+                region = item.string("Region").orEmpty(),
+            )
+        }
+    }
+
     suspend fun signOut() {
         runCatching { client.postParams("api/Security/SignOutOS", mapOf("deviceId" to null)) }
     }
@@ -121,7 +151,7 @@ class SchoolApi(
             .put("AppID", APP_ID)
             .put("UserID", userId)
             .put("IsShopSupportedByMobileAppVersion", true)
-        val response = JSONObject(client.post("api/User/GetUserData", body).orEmpty())
+        val response = runCatching { JSONObject(client.post("api/User/GetUserData", body).orEmpty()) }.getOrNull() ?: return null
         val obj = response.unwrap() ?: return null
         val id = obj.string("ID", "Id") ?: userId
         return RemoteUser(
@@ -161,22 +191,16 @@ class SchoolApi(
     private fun Int?.orZero(): Int = this ?: 0
 
     private suspend fun pupilGroups(includeAllPupils: Boolean): List<RemotePupilGroup> {
-        val response = JSONObject(
-            client.get(
-                "api/Pupil/GetAllByUser",
-                mapOf(
-                    "includeAllPupil" to includeAllPupils.toString(),
-                    "type" to "0",
-                ),
-                ttlMs = CACHE_TTL_MS,
-            ).orEmpty(),
-        )
+        val body = client.get(
+            "api/Pupil/GetAllByUser",
+            mapOf(
+                "includeAllPupil" to includeAllPupils.toString(),
+                "type" to "0",
+            ),
+            ttlMs = CACHE_TTL_MS,
+        ).orEmpty()
 
-        val groups = if (response.has("Result")) {
-            response.array("Result")?.objects().orEmpty()
-        } else {
-            response.unwrapArray()
-        }
+        val groups = parseObjectList(body)
 
         return groups.mapNotNull { group ->
             val className = group.string("Name", "ClassName").orEmpty()
@@ -187,6 +211,7 @@ class SchoolApi(
                     id = id,
                     name = pupil.string("FullName", "Name").orEmpty(),
                     className = pupil.string("ClassName") ?: className,
+                    birthday = pupil.string("Birthday", "birthday")?.toLocalDateOrNull(),
                 )
             }
             RemotePupilGroup(
@@ -308,95 +333,184 @@ class SchoolApi(
         }
     }
 
-    /** Уроки одного дня: тема, кабінет, вчитель, домашнє завдання. */
+    /** Уроки одного дня: тема, кабінет, вчитель, домашнє завдання, оцінки й відвідуваність. */
     suspend fun daybook(pupilId: Int, date: LocalDate): List<Lesson> {
-        val response = JSONObject(
-            client.postParams(
-                "api/PupilDaybook/GetPupilDaybook",
-                mapOf(
-                    "pupilID" to pupilId.toString(),
-                    "dateString" to date.format(ApiDateFormat),
-                ),
-                ttlMs = CACHE_TTL_MS,
-            ).orEmpty(),
-        )
+        val body = client.postParams(
+            "api/PupilDaybook/GetPupilDaybook",
+            mapOf(
+                "pupilID" to pupilId.toString(),
+                "dateString" to date.format(ApiDateFormat),
+            ),
+            ttlMs = CACHE_TTL_MS,
+        ).orEmpty()
 
-        val lessons = response.unwrap()?.array("DaybookLessonList").objects().orEmpty()
-        return lessons.mapIndexed { index, lesson ->
-            val homework = lesson.obj("Homework")?.string("Homework")
-            Lesson(
-                id = lesson.int("LessonID") ?: (date.toEpochDay().toInt() * 100 + index),
-                number = index + 1,
-                timeStart = lesson.string("StartTime").toTimeOrEmpty(),
-                timeEnd = lesson.string("EndTime").toTimeOrEmpty(),
-                subject = lesson.string("DisciplineName").orEmpty(),
-                room = lesson.string("ClassroomName").orEmpty(),
-                teacher = lesson.string("TeacherFullName").orEmpty(),
-                topic = lesson.string("Topic").orEmpty(),
-                homework = homework,
-                isCancelled = lesson.bool("IsCanceled") == true,
-            )
+        return withContext(Dispatchers.Default) {
+            val root = runCatching { JSONObject(body).unwrap() }.getOrNull() ?: return@withContext emptyList()
+
+            // GetPupilDaybook може повертати уроки навесь тиждень незалежно від dateString.
+            // Підтримуємо дві структури відповіді:
+            // 1) Плоский список: { "DaybookLessonList": [ { "Day": ..., ... }, ... ] }
+            // 2) Груповано по днях: { "days": [ { "date": "...", "lessons": [...] } ] }
+            // У випадку 2 дату дня прокидаємо в кожен урок під час flatMap.
+            val lessonObjects = buildList<JSONObject>() {
+                root.array("DaybookLessonList")?.let { addAll(it.objects()) }
+                root.array("days")?.objects()?.forEach { dayObj ->
+                    val dayDate = dayObj.string("Day", "Date", "day")?.toLocalDateKyivOrNull()
+                    dayObj.array("lessons", "LessonList")?.objects()?.forEach { lesson ->
+                        // Якщо в уроці свого поля дати немає — беремо дату батьківського дня.
+                        if (lesson.string("Day", "LessonDate", "DayDate") == null && dayDate != null) {
+                            lesson.put("Day", dayDate.toString())
+                        }
+                        add(lesson)
+                    }
+                }
+            }
+
+            return@withContext lessonObjects.mapNotNull { lesson ->
+                // Виключаємо неурокові записи (дні народження, свята тощо) — у них немає
+                // реального предмета і, як правило, LessonID = 0.
+                val subject = lesson.string("DisciplineName").orEmpty()
+                if (subject.isBlank()) return@mapNotNull null
+                val lessonId = lesson.int("LessonID") ?: 0
+                if (lessonId <= 0) return@mapNotNull null
+
+                // Дата уроку лише своя, реальна з API (у Europe/Kyiv, якщо пришла UTC ISO).
+                // Жодного фолбеку на selectedDate / LocalDate.now() — якщо не розпарсилося,
+                // запис відкидається, а не прив'язується до чужого дня.
+                val lessonDate = lesson.string("Day", "LessonDate", "DayDate")?.toLocalDateKyivOrNull()
+                    ?: return@mapNotNull null
+                if (lessonDate != date) return@mapNotNull null
+
+                val homeworkModel = lesson.obj("Homework")
+                val homeworkCurrent = homeworkModel?.string("Homework")?.takeIf { it.isNotBlank() }
+                val lastHomeworks = lesson.array("LastHomeworks")?.objects().orEmpty()
+                val homeworkNext = lastHomeworks
+                    .drop(1)
+                    .mapNotNull { it.string("Homework")?.takeIf { it.isNotBlank() } }
+                    .firstOrNull()
+                    ?: homeworkCurrent
+                val homeworkCurrentFinal = if (homeworkNext == homeworkCurrent) null else homeworkCurrent
+
+                val marks = lesson.array("Marks")?.objects().orEmpty()
+                val grade = marks.firstOrNull()?.string("Mark")?.takeIf { it.isNotBlank() }
+                val gradeType = marks.firstOrNull()?.string("MarkTypeName")?.takeIf { it.isNotBlank() }
+                val gradeDateStr = marks.firstOrNull()?.string("Day")
+                val gradeDate = gradeDateStr?.toLocalDateOrNull()
+                val isPresent = lesson.bool("IsPresent")
+
+                Lesson(
+                    id = lessonId,
+                    number = -1, // тимчасові, реальний порядковий номер задамо нижче після сортування
+                    timeStart = lesson.string("StartTime").toTimeOrEmpty(),
+                    timeEnd = lesson.string("EndTime").toTimeOrEmpty(),
+                    subject = subject,
+                    room = lesson.string("ClassroomName").orEmpty(),
+                    teacher = lesson.string("TeacherFullName").orEmpty(),
+                    topic = lesson.string("Topic").orEmpty(),
+                    date = lessonDate,
+                    homeworkCurrent = homeworkCurrentFinal,
+                    homeworkNext = homeworkNext.takeIf { it != homeworkCurrentFinal },
+                    grade = grade,
+                    gradeType = gradeType,
+                    gradeDate = gradeDate,
+                    isPresent = isPresent,
+                    isCancelled = lesson.bool("IsCanceled") == true,
+                )
+            }
+                // Прибираємо дублікати за (id, date, timeStart) і сортуємо за часом початку,
+                // щоб картка й номер відповідали реальному слоту дня, а не індексу тижня.
+                .distinctBy { it.id to it.date to it.timeStart }
+                .sortedBy { it.timeStart }
+                .mapIndexed { index, lesson -> lesson.copy(number = index + 1) }
         }
     }
+
+    /**
+     * Парсить дату уроку з урахуванням поясу Europe/Kyiv.
+     * Прості дати (`yyyy-MM-dd`) повертаються як є. Якщо в рядку є зсув/час (UTC ISO),
+     * час переводиться в Київ перед витяганням дати, інакше урок може потрапити на попередній/наступний день.
+     * Відсутній або нерозпізнаваний рядок — null (без фолбеків на інший день).
+     */
+    private fun String?.toLocalDateKyivOrNull(): LocalDate? {
+        val text = this?.trim().orEmpty()
+        if (text.isBlank()) return null
+        val kyiv = ZoneId.of("Europe/Kyiv")
+        return parseKyivDate(text, kyiv)
+    }
+
+    private fun parseKyivDate(text: String, kyiv: ZoneId): LocalDate? =
+        runCatching { LocalDate.parse(text.take(10)) }.getOrNull()
+            ?: runCatching { OffsetDateTime.parse(text).atZoneSameInstant(kyiv).toLocalDate() }.getOrNull()
+            ?: runCatching { Instant.parse(text).atZone(kyiv).toLocalDate() }.getOrNull()
+            ?: runCatching { LocalDateTime.parse(text.take(19)).atZone(kyiv).toLocalDate() }.getOrNull()
+            ?: Regex("""/Date\((-?\d+)""")
+                .find(text)
+                ?.groupValues
+                ?.getOrNull(1)
+                ?.toLongOrNull()
+                ?.let { millis -> Instant.ofEpochMilli(millis).atZone(kyiv).toLocalDate() }
 
     /**
      * Оцінки: `GetPupilProgress` віддає семестри й по кожному предмету середній
      * бал, пропуски та список оцінок. Один запит — весь щоденник.
      */
     suspend fun progress(pupilId: Int): DiarySnapshot {
-        val response = JSONObject(
-            client.get(
-                "api/Diary/GetPupilProgress",
-                mapOf("pupilID" to pupilId.toString()),
-                ttlMs = CACHE_TTL_MS,
-            ).orEmpty(),
-        )
-        val data = response.unwrap() ?: return DiarySnapshot(emptyList(), null, emptyList())
+        val body = client.get(
+            "api/Diary/GetPupilProgress",
+            mapOf("pupilID" to pupilId.toString()),
+            ttlMs = CACHE_TTL_MS,
+        ).orEmpty()
 
-        val markTypeNames = data.array("MarkTypes").objects()
-            .mapNotNull { type -> type.int("ID")?.let { it to type.string("Name").orEmpty() } }
-            .toMap()
+        return withContext(Dispatchers.Default) {
+            val data = runCatching { JSONObject(body).unwrap() }.getOrNull() ?: return@withContext DiarySnapshot(emptyList(), null, emptyList())
 
-        val periods = data.array("SchoolPeriodList").objects().mapNotNull { period ->
-            period.int("PeriodID")?.let { StudyPeriod(id = it, name = period.string("Name").orEmpty()) }
-        }
+            val markTypeNames = data.array("MarkTypes").objects()
+                .mapNotNull { type -> type.int("ID")?.let { it to type.string("Name").orEmpty() } }
+                .toMap()
 
-        val entries = data.array("DiaryDisciplinePeriodList").objects().mapNotNull { row ->
-            val periodId = row.int("SchoolPeriodID") ?: return@mapNotNull null
-            val disciplineId = row.int("DisciplineID") ?: return@mapNotNull null
+            val periods = data.array("SchoolPeriodList").objects().mapNotNull { period ->
+                period.int("PeriodID")?.let { StudyPeriod(id = it, name = period.string("Name").orEmpty()) }
+            }
 
-            val marks = row.array("Marks").objects().mapIndexed { index, mark ->
-                MarkEntry(
-                    id = "$disciplineId-$periodId-$index",
-                    value = mark.string("Mark").orEmpty(),
-                    type = mark.int("MarkTypeID")?.let { markTypeNames[it] },
-                    topic = mark.string("Topic"),
-                    comment = mark.string("Comment"),
+            val entries = data.array("DiaryDisciplinePeriodList").objects().mapNotNull { row ->
+                val periodId = row.int("SchoolPeriodID") ?: return@mapNotNull null
+                val disciplineId = row.int("DisciplineID") ?: return@mapNotNull null
+
+                val marks = row.array("Marks").objects().mapIndexed { index, mark ->
+                    val markDateStr = mark.string("Day")
+                    MarkEntry(
+                        id = "$disciplineId-$periodId-$index",
+                        value = mark.string("Mark").orEmpty(),
+                        type = mark.int("MarkTypeID")?.let { markTypeNames[it] },
+                        topic = mark.string("Topic"),
+                        comment = mark.string("Comment"),
+                        date = markDateStr?.toLocalDateOrNull(),
+                    )
+                }.filter { it.value.isNotBlank() }
+
+                DisciplineDiary(
+                    id = disciplineId,
+                    subject = row.string("DisciplineName").orEmpty(),
+                    periodId = periodId,
+                    averageMark = row.string("AverageMark"),
+                    missedLessons = row.array("MissedLessons").objects().size,
+                    marks = marks,
+                    presenceProgress = row.double("PresenceProgress"),
+                    presence = row.string("Presence"),
                 )
-            }.filter { it.value.isNotBlank() }
+            }
 
-            DisciplineDiary(
-                id = disciplineId,
-                subject = row.string("DisciplineName").orEmpty(),
-                periodId = periodId,
-                averageMark = row.string("AverageMark"),
-                missedLessons = row.array("MissedLessons").objects().size,
-                marks = marks,
-                presenceProgress = row.double("PresenceProgress"),
-                presence = row.string("Presence"),
+            return@withContext DiarySnapshot(
+                periods = periods,
+                // `SchooldPeriodID` — семестр, який школа вважає поточним; інакше перший.
+                currentPeriodId = data.int("SchooldPeriodID")
+                    ?.takeIf { id -> periods.any { it.id == id } }
+                    ?: periods.firstOrNull()?.id,
+                entries = entries,
+                hideAverage = data.bool("HideAverageMarkForParentsAndPupils") == true,
+                isAccumulating = data.bool("IsAccumulating") == true,
             )
         }
-
-        return DiarySnapshot(
-            periods = periods,
-            // `SchooldPeriodID` — семестр, який школа вважає поточним; інакше перший.
-            currentPeriodId = data.int("SchooldPeriodID")
-                ?.takeIf { id -> periods.any { it.id == id } }
-                ?: periods.firstOrNull()?.id,
-            entries = entries,
-            hideAverage = data.bool("HideAverageMarkForParentsAndPupils") == true,
-            isAccumulating = data.bool("IsAccumulating") == true,
-        )
     }
 
     /**
@@ -658,7 +772,7 @@ class SchoolApi(
             val date = weekStart.plusDays(offset.toLong())
             val lessons = runCatching { daybook(pupilId, date) }.getOrNull() ?: return@mapNotNull null
             lessons.mapNotNull { lesson ->
-                val task = lesson.homework?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val task = lesson.homeworkCurrent?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 HomeworkItem(
                     id = "${lesson.id}-$date",
                     subject = lesson.subject,

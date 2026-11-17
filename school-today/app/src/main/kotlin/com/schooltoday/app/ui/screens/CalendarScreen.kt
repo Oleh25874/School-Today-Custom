@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -76,6 +78,26 @@ fun CalendarScreen(
                 subtitle = stringResource(R.string.calendar_subtitle),
             )
             if (state.days.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = { viewModel.navigateWeek(-1) },
+                    ) {
+                        Text(text = "‹")
+                    }
+                    Text(
+                        text = state.days.first().date.toString(),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    TextButton(
+                        onClick = { viewModel.navigateWeek(1) },
+                    ) {
+                        Text(text = "›")
+                    }
+                }
                 WeekStrip(
                     week = state.days,
                     selectedIndex = state.selectedIndex.coerceIn(0, state.days.lastIndex),
@@ -219,7 +241,7 @@ private fun CalendarContent(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = stringResource(R.string.calendar_no_lessons),
+                        text = stringResource(R.string.calendar_no_lessons_for_day),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(Spacing.lg),
@@ -227,11 +249,14 @@ private fun CalendarContent(
                 }
             }
         } else {
-            items(
-                day.lessons,
-                key = { it.id },
-                contentType = { "lesson" },
-            ) { lesson ->
+            itemsIndexed(
+                items = day.lessons,
+                key = { index, lesson ->
+                    // Унікальний ключ: дата + id уроку + індекс. Неурокові записи
+                    // (дні народження) відфільтровані у SchoolApi.daybook.
+                    "${lesson.date?.toEpochDay() ?: 0}-${lesson.id}-$index"
+                },
+            ) { index, lesson ->
                 LessonCard(lesson)
             }
         }
@@ -247,7 +272,7 @@ private fun CalendarContent(
             }
             items(
                 events,
-                key = { "event-${it.id}" },
+                key = { "event-${it.id}-${it.date?.toEpochDay() ?: -1}" },
                 contentType = { "event" },
             ) { event ->
                 EventCard(event)
@@ -425,9 +450,9 @@ private fun LessonCard(lesson: Lesson) {
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (lesson.homework != null) {
+                if (lesson.homeworkCurrent != null) {
                     Text(
-                        text = stringResource(R.string.lesson_homework, lesson.homework),
+                        text = stringResource(R.string.lesson_homework, lesson.homeworkCurrent),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 2,

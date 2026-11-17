@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /** Фільтр списку завдань. */
 enum class HomeworkFilter(@StringRes val labelRes: Int) {
@@ -31,6 +32,10 @@ data class HomeworkUiState(
      * фільтр і сортування списку в гетері виконувались би кілька разів за кадр.
      */
     val visible: List<HomeworkItem> = items
+        .filter {
+            // 7-day expiration filter: remove tasks older than 1 week past due
+            it.dueDate >= LocalDate.now().minusDays(7)
+        }
         .filter {
             when (filter) {
                 HomeworkFilter.All -> true

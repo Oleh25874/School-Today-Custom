@@ -27,6 +27,9 @@ class ApiClient(
     private val cookies: CookieJar? = null,
 ) {
 
+    /** Колбек на 401 Unauthorized — викликається для автоматичного повторного входу. */
+    var onUnauthorized: (() -> Unit)? = null
+
     /**
      * Виконує запит і повертає тіло відповіді.
      *
@@ -53,6 +56,15 @@ class ApiClient(
         ttlMs: Long = 0L,
     ): String? = execute("POST", path, params, null, ttlMs)
 
+    /**
+     * Легаси встановлює cookie `school=<id>` через `IRestServiceClient.SetSchoolID` ще до `SignIn`
+     * (див. `LoadingViewModel.Initialize` / `AccountManager.authenticateUser`), щоб сервер знав
+     * обрану школу. Повторюємо ту саму поведінку перед запитом входу.
+     */
+    fun setSchoolId(schoolId: Int) {
+        cookies?.store(listOf("school=$schoolId"))
+    }
+
     private suspend fun execute(
         method: String,
         path: String,
@@ -75,6 +87,11 @@ class ApiClient(
             if (ttlMs > 0) cache?.write(cacheKey, fresh)
             fresh
         } catch (error: DataException) {
+            // Якщо 401 — пробуємо автоматичний повторний вхід і повторюємо запит один раз.
+            if (error.error == DataError.Unauthorized) {
+                onUnauthorized?.invoke()
+                return@withContext execute(method, path, params, body, ttlMs)
+            }
             // Мережа впала — віддаємо те, що вже маємо, замість порожнього екрана.
             if (cached != null && error.error == DataError.Network) cached.body else throw error
         }
@@ -105,7 +122,6 @@ class ApiClient(
             storeCookies(connection)
 
             val code = connection.responseCode
-            println("[ApiClient] $method $url -> HTTP $code")
             when {
                 code in 200..299 -> return readBody(connection)
 

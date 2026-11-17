@@ -31,6 +31,8 @@
     <string name="home_greeting_name">Привіт, %1$s!</string>
     <string name="home_connect_title">Підключіть шкільний акаунт</string>
     <string name="home_connect_body">Розклад, оцінки та домашні завдання з’являться тут після входу.</string>
+    <string name="home_subtitle_today">Розклад, оцінки та завдання — один тап під великий палець.</string>
+    <string name="home_news_subtitle">Оголошення та події школи</string>
     <string name="home_section_quick">Швидкий доступ</string>
     <string name="home_quick_schedule">Розклад</string>
     <string name="home_quick_schedule_sub">Уроки та зміни</string>
@@ -53,11 +55,18 @@
     <string name="lessons_many">уроків</string>
     <string name="home_soon_chip">Скоро</string>
 
+    <!-- Вкладки головного екрана -->
+    <string name="home_tab_overview">Огляд</string>
+    <string name="home_tab_news">Новини</string>
+
     <!-- Календар -->
     <string name="calendar_subtitle">Розклад на тиждень</string>
     <string name="calendar_no_lessons">Уроків немає — можна відпочити</string>
+    <string name="calendar_no_lessons_for_day">На цей день уроків немає</string>
     <string name="lesson_cancelled">Скасовано</string>
     <string name="lesson_homework">Домашнє: %1$s</string>
+    <string name="lesson_read_more">Читати далі</string>
+    <string name="lesson_collapse">Згорнути</string>
 
     <!-- Навчання -->
     <string name="study_title">Навчання</string>
@@ -139,6 +148,7 @@
     <string name="attendance_day_many">днів</string>
     <string name="attendance_present">Був</string>
     <string name="attendance_absent">Не був</string>
+    <string name="today">Сьогодні</string>
     <string name="attendance_empty_title">Даних про відвідуваність немає</string>
     <string name="attendance_empty_body">Школа ще не передала відвідуваність за цей період.</string>
 
@@ -253,7 +263,5 @@
     <string name="login_code">Код підтвердження</string>
     <string name="login_confirm">Підтвердити</string>
     <string name="login_change_data">Змінити дані</string>
-    <string name="login_hint_title">Справжній акаунт School Today</string>
-    <string name="login_hint_body">Використовуйте ту саму пошту й пароль, що й на school-today.com. Пароль не зберігається на пристрої.</string>
     <string name="login_signed_in">Вітаємо в School Today!</string>
 </resources>

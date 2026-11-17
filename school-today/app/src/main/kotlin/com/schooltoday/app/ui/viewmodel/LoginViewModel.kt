@@ -3,6 +3,7 @@ package com.schooltoday.app.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.schooltoday.app.data.DataError
+import com.schooltoday.app.data.toDataError
 import com.schooltoday.app.data.auth.AuthRepository
 import com.schooltoday.app.data.auth.AuthResult
 import com.schooltoday.app.data.remote.TwoFactorMethod
@@ -26,7 +27,9 @@ data class LoginUiState(
     val errorMessage: String? = null,
     val selectedSchool: School? = null,
     val selectedRegion: String? = null,
-    val rememberMe: Boolean = false,
+    val rememberMe: Boolean = true,
+    val schools: List<School> = emptyList(),
+    val schoolsLoading: Boolean = false,
 )
 
 /**
@@ -80,6 +83,21 @@ class LoginViewModel(
         )
     }
 
+    /** Завантажує реальний список шкіл з `GET api/App/GetSchools`. */
+    fun loadSchools() {
+        if (_state.value.schools.isNotEmpty() || _state.value.schoolsLoading) return
+
+        viewModelScope.launch {
+            _state.value = _state.value.copy(schoolsLoading = true, error = null, errorMessage = null)
+            try {
+                val schools = auth.api.getSchools()
+                _state.value = _state.value.copy(schools = schools, schoolsLoading = false)
+            } catch (error: Throwable) {
+                _state.value = _state.value.copy(schoolsLoading = false, error = error.toDataError())
+            }
+        }
+    }
+
     fun submit() {
         val state = _state.value
         if (state.isLoading) return
@@ -90,7 +108,7 @@ class LoginViewModel(
 
         viewModelScope.launch {
             _state.value = state.copy(isLoading = true, error = null, errorMessage = null)
-            when (val result = auth.signIn(identifier, password, code, state.selectedSchool?.id)) {
+            when (val result = auth.signIn(identifier, password, code, state.selectedSchool?.id, state.rememberMe)) {
                 is AuthResult.SignedIn -> _state.value = _state.value.copy(
                     step = LoginStep.Done,
                     isLoading = false,

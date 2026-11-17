@@ -8,6 +8,7 @@ import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.ReportsSnapshot
 import com.schooltoday.app.model.RewardsSnapshot
 import com.schooltoday.app.model.NewsItem
@@ -29,6 +30,9 @@ interface SchoolRepository {
 
     /** Розклад на поточний тиждень, понеділок першим. */
     suspend fun weekSchedule(): List<DaySchedule>
+
+    /** Розклад на тиждень, що починається із заданого понеділка. */
+    suspend fun weekScheduleFor(weekStart: java.time.LocalDate): List<DaySchedule>
 
     /** Події календаря школи: зустрічі, новини, дні народження. */
     suspend fun calendarEvents(): List<CalendarEvent>
@@ -56,6 +60,9 @@ interface SchoolRepository {
 
     /** Щоденник: семестри й оцінки за кожен із них. */
     suspend fun diaries(): DiarySnapshot
+
+    /** Уроки однієї дитини на одну дату (щоденник-день). */
+    suspend fun daybook(pupilId: Int, date: java.time.LocalDate): List<Lesson>
 
     /** Домашні завдання на поточний тиждень. */
     suspend fun homeworks(): List<HomeworkItem>

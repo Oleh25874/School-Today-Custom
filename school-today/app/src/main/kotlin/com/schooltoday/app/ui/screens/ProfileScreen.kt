@@ -15,8 +15,6 @@ import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.SwitchAccount
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,6 +37,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.BuildConfig
 import com.schooltoday.app.R
+import com.schooltoday.app.model.formatBirthday
+import com.schooltoday.app.model.RemotePupil
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.SectionHeader
@@ -58,9 +58,7 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val notificationsLabel = stringResource(R.string.profile_notifications)
     val accountTitle = stringResource(R.string.account_title)
-    val connectChildTitle = stringResource(R.string.connect_child_title)
     val session = state.session
 
     LazyColumn(
@@ -108,11 +106,8 @@ fun ProfileScreen(
                                 SettingsRow(
                                     icon = Icons.Outlined.SwitchAccount,
                                     title = pupil.name,
-                                    subtitle = if (selected) {
-                                        stringResource(R.string.profile_child_selected)
-                                    } else {
-                                        pupil.className
-                                    },
+                                    subtitle = formatBirthday(pupil.birthday) ?: pupil.className,
+                                    isSelected = selected,
                                     onClick = { viewModel.selectPupil(pupil.id) },
                                 )
                             }
@@ -199,20 +194,6 @@ fun ProfileScreen(
                                 title = accountTitle,
                                 subtitle = stringResource(R.string.account_subtitle),
                                 onClick = { onOpen(accountTitle) },
-                            )
-                            if (session.pupils.isNotEmpty()) {
-                                SettingsRow(
-                                    icon = Icons.Outlined.PersonAdd,
-                                    title = connectChildTitle,
-                                    subtitle = stringResource(R.string.connect_child_subtitle),
-                                    onClick = { onOpen(connectChildTitle) },
-                                )
-                            }
-                            SettingsRow(
-                                icon = Icons.Outlined.NotificationsNone,
-                                title = stringResource(R.string.profile_notifications),
-                                subtitle = stringResource(R.string.profile_notifications_sub),
-                                onClick = { onOpen(notificationsLabel) },
                             )
                         }
                     }

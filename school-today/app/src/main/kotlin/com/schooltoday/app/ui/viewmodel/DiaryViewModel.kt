@@ -1,41 +1,59 @@
 package com.schooltoday.app.ui.viewmodel
 
+import androidx.compose.runtime.Immutable
 import com.schooltoday.app.data.AppContainer
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.auth.Session
 import com.schooltoday.app.data.toDataError
-import com.schooltoday.app.model.DiarySnapshot
-import com.schooltoday.app.model.DisciplineDiary
-import com.schooltoday.app.model.StudyPeriod
+import com.schooltoday.app.model.Lesson
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.Locale
-import kotlin.math.roundToInt
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
- * Стан щоденника: семестри з сервера, предмети обраного семестру зі зведенням
- * і розгорнутий предмет (якщо є).
+ * Стан щоденника: уроки обраного дня із поточною датою та навігацією `<` / `>`.
  */
+@Immutable
 data class DiaryUiState(
-    val periods: List<StudyPeriod> = emptyList(),
-    val selectedPeriodId: Int? = null,
-    val subjects: List<DisciplineDiary> = emptyList(),
-    val expandedId: Int = -1,
-    val average: Double = 0.0,
-    val marksCount: Int = 0,
-    val missedCount: Int = 0,
+    val selectedDate: LocalDate = LocalDate.now(),
+    val lessons: List<Lesson> = emptyList(),
     val isLoading: Boolean = true,
     val error: DataError? = null,
 ) {
-    /** Середній бал одним рядком; без оцінок — «—». Формується раз на стан. */
-    val averageLabel: String =
-        if (marksCount == 0) "—" else String.format(Locale.forLanguageTag("uk"), "%.1f", average)
+    /** Заголовок дати українською: «субота, 14 листопада». */
+    val dateHeader: String
+        get() {
+            val uk = java.util.Locale.forLanguageTag("uk")
+            val dayOfWeek = when (selectedDate.dayOfWeek) {
+                java.time.DayOfWeek.MONDAY -> "понеділок"
+                java.time.DayOfWeek.TUESDAY -> "вівторок"
+                java.time.DayOfWeek.WEDNESDAY -> "середа"
+                java.time.DayOfWeek.THURSDAY -> "четвер"
+                java.time.DayOfWeek.FRIDAY -> "п’ятниця"
+                java.time.DayOfWeek.SATURDAY -> "субота"
+                java.time.DayOfWeek.SUNDAY -> "неділя"
+            }
+            val month = when (selectedDate.month) {
+                java.time.Month.JANUARY -> "січня"
+                java.time.Month.FEBRUARY -> "лютого"
+                java.time.Month.MARCH -> "березня"
+                java.time.Month.APRIL -> "квітня"
+                java.time.Month.MAY -> "травня"
+                java.time.Month.JUNE -> "червня"
+                java.time.Month.JULY -> "липня"
+                java.time.Month.AUGUST -> "серпня"
+                java.time.Month.SEPTEMBER -> "вересня"
+                java.time.Month.OCTOBER -> "жовтня"
+                java.time.Month.NOVEMBER -> "листопада"
+                java.time.Month.DECEMBER -> "грудня"
+            }
+            return "$dayOfWeek, ${selectedDate.dayOfMonth} $month"
+        }
 }
 
 class DiaryViewModel(container: AppContainer) : SessionAwareViewModel(container) {
-
-    private var snapshot: DiarySnapshot? = null
 
     private val _state = MutableStateFlow(DiaryUiState())
     val state: StateFlow<DiaryUiState> = _state.asStateFlow()
@@ -49,16 +67,15 @@ class DiaryViewModel(container: AppContainer) : SessionAwareViewModel(container)
     }
 
     fun load() {
+        val pupilId = container.auth.session.value?.selectedPupilId ?: return
         launchData {
             _state.value = _state.value.copy(isLoading = true, error = null)
             try {
-                val data = repository.diaries()
-                snapshot = data
-                val preferred = _state.value.selectedPeriodId
-                    ?.takeIf { id -> data.periods.any { it.id == id } }
-                    ?: data.currentPeriodId
-                    ?: data.periods.lastOrNull()?.id
-                _state.value = applyPeriod(preferred, data)
+                val lessons = repository.daybook(pupilId, _state.value.selectedDate)
+                _state.value = _state.value.copy(
+                    lessons = lessons,
+                    isLoading = false,
+                )
             } catch (throwable: Throwable) {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -68,38 +85,14 @@ class DiaryViewModel(container: AppContainer) : SessionAwareViewModel(container)
         }
     }
 
-    fun selectPeriod(periodId: Int) {
-        val data = snapshot ?: return
-        if (periodId == _state.value.selectedPeriodId) return
-        _state.value = applyPeriod(periodId, data)
+    fun selectDay(offsetDays: Long) {
+        val newDate = _state.value.selectedDate.plus(offsetDays, ChronoUnit.DAYS)
+        _state.value = _state.value.copy(selectedDate = newDate, isLoading = true, error = null)
+        load()
     }
 
-    fun toggleSubject(id: Int) {
-        val current = _state.value.expandedId
-        _state.value = _state.value.copy(expandedId = if (current == id) -1 else id)
+    fun today() {
+        _state.value = _state.value.copy(selectedDate = LocalDate.now(), isLoading = true, error = null)
+        load()
     }
-
-    /** Фільтрує оцінки за семестром і рахує зведення в одному місці. */
-    private fun applyPeriod(periodId: Int?, data: DiarySnapshot): DiaryUiState {
-        val subjects = periodId?.let { data.forPeriod(it) }.orEmpty()
-        val marks = subjects.flatMap { it.numericMarks }
-
-        return DiaryUiState(
-            periods = data.periods,
-            selectedPeriodId = periodId,
-            subjects = subjects,
-            expandedId = _state.value.expandedId.takeIf { id -> subjects.any { it.id == id } } ?: -1,
-            average = if (marks.isEmpty()) 0.0 else marks.average(),
-            marksCount = marks.size,
-            missedCount = subjects.sumOf { it.missedLessons },
-            isLoading = false,
-        )
-    }
-}
-
-/** Значення для бейджа середнього балу предмета. */
-fun DisciplineDiary.averageToneValue(): String? {
-    val numeric = numericMarks
-    if (numeric.isEmpty()) return null
-    return numeric.average().roundToInt().toString()
 }

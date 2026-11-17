@@ -13,6 +13,7 @@ import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.RemotePupil
 import com.schooltoday.app.model.ReportsSnapshot
@@ -40,6 +41,18 @@ class RemoteSchoolRepository(
     /** Локальні позначки «виконано» до появи запису на сервер. */
     private val localCompleted = mutableMapOf<String, Boolean>()
 
+    /** In-memory кеш для миттєвого перемикання днів і вкладок (TTL = 10 хв). */
+    private val weekScheduleCache = mutableMapOf<String, Cached<List<DaySchedule>>>()
+    private val progressCache = mutableMapOf<Int, Cached<DiarySnapshot>>()
+
+    private data class Cached<T>(val value: T, val ts: Long) {
+        fun isFresh(ttlMs: Long): Boolean = System.currentTimeMillis() - ts < ttlMs
+    }
+
+    companion object {
+        private const val CACHE_TTL_MS = 10 * 60 * 1000L
+    }
+
     override suspend fun profile(): UserProfile {
         val session = requireSession()
         val selected = session.selectedPupil
@@ -63,32 +76,52 @@ class RemoteSchoolRepository(
     }
 
     override suspend fun weekSchedule(): List<DaySchedule> = coroutineScope {
+        weekScheduleFor(LocalDate.now().with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)))
+    }
+
+    override suspend fun weekScheduleFor(weekStart: java.time.LocalDate): List<DaySchedule> = coroutineScope {
         val pupilId = requirePupilId()
-        val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        val cacheKey = "$pupilId-${weekStart.toEpochDay()}"
+        val cached = weekScheduleCache[cacheKey]
+        if (cached != null && cached.isFresh(CACHE_TTL_MS)) {
+            return@coroutineScope cached.value
+        }
+
         val results = (0..6).map { offset ->
-            val date = monday.plusDays(offset.toLong())
+            val date = weekStart.plusDays(offset.toLong())
             async {
                 date to runCatching { api.daybook(pupilId, date) }
             }
         }.awaitAll()
 
-        // Якщо не вдалось жодного дня — це помилка, а не порожній тиждень.
         if (results.all { it.second.isFailure }) {
             throw results.first().second.exceptionOrNull() ?: IllegalStateException()
         }
 
-        results.map { (date, result) ->
+        val schedules = results.map { (date, result) ->
             DaySchedule(
                 date = date,
                 dayOfWeekName = UkrainianWeekdays[date.dayOfWeek.value - 1],
                 lessons = result.getOrDefault(emptyList()),
             )
         }
+        weekScheduleCache[cacheKey] = Cached(schedules, System.currentTimeMillis())
+        schedules
     }
 
     override suspend fun diaries(): DiarySnapshot {
         val pupilId = requirePupilId()
-        return api.progress(pupilId)
+        val cached = progressCache[pupilId]
+        if (cached != null && cached.isFresh(CACHE_TTL_MS)) {
+            return cached.value
+        }
+        val snapshot = api.progress(pupilId)
+        progressCache[pupilId] = Cached(snapshot, System.currentTimeMillis())
+        return snapshot
+    }
+
+    override suspend fun daybook(pupilId: Int, date: java.time.LocalDate): List<Lesson> {
+        return api.daybook(pupilId, date)
     }
 
     override suspend fun rewards(): RewardsSnapshot = api.rewards(requirePupilId())

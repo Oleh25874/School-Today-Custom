@@ -1,12 +1,9 @@
 package com.schooltoday.app.ui
 
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -51,11 +48,12 @@ import com.schooltoday.app.ui.screens.DiaryScreen
 import com.schooltoday.app.ui.screens.HomeScreen
 import com.schooltoday.app.ui.screens.HomeworkScreen
 import com.schooltoday.app.ui.screens.LoginScreen
+import com.schooltoday.app.ui.screens.NewsScreen
 import com.schooltoday.app.ui.screens.NotificationsScreen
 import com.schooltoday.app.ui.screens.ProfileScreen
 import com.schooltoday.app.ui.screens.ProgressScreen
 import com.schooltoday.app.ui.screens.ReportsScreen
-import com.schooltoday.app.ui.screens.RewardsScreen
+import com.schooltoday.app.ui.screens.SubjectGradesScreen
 import com.schooltoday.app.ui.screens.StudyScreen
 import com.schooltoday.app.ui.screens.StudySection
 import com.schooltoday.app.ui.theme.SchoolTodayTheme
@@ -82,6 +80,20 @@ fun SchoolTodayApp() {
 
     SchoolTodayTheme(themeMode = themeMode) {
         val navController = rememberNavController()
+
+        // Якщо сесії немає — йдемо на екран входу; якщо є — залишаємось на головній.
+        LaunchedEffect(session) {
+            if (session == null) {
+                navController.navigate(Routes.Login) {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        saveState = true
+                    }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+        }
+
         val backStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = backStackEntry?.destination?.route
         val isTopLevel = Destination.entries.any { it.route == currentRoute }
@@ -169,43 +181,30 @@ fun SchoolTodayApp() {
                     .padding(innerPadding),
                 enterTransition = {
                     if (isTabSwitch()) {
-                        fadeIn(tween(durationMillis = 180))
+                        fadeIn(tween(durationMillis = 120))
                     } else {
-                        fadeIn(tween(durationMillis = 260, delayMillis = 60)) +
-                            slideInHorizontally(
-                                animationSpec = tween(
-                                    durationMillis = 320,
-                                    easing = FastOutSlowInEasing,
-                                ),
-                            ) { width -> width / 5 }
+                        fadeIn(tween(durationMillis = 180))
                     }
                 },
                 exitTransition = {
-                    fadeOut(
-                        tween(durationMillis = if (isTabSwitch()) 120 else 160),
-                    )
+                    fadeOut(tween(durationMillis = 120))
                 },
-                popEnterTransition = { fadeIn(tween(durationMillis = 200)) },
-                popExitTransition = {
-                    if (isTabSwitch()) {
-                        fadeOut(tween(durationMillis = 120))
-                    } else {
-                        fadeOut(tween(durationMillis = 220)) +
-                            slideOutHorizontally(
-                                animationSpec = tween(
-                                    durationMillis = 320,
-                                    easing = FastOutSlowInEasing,
-                                ),
-                            ) { width -> width / 5 }
-                    }
-                },
+                popEnterTransition = { fadeIn(tween(durationMillis = 150)) },
+                popExitTransition = { fadeOut(tween(durationMillis = 120)) },
             ) {
                 composable(Destination.Home.route) {
                     HomeScreen(
                         onOpenSchedule = { openTab(Destination.Calendar) },
-                        onOpenDiary = { navController.navigate(Routes.Diary) },
+                        onOpenProgress = { navController.navigate(Routes.Progress) },
                         onOpenHomework = { navController.navigate(Routes.Homework) },
                         onOpenChat = { navController.navigate(Routes.ChatList) },
+                        onOpenNews = { navController.navigate(Routes.News) },
+                        onSignIn = { navController.navigate(Routes.Login) },
+                    )
+                }
+                composable(Routes.News) {
+                    NewsScreen(
+                        onBack = { navController.popBackStack() },
                         onSignIn = { navController.navigate(Routes.Login) },
                     )
                 }
@@ -264,17 +263,13 @@ fun SchoolTodayApp() {
                         onSignIn = { navController.navigate(Routes.Login) },
                     )
                 }
-                composable(Routes.Rewards) {
-                    RewardsScreen(
-                        onBack = { navController.popBackStack() },
-                        onSignIn = { navController.navigate(Routes.Login) },
-                    )
-                }
                 composable(Routes.Progress) {
                     ProgressScreen(
                         onBack = { navController.popBackStack() },
                         onSignIn = { navController.navigate(Routes.Login) },
-                        onOpenAttendance = { navController.navigate(Routes.Attendance) },
+                        onSubjectClick = { subjectId ->
+                            navController.navigate(Routes.subjectGrades(subjectId))
+                        },
                     )
                 }
                 composable(Routes.Attendance) {
@@ -333,6 +328,19 @@ fun SchoolTodayApp() {
                 composable(Routes.Notifications) {
                     NotificationsScreen(
                         onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(
+                    route = Routes.SubjectGrades,
+                    arguments = listOf(
+                        navArgument("subjectId") { type = NavType.IntType },
+                    ),
+                ) { entry ->
+                    val subjectId = entry.arguments?.getInt("subjectId") ?: 0
+                    SubjectGradesScreen(
+                        subjectId = subjectId,
+                        onBack = { navController.popBackStack() },
+                        onSignIn = { navController.navigate(Routes.Login) },
                     )
                 }
                 composable(Routes.Login) {

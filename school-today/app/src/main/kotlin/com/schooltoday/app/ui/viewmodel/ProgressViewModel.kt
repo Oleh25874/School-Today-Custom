@@ -1,10 +1,13 @@
 package com.schooltoday.app.ui.viewmodel
 
+import androidx.compose.runtime.Immutable
 import com.schooltoday.app.data.AppContainer
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.auth.Session
 import com.schooltoday.app.data.toDataError
+import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.MarkBucketCount
+import com.schooltoday.app.model.MarkEntry
 import com.schooltoday.app.model.ProgressSnapshot
 import com.schooltoday.app.model.StudyPeriod
 import com.schooltoday.app.model.SubjectProgress
@@ -18,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * Дані ті самі, що й у щоденнику (`GetPupilProgress`), тож окремий запит не
  * потрібен — лічильники перераховуються на місці.
  */
+@Immutable
 data class ProgressUiState(
     val periods: List<StudyPeriod> = emptyList(),
     val selectedPeriodId: Int? = null,
@@ -30,6 +34,10 @@ data class ProgressUiState(
     val attendance: Double? = null,
     val hideAverage: Boolean = false,
     val isAccumulating: Boolean = false,
+    /** Обраний предмет, чиї оцінки показуємо на екрані оцінок предмета. */
+    val selectedSubjectId: Int = -1,
+    /** Індивідуальні оцінки обраного предмета (з GetPupilProgress). */
+    val selectedSubjectMarks: List<MarkEntry> = emptyList(),
     val isLoading: Boolean = true,
     val error: DataError? = null,
 ) {
@@ -39,6 +47,7 @@ data class ProgressUiState(
 class ProgressViewModel(container: AppContainer) : SessionAwareViewModel(container) {
 
     private var snapshot: ProgressSnapshot? = null
+    private var diarySnapshot: DiarySnapshot? = null
 
     private val _state = MutableStateFlow(ProgressUiState())
     val state: StateFlow<ProgressUiState> = _state.asStateFlow()
@@ -55,13 +64,24 @@ class ProgressViewModel(container: AppContainer) : SessionAwareViewModel(contain
         launchData {
             _state.value = _state.value.copy(isLoading = true, error = null)
             try {
-                val data = repository.diaries().toProgress()
-                snapshot = data
+                val data = repository.diaries()
+                diarySnapshot = data
+                val progressData = data.toProgress()
+                snapshot = progressData
                 val preferred = _state.value.selectedPeriodId
-                    ?.takeIf { id -> data.periods.any { it.id == id } }
-                    ?: data.currentPeriodId
-                    ?: data.periods.lastOrNull()?.id
-                _state.value = applyPeriod(preferred, data)
+                    ?.takeIf { id -> progressData.periods.any { it.id == id } }
+                    ?: progressData.currentPeriodId
+                    ?: progressData.periods.lastOrNull()?.id
+                var newState = applyPeriod(preferred, progressData)
+                // Після завантаження даних відновлюємо вибраний предмет (якщо він є),
+                // щоб оцінки предмета у SubjectGradesScreen не зникли при перезавантаженні.
+                if (_state.value.selectedSubjectId != -1) {
+                    newState = newState.copy(
+                        selectedSubjectId = _state.value.selectedSubjectId,
+                        selectedSubjectMarks = marksForSubject(_state.value.selectedSubjectId),
+                    )
+                }
+                _state.value = newState
             } catch (throwable: Throwable) {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -69,6 +89,22 @@ class ProgressViewModel(container: AppContainer) : SessionAwareViewModel(contain
                 )
             }
         }
+    }
+
+    /** Returns individual marks for a subject (from GetPupilProgress DiaryDisciplinePeriodList.Marks). */
+    fun marksForSubject(subjectId: Int): List<MarkEntry> {
+        return diarySnapshot?.entries
+            ?.firstOrNull { it.id == subjectId }
+            ?.marks
+            .orEmpty()
+    }
+
+    /** Обирає предмет для перегляду його індивідуальних оцінок. */
+    fun selectSubject(subjectId: Int) {
+        _state.value = _state.value.copy(
+            selectedSubjectId = subjectId,
+            selectedSubjectMarks = marksForSubject(subjectId),
+        )
     }
 
     fun selectPeriod(periodId: Int) {

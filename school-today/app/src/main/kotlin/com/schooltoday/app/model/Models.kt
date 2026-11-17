@@ -35,8 +35,21 @@ data class Lesson(
     val room: String,
     val teacher: String,
     val topic: String,
-    val homework: String? = null,
+    /** Домашнє завдання, яке треба зробити до цього уроку (`« ...`). */
+    val homeworkCurrent: String? = null,
+    /** Домашнє завдання, яке видали на цей урок (`» ...`). */
+    val homeworkNext: String? = null,
+    /** Оцінка за урок (бейдж). */
+    val grade: String? = null,
+    /** Тип оцінки (напр. «За домашнє завдання»). */
+    val gradeType: String? = null,
+    /** Дата оцінки. */
+    val gradeDate: LocalDate? = null,
+    /** Відвідуваність: true = присутній, false = відсутній, null = не відомо. */
+    val isPresent: Boolean? = null,
     val isCancelled: Boolean = false,
+    /** Дата уроку ( LocalDate сервера, якщо є ). */
+    val date: LocalDate? = null,
 )
 
 @Immutable
@@ -54,6 +67,7 @@ data class MarkEntry(
     val type: String? = null,
     val topic: String? = null,
     val comment: String? = null,
+    val date: LocalDate? = null,
 )
 
 /**
@@ -120,6 +134,8 @@ data class Classmate(
     val name: String,
     /** Дитина цього акаунта — її підсвічуємо в списку. */
     val isMine: Boolean = false,
+    /** Дата народження (накопичується з API). */
+    val birthday: LocalDate? = null,
 )
 
 /** Клас, у якому навчається обрана дитина. */
@@ -136,6 +152,8 @@ data class RemotePupil(
     val id: Int,
     val name: String,
     val className: String = "",
+    /** Дата народження (накопичується з API). */
+    val birthday: LocalDate? = null,
 )
 
 /** Оголошення або новина школи. */
@@ -193,4 +211,10 @@ data class RewardGroup(
 @Immutable
 data class RewardsSnapshot(val groups: List<RewardGroup>) {
     val total: Double get() = groups.sumOf { it.total }
+}
+
+/** Форматує дату народження українською: «15.12.2010». */
+fun formatBirthday(date: LocalDate?): String? {
+    if (date == null) return null
+    return "${date.dayOfMonth}.${date.monthValue}.${date.year}"
 }

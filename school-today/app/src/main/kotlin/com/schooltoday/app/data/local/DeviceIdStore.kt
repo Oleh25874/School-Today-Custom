@@ -16,7 +16,7 @@ class DeviceIdStore(context: Context) {
         get() = prefs.getString(KEY_OS_DEVICE_ID, null) ?: generateAndSave(KEY_OS_DEVICE_ID)
 
     private fun generateAndSave(key: String): String {
-        val id = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
+        val id = java.util.UUID.randomUUID().toString()
         prefs.edit { putString(key, id) }
         return id
     }

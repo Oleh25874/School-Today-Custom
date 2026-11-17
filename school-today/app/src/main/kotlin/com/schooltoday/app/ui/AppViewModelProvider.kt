@@ -41,6 +41,7 @@ object AppViewModelProvider {
         initializer { RewardsViewModel(container()) }
         initializer { HomeViewModel(container()) }
         initializer { LoginViewModel(container().auth) }
+        initializer { AccountViewModel(container()) }
     }
 
     private fun CreationExtras.container() =

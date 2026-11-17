@@ -41,16 +41,10 @@ import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
-import com.schooltoday.app.ui.components.SectionHeader
 import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.HomeworkFilter
 import com.schooltoday.app.ui.viewmodel.HomeworkViewModel
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val DayMonthFormat = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk"))
 
 @Composable
 fun HomeworkScreen(
@@ -169,46 +163,22 @@ fun HomeworkScreen(
                         }
                     }
                 } else {
-                    state.visible.groupBy { it.dueDate }.forEach { (date, group) ->
-                        item(
-                            key = "header-$date",
-                            contentType = "homework-header",
-                        ) {
-                            SectionHeader(
-                                title = dayLabel(date),
-                                modifier = Modifier.padding(top = Spacing.sm),
-                            )
-                        }
-                        items(
-                            group,
-                            key = { it.id },
-                            contentType = { "homework-item" },
-                        ) { homework ->
-                            HomeworkCard(
-                                homework = homework,
-                                onToggle = { checked ->
-                                    viewModel.toggleCompleted(homework.id, checked)
-                                },
-                                // Перебудова списку після зміни фільтра або
-                                // позначки анімується, а не «стрибає».
-                                modifier = Modifier.animateItem(),
-                            )
-                        }
+                    items(
+                        items = state.visible,
+                        key = { it.id },
+                        contentType = { "homework-item" },
+                    ) { homework ->
+                        HomeworkCard(
+                            homework = homework,
+                            onToggle = { checked ->
+                                viewModel.toggleCompleted(homework.id, checked)
+                            },
+                            modifier = Modifier.animateItem(),
+                        )
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun dayLabel(date: LocalDate): String {
-    val today = LocalDate.now()
-    return when (date) {
-        today -> stringResource(R.string.day_today)
-        today.plusDays(1) -> stringResource(R.string.day_tomorrow)
-        today.minusDays(1) -> stringResource(R.string.day_yesterday)
-        else -> date.format(DayMonthFormat)
     }
 }
 

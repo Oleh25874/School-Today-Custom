@@ -48,10 +48,10 @@ class ReportsViewModel(container: AppContainer) : SessionAwareViewModel(containe
                 periods = snapshot.periods
                 types = snapshot.reportTypes
                 allReports = snapshot.reports
-                val preferred = _state.value.selectedPeriodId
-                    ?.takeIf { id -> snapshot.periods.any { it.id == id } }
-                    ?: currentPeriodId(snapshot.periods)
-                _state.value = applyFilters(preferred, _state.value.selectedTypeId)
+                // Не відфільровуємо за семестром за замовчуванням — показуємо всі
+                // звіти з усіх навчальних років. Користувач може відфільтрувати
+                // період вручну через PeriodSelector.
+                _state.value = applyFilters(null, _state.value.selectedTypeId)
             } catch (throwable: Throwable) {
                 _state.value = _state.value.copy(
                     isLoading = false,

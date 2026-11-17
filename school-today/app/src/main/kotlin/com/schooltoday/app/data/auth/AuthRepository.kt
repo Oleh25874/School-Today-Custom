@@ -1,5 +1,7 @@
 package com.schooltoday.app.data.auth
 
+import android.content.Context
+import android.content.SharedPreferences
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.remote.SchoolApi
 import com.schooltoday.app.data.remote.SignInOutcome
@@ -25,13 +27,56 @@ sealed interface AuthResult {
  * подальші запити вже авторизовані — окремих токенів немає.
  */
 class AuthRepository(
-    private val api: SchoolApi,
+    context: Context,
+    val api: SchoolApi,
     private val store: SessionStore,
     private val onSessionCleared: () -> Unit = {},
 ) {
 
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("auth_credentials", Context.MODE_PRIVATE)
+
     private val _session = MutableStateFlow(store.load())
     val session: StateFlow<Session?> = _session.asStateFlow()
+
+    /** Збережені облікові дані для автоматичного повторного входу (при rememberMe). */
+    data class StoredCredentials(
+        val email: String,
+        val password: String,
+        val schoolId: Int?,
+    )
+
+    /** Зберегти облікові дані для авто-входу (тільки якщо rememberMe). */
+    fun saveCredentials(email: String, password: String, schoolId: Int?) {
+        val editor = prefs.edit()
+        editor.putString(KEY_EMAIL, email)
+        editor.putString(KEY_PASSWORD, password)
+        editor.putInt(KEY_SCHOOL_ID, schoolId ?: -1)
+        editor.apply()
+    }
+
+    /** Завантажити збережені облікові дані (або null, якщо не зберігалися). */
+    fun loadCredentials(): StoredCredentials? {
+        val email = prefs.getString(KEY_EMAIL, null) ?: return null
+        val password = prefs.getString(KEY_PASSWORD, null) ?: return null
+        val schoolId = prefs.getInt(KEY_SCHOOL_ID, -1)
+        return StoredCredentials(email, password, schoolId.takeIf { it > 0 })
+    }
+
+    /** Очистити збережені облікові дані (при явному виході). */
+    fun clearCredentials() {
+        val editor = prefs.edit()
+        editor.remove(KEY_EMAIL)
+        editor.remove(KEY_PASSWORD)
+        editor.remove(KEY_SCHOOL_ID)
+        editor.apply()
+    }
+
+    private companion object {
+        const val KEY_EMAIL = "email"
+        const val KEY_PASSWORD = "password"
+        const val KEY_SCHOOL_ID = "school_id"
+    }
 
     /** Пробує підняти збережену сесію (cookie могла ще жити). */
     suspend fun restore(): Session? {
@@ -54,6 +99,20 @@ class AuthRepository(
         } catch (error: Throwable) {
             // Немає мережі — лишаємось із тим, що збережено на диску.
             if (error.toDataError() == DataError.Unauthorized) {
+                // Спробуємо автоматичний повторний вхід із збереженими обліковими даними.
+                val creds = loadCredentials()
+                if (creds != null) {
+                    return try {
+                        val result = signIn(creds.email, creds.password, null, creds.schoolId)
+                        when (result) {
+                            is AuthResult.SignedIn -> result.session
+                            else -> { clear(); null }
+                        }
+                    } catch (e: Throwable) {
+                        clear()
+                        null
+                    }
+                }
                 clear()
                 null
             } else {
@@ -67,6 +126,7 @@ class AuthRepository(
         password: String,
         code: String? = null,
         locationId: Int? = null,
+        rememberMe: Boolean = false,
     ): AuthResult = try {
         api.initialize()
         when (val outcome = api.signIn(identifier, password, code, locationId)) {
@@ -86,10 +146,19 @@ class AuthRepository(
                     email = user?.email.orEmpty(),
                     roleName = user?.type.orEmpty(),
                     pupils = pupils.map {
-                        SessionPupil(id = it.id, name = it.name, className = it.className)
+                        SessionPupil(
+                            id = it.id,
+                            name = it.name,
+                            className = it.className,
+                            birthday = it.birthday,
+                        )
                     },
                     selectedPupilId = pupils.firstOrNull()?.id,
                 )
+                // Зберігаємо облікові дані для авто-входу тільки якщо rememberMe.
+                if (rememberMe) {
+                    saveCredentials(identifier, password, locationId)
+                }
                 AuthResult.SignedIn(persist(session))
             }
         }
@@ -106,6 +175,7 @@ class AuthRepository(
 
     suspend fun signOut() {
         api.signOut()
+        clearCredentials()
         clear()
     }
 

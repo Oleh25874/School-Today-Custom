@@ -45,6 +45,7 @@ import com.schooltoday.app.data.DataError
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.ClassReaction
 import com.schooltoday.app.model.Classmate
+import com.schooltoday.app.model.formatBirthday
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.LoadErrorCard
@@ -442,7 +443,11 @@ private fun ClassmateRow(
 ) {
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = if (classmate.isMine) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = MaterialTheme.shapes.medium,
@@ -466,18 +471,42 @@ private fun ClassmateRow(
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
             }
-            Text(
-                text = classmate.name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Column(
                 modifier = Modifier.weight(1f),
-            )
-            if (classmate.isMine) {
-                StatusChip(
-                    text = stringResource(R.string.class_my_child),
-                    tone = ChipTone.Success,
-                )
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = classmate.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (classmate.isMine) {
+                        Text(
+                            text = "Я",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+                val birthday = formatBirthday(classmate.birthday)
+                if (birthday != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = birthday,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }

@@ -59,6 +59,12 @@ android {
         buildConfig = true
     }
 
+    composeOptions {
+        // Strong Skipping Mode: Compose Compiler пропускає рекомпозицію для
+        // @Immutable / @Stable класів — менше рекламів у List/Grid екранах.
+        kotlinCompilerExtensionVersion = "1.5.12"
+    }
+
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }

@@ -1,10 +1,5 @@
 package com.schooltoday.app.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,19 +8,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.schooltoday.app.ui.components.ChipTone
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -35,23 +32,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
 import com.schooltoday.app.data.DataError
-import com.schooltoday.app.model.DisciplineDiary
-import com.schooltoday.app.model.MarkEntry
+import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.ui.AppViewModelProvider
-import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
 import com.schooltoday.app.ui.components.MarkBadge
 import com.schooltoday.app.ui.components.MarkTone
-import com.schooltoday.app.ui.components.PeriodSelector
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.StatusChip
-import com.schooltoday.app.ui.components.markToneOf
 import com.schooltoday.app.ui.theme.Spacing
-import com.schooltoday.app.ui.util.ukPlural
 import com.schooltoday.app.ui.viewmodel.DiaryViewModel
-import com.schooltoday.app.ui.viewmodel.averageToneValue
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
@@ -70,93 +63,87 @@ fun DiaryScreen(
             onBack = onBack,
         )
 
-        when {
-            state.isLoading -> LoadingState()
-
-            error == DataError.Unauthorized -> LoadErrorCard(
-                error = error,
-                onRetry = onSignIn,
-                actionLabel = stringResource(R.string.action_sign_in),
-                modifier = Modifier
-                    .padding(horizontal = Spacing.screenHorizontal)
-                    .padding(top = Spacing.md),
-            )
-
-            error != null && state.subjects.isEmpty() -> LoadErrorCard(
-                error = error,
-                onRetry = viewModel::load,
-                modifier = Modifier
-                    .padding(horizontal = Spacing.screenHorizontal)
-                    .padding(top = Spacing.md),
-            )
-
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
                     start = Spacing.screenHorizontal,
                     end = Spacing.screenHorizontal,
                     top = Spacing.sm,
                     bottom = Spacing.screenBottom,
                 ),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            ScreenHeader(
+                title = stringResource(R.string.tab_study),
+                subtitle = state.dateHeader,
+            )
+
+            // Навігація `<` / `>` по дням
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                item {
-                    ScreenHeader(
-                        title = stringResource(R.string.tab_study),
-                        subtitle = stringResource(R.string.diary_subtitle),
-                    )
-                }
+                Text(
+                    text = "‹",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.clickable { viewModel.selectDay(-1) },
+                )
+                Text(
+                    text = stringResource(R.string.today),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier
+                        .clickable { viewModel.today() }
+                        .padding(vertical = 4.dp),
+                )
+                Text(
+                    text = "›",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.clickable { viewModel.selectDay(1) },
+                )
+            }
 
-                item {
-                    PeriodSelector(
-                        periods = state.periods,
-                        selectedId = state.selectedPeriodId,
-                        onSelect = viewModel::selectPeriod,
-                    )
-                }
+            when {
+                state.isLoading -> LoadingState()
 
-                item {
-                    SummaryCard(
-                        average = state.averageLabel,
-                        marksCount = state.marksCount,
-                        missedCount = state.missedCount,
-                    )
-                }
+                error == DataError.Unauthorized -> LoadErrorCard(
+                    error = error,
+                    onRetry = onSignIn,
+                    actionLabel = stringResource(R.string.action_sign_in),
+                    modifier = Modifier
+                        .padding(horizontal = Spacing.screenHorizontal)
+                        .padding(top = Spacing.md),
+                )
 
-                if (state.subjects.isEmpty()) {
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            ),
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = Spacing.sm),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(Spacing.lg),
-                                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.diary_period_empty_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    text = stringResource(R.string.diary_period_empty_body),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    items(state.subjects, key = { it.id }) { diary ->
-                        SubjectCard(
-                            diary = diary,
-                            expanded = state.expandedId == diary.id,
-                            onToggle = { viewModel.toggleSubject(diary.id) },
-                        )
+                error != null && state.lessons.isEmpty() -> LoadErrorCard(
+                    error = error,
+                    onRetry = viewModel::load,
+                    modifier = Modifier
+                        .padding(horizontal = Spacing.screenHorizontal)
+                        .padding(top = Spacing.md),
+                )
+
+                state.lessons.isEmpty() -> Text(
+                    text = stringResource(R.string.diary_period_empty_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.screenHorizontal),
+                )
+
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    itemsIndexed(
+                        items = state.lessons,
+                        key = { index, lesson ->
+                            // Ключ має бути унікальним: поєднуємо індекс, дату й id уроку.
+                            // Geburtstags-/неурокові записи вже відфільтровані у SchoolApi.daybook.
+                            "${lesson.date?.toEpochDay() ?: 0}-${lesson.id}-$index"
+                        },
+                    ) { index, lesson ->
+                        DiaryLessonCard(lesson)
                     }
                 }
             }
@@ -165,74 +152,15 @@ fun DiaryScreen(
 }
 
 @Composable
-private fun SummaryCard(
-    average: String,
-    marksCount: Int,
-    missedCount: Int,
-) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.large,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = Spacing.sm),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.lg, vertical = Spacing.lg),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Metric(
-                value = average,
-                label = stringResource(R.string.diary_average),
-            )
-            Metric(
-                value = marksCount.toString(),
-                label = ukPlural(
-                    marksCount,
-                    stringResource(R.string.marks_one),
-                    stringResource(R.string.marks_few),
-                    stringResource(R.string.marks_many),
-                ),
-            )
-            Metric(
-                value = missedCount.toString(),
-                label = ukPlural(
-                    missedCount,
-                    stringResource(R.string.missed_one),
-                    stringResource(R.string.missed_few),
-                    stringResource(R.string.missed_many),
-                ),
-            )
+private fun DiaryLessonCard(lesson: Lesson) {
+    val gradeTone = lesson.grade?.let {
+        when {
+            it.toIntOrNull() ?: -1 >= 9 -> MarkTone.Excellent
+            it.toIntOrNull() ?: -1 >= 6 -> MarkTone.Good
+            it.toIntOrNull() ?: -1 >= 4 -> MarkTone.Fair
+            else -> MarkTone.Low
         }
-    }
-}
-
-@Composable
-private fun Metric(value: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = value, style = MaterialTheme.typography.headlineMedium)
-        Text(text = label, style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
-private fun SubjectCard(
-    diary: DisciplineDiary,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-) {
-    val averageValue = diary.averageToneValue()
-    val averageTone = if (averageValue == null) MarkTone.Missing else markToneOf(averageValue)
-    // Середній бал показуємо так, як його порахував сервер, інакше рахуємо самі.
-    val averageLabel = diary.averageMark?.takeIf { it.isNotBlank() }
-        ?: averageValue?.let { String.format(Locale.forLanguageTag("uk"), "%.1f", diary.numericMarks.average()) }
-        ?: "—"
+    } ?: MarkTone.Missing
 
     Card(
         colors = CardDefaults.cardColors(
@@ -240,102 +168,134 @@ private fun SubjectCard(
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onToggle),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(Spacing.lg)) {
+        Column(
+            modifier = Modifier.padding(Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            // Номер предмета, назва, підгрупа
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = diary.subject,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (!diary.teacher.isNullOrBlank()) {
-                        Text(
-                            text = diary.teacher.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                if (diary.missedLessons > 0) {
-                    StatusChip(
-                        text = ukPlural(
-                            diary.missedLessons,
-                            stringResource(R.string.missed_one),
-                            stringResource(R.string.missed_few),
-                            stringResource(R.string.missed_many),
-                        ),
-                        tone = ChipTone.Warning,
-                    )
-                }
-                MarkBadge(value = averageLabel, tone = averageTone)
-                Icon(
-                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Row(
-                modifier = Modifier.padding(top = Spacing.md),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
-                diary.marks.forEach { mark ->
-                    MarkBadge(value = mark.value)
-                }
-            }
-
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                Column {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = Spacing.md),
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
-                    diary.marks.forEach { mark ->
-                        MarkRow(mark)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MarkRow(mark: MarkEntry) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-    ) {
-        MarkBadge(value = mark.value)
-        Column(modifier = Modifier.weight(1f)) {
-            mark.type?.let { type ->
                 Text(
-                    text = type,
+                    text = "${lesson.number}.",
                     style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            mark.topic?.let { topic ->
-                Text(
-                    text = topic,
-                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = lesson.subject,
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                if (lesson.isCancelled) {
+                    StatusChip(
+                        text = stringResource(R.string.lesson_cancelled),
+                        tone = ChipTone.Danger,
+                    )
+                }
+            }
+
+            // Час і вчитель
+            Text(
+                text = "${lesson.timeStart} - ${lesson.timeEnd} · ${lesson.teacher}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            // Тема уроку — folded to 1 line by default, expands inline when overflowing
+            lesson.topic.takeIf { it.isNotBlank() }?.let { topic ->
+                val expandedTopic = remember { mutableStateOf(false) }
+                val topicOverflows = topic.length > 60 // rough heuristic: one line at ~60 chars
+                val showExpanded = expandedTopic.value
+                Text(
+                    text = if (showExpanded || !topicOverflows) topic else "${topic.take(57)}…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = if (showExpanded) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = Spacing.xs),
+                )
+                if (topicOverflows) {
+                    Text(
+                        text = stringResource(
+                            if (expandedTopic.value) R.string.lesson_collapse else R.string.lesson_read_more,
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .clickable {
+                                val current = expandedTopic.value
+                                expandedTopic.value = !current
+                            },
+                    )
+                }
+            }
+
+            // Домашнє завдання: « сьогодні / » на наступний
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                lesson.homeworkCurrent?.takeIf { it.isNotBlank() }?.let { hw ->
+                    Text(
+                        text = "« $hw",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                lesson.homeworkNext?.takeIf { it.isNotBlank() }?.let { hw ->
+                    Text(
+                        text = "» $hw",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            // Оцінка та відвідування в одному рядку
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Оцінка
+                lesson.grade?.takeIf { it.isNotBlank() }?.let { grade ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    ) {
+                        MarkBadge(value = grade, tone = gradeTone)
+                        lesson.gradeType?.takeIf { it.isNotBlank() }?.let { type ->
+                            Text(
+                                text = type,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                // Відвідування
+                when (lesson.isPresent) {
+                    true -> StatusChip(
+                        text = stringResource(R.string.attendance_present),
+                        tone = ChipTone.Success,
+                    )
+                    false -> StatusChip(
+                        text = stringResource(R.string.attendance_absent),
+                        tone = ChipTone.Danger,
+                    )
+                    null -> Unit
+                }
             }
         }
     }

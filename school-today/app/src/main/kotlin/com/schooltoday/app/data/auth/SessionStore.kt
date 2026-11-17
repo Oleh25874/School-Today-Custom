@@ -2,12 +2,15 @@ package com.schooltoday.app.data.auth
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.runtime.Immutable
 import androidx.core.content.edit
+import java.time.LocalDate
 
 /**
  * Мінімум, який треба пам'ятати між запусками: хто ввійшов і за якою дитиною
  * дивитись щоденник. Сам доступ тримає cookie, а не ці поля.
  */
+@Immutable
 data class Session(
     val userId: String,
     val name: String,
@@ -21,10 +24,13 @@ data class Session(
     val isParent: Boolean get() = pupils.size > 1
 }
 
+@Immutable
 data class SessionPupil(
     val id: Int,
     val name: String,
     val className: String,
+    /** Дата народження (накопичується з API). */
+    val birthday: LocalDate? = null,
 )
 
 class SessionStore(context: Context) {

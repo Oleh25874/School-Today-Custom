@@ -1,6 +1,7 @@
 package com.schooltoday.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -65,7 +65,7 @@ private const val MAX_MARK = 12.0
 fun ProgressScreen(
     onBack: () -> Unit,
     onSignIn: () -> Unit,
-    onOpenAttendance: () -> Unit,
+    onSubjectClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProgressViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
@@ -125,7 +125,6 @@ fun ProgressScreen(
                             attendance = state.attendance,
                             hideAverage = state.hideAverage,
                             isAccumulating = state.isAccumulating,
-                            onOpenAttendance = onOpenAttendance,
                         )
                     }
                 }
@@ -142,7 +141,9 @@ fun ProgressScreen(
                     }
                 } else {
                     items(state.subjects, key = { it.id }) { subject ->
-                        SubjectProgressCard(subject)
+                        SubjectProgressCard(subject) {
+                            onSubjectClick(subject.id)
+                        }
                     }
                 }
             }
@@ -158,7 +159,6 @@ private fun SummaryCard(
     attendance: Double?,
     hideAverage: Boolean,
     isAccumulating: Boolean,
-    onOpenAttendance: () -> Unit,
 ) {
     Card(
         colors = CardDefaults.cardColors(
@@ -218,21 +218,6 @@ private fun SummaryCard(
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
             )
-
-            TextButton(
-                onClick = onOpenAttendance,
-                contentPadding = PaddingValues(horizontal = 0.dp, vertical = Spacing.xs),
-            ) {
-                Text(
-                    text = stringResource(R.string.progress_open_attendance),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
         }
     }
 }
@@ -304,14 +289,16 @@ private fun DistributionCard(buckets: List<MarkBucketCount>) {
 }
 
 @Composable
-private fun SubjectProgressCard(subject: SubjectProgress) {
+private fun SubjectProgressCard(subject: SubjectProgress, onClick: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
     ) {
         Column(
             modifier = Modifier.padding(Spacing.lg),
@@ -339,6 +326,11 @@ private fun SubjectProgressCard(subject: SubjectProgress) {
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
+                Text(
+                    text = "›",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             val average = subject.average

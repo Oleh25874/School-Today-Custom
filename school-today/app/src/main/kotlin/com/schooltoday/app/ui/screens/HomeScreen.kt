@@ -2,20 +2,21 @@ package com.schooltoday.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.School
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -27,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,207 +50,140 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val NewsDateFormat = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk"))
+private val NewsDateFormat =
+    DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk"))
 
 @Composable
 fun HomeScreen(
     onOpenSchedule: () -> Unit,
-    onOpenDiary: () -> Unit,
+    onOpenProgress: () -> Unit,
     onOpenHomework: () -> Unit,
     onOpenChat: () -> Unit,
+    onOpenNews: () -> Unit,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    val today = remember {
-        val formatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("uk"))
-        LocalDate.now().format(formatter).replaceFirstChar { it.uppercase() }
-    }
+    Column(modifier = modifier.fillMaxSize()) {
+        // Картка привітання закріплена зверху екрана.
+        CompactInfoCard(state = state)
 
-    val scheduleLabel = stringResource(R.string.home_quick_schedule)
-    val marksLabel = stringResource(R.string.home_quick_marks)
-    val homeworkLabel = stringResource(R.string.home_quick_homework)
+        // Увесь вільний простір між карткою привітання й нижнім NavigationBar
+        // віддаємо центральному контейнеру, ччий вміст центрується по вертикалі.
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            SectionHeader(title = stringResource(R.string.home_section_quick))
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = Spacing.screenHorizontal,
-            end = Spacing.screenHorizontal,
-            top = Spacing.sm,
-            bottom = Spacing.screenBottom,
-        ),
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
-    ) {
-        item {
-            ScreenHeader(
-                title = if (state.name.isBlank()) {
-                    stringResource(R.string.home_greeting)
-                } else {
-                    stringResource(R.string.home_greeting_name, state.name)
-                },
-                subtitle = today,
-            )
-        }
-
-        if (!state.isSignedIn) {
-            item {
+            if (!state.isSignedIn) {
+                Spacer(modifier = Modifier.height(Spacing.md))
                 ConnectAccountCard(onSignIn = onSignIn)
-            }
-        } else {
-            item {
-                DayOverviewCard(
-                    lessonsCount = state.lessons.size,
-                    homeworkCount = state.homeworkCount,
+            } else {
+                // Бокз «Новини» на всю ширину зверху над сіткою 2×2.
+                CompactActionCard(
+                    icon = Icons.Outlined.School,
+                    title = stringResource(R.string.home_tab_news),
+                    subtitle = stringResource(R.string.home_news_subtitle),
+                    onClick = onOpenNews,
+                    modifier = Modifier.fillMaxWidth().widthIn(min = 700.dp),
                 )
-            }
-        }
 
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                SectionHeader(title = stringResource(R.string.home_section_quick))
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    CompactActionCard(
-                        icon = Icons.Outlined.CalendarMonth,
-                        title = scheduleLabel,
-                        subtitle = stringResource(R.string.home_quick_schedule_sub),
-                        onClick = onOpenSchedule,
-                        modifier = Modifier.weight(1f),
-                    )
-                    CompactActionCard(
-                        icon = Icons.Outlined.Insights,
-                        title = marksLabel,
-                        subtitle = stringResource(R.string.home_quick_marks_sub),
-                        onClick = onOpenDiary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    CompactActionCard(
-                        icon = Icons.AutoMirrored.Outlined.Assignment,
-                        title = homeworkLabel,
-                        subtitle = stringResource(R.string.home_quick_homework_sub),
-                        onClick = onOpenHomework,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    CompactActionCard(
-                        icon = Icons.AutoMirrored.Outlined.Chat,
-                        title = stringResource(R.string.home_quick_chat),
-                        subtitle = stringResource(R.string.home_quick_chat_sub),
-                        onClick = onOpenChat,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
+                Spacer(modifier = Modifier.height(Spacing.md))
 
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                // Сітка 2×2 з основними швидкими діями: однаковий відступ по всіх
+                // сторонах хреста (і між картками в рядку, і між рядками).
+                Column(
+                    modifier = Modifier.fillMaxWidth().widthIn(min = 700.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
                 ) {
-                    SectionHeader(
-                        title = stringResource(R.string.home_section_news),
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (!state.isSignedIn) {
-                        StatusChip(
-                            text = stringResource(R.string.home_soon_chip),
-                            tone = ChipTone.Info,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    ) {
+                        CompactActionCard(
+                            icon = Icons.Outlined.CalendarMonth,
+                            title = stringResource(R.string.home_quick_schedule),
+                            subtitle = stringResource(R.string.home_quick_schedule_sub),
+                            onClick = onOpenSchedule,
+                            modifier = Modifier.weight(1f),
+                        )
+                        CompactActionCard(
+                            icon = Icons.Outlined.Insights,
+                            title = stringResource(R.string.home_quick_marks),
+                            subtitle = stringResource(R.string.home_quick_marks_sub),
+                            onClick = onOpenProgress,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    ) {
+                        CompactActionCard(
+                            icon = Icons.AutoMirrored.Outlined.Assignment,
+                            title = stringResource(R.string.home_quick_homework),
+                            subtitle = stringResource(R.string.home_quick_homework_sub),
+                            onClick = onOpenHomework,
+                            modifier = Modifier.weight(1f),
+                        )
+                        CompactActionCard(
+                            icon = Icons.AutoMirrored.Outlined.Chat,
+                            title = stringResource(R.string.home_quick_chat),
+                            subtitle = stringResource(R.string.home_quick_chat_sub),
+                            onClick = onOpenChat,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
-                if (state.isSignedIn && state.news.isNotEmpty()) {
-                    state.news.forEach { news ->
-                        NewsCard(news = news)
-                    }
-                } else {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(Spacing.lg),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.home_news_empty_title),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = if (state.isSignedIn) {
-                                    stringResource(R.string.home_news_empty_signed_in)
-                                } else {
-                                    stringResource(R.string.home_news_empty_body)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
             }
         }
     }
 }
 
-/** Короткий огляд дня для того, хто вже ввійшов. */
+/** Неінтерактивна картка привітання у верхній частині екрана. */
 @Composable
-private fun DayOverviewCard(lessonsCount: Int, homeworkCount: Int) {
+private fun CompactInfoCard(state: com.schooltoday.app.ui.viewmodel.HomeUiState) {
+    val greeting = if (state.name.isBlank()) {
+        stringResource(R.string.home_greeting)
+    } else {
+        stringResource(R.string.home_greeting_name, state.name)
+    }
+
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(100.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Spacing.xl),
-            horizontalArrangement = Arrangement.SpaceBetween,
+        Column(
+            modifier = Modifier.padding(Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = greeting,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (!state.isSignedIn) {
                 Text(
-                    text = lessonsCount.toString(),
-                    style = MaterialTheme.typography.displaySmall,
-                )
-                Text(
-                    text = com.schooltoday.app.ui.util.ukPlural(
-                        lessonsCount,
-                        stringResource(R.string.lessons_one),
-                        stringResource(R.string.lessons_few),
-                        stringResource(R.string.lessons_many),
-                    ),
+                    text = stringResource(R.string.home_connect_body),
                     style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = homeworkCount.toString(),
-                    style = MaterialTheme.typography.displaySmall,
-                )
-                Text(
-                    text = stringResource(R.string.home_homework_left),
-                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
     }
 }
 
+/** Призначити обліковий запис для тих, хто ще не ввійшов. */
 @Composable
 private fun ConnectAccountCard(onSignIn: () -> Unit) {
     Card(
@@ -287,85 +220,8 @@ private fun ConnectAccountCard(onSignIn: () -> Unit) {
                 text = stringResource(R.string.home_connect_body),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Button(onClick = onSignIn) {
+            androidx.compose.material3.Button(onClick = onSignIn) {
                 Text(stringResource(R.string.action_sign_in))
-            }
-        }
-    }
-}
-
-/** Оголошення школи: title, початок тексту й «Читати далі». */
-@Composable
-private fun NewsCard(news: NewsItem) {
-    var expanded by rememberSaveable(news.id) { mutableStateOf(false) }
-    // Показуємо «Читати далі» лише тоді, коли текст справді не вліз у три
-    // рядки: рахувати символи не можна — на вузькому екрані 150 символів уже
-    // обрізаються, і частина оголошення лишалася б недоступною.
-    var isOverflowing by rememberSaveable(news.id) { mutableStateOf(false) }
-    val meta = listOfNotNull(
-        news.author.takeIf { it.isNotBlank() },
-        news.published?.format(NewsDateFormat),
-    ).joinToString(" · ")
-
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                Text(
-                    text = news.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (news.isNew) {
-                    StatusChip(
-                        text = stringResource(R.string.news_new_chip),
-                        tone = ChipTone.Info,
-                    )
-                }
-            }
-            Text(
-                text = news.message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (expanded) Int.MAX_VALUE else 3,
-                overflow = TextOverflow.Ellipsis,
-                onTextLayout = { result ->
-                    // Після розгортання переповнення зникає, тому стан
-                    // оновлюємо тільки для згорнутого тексту.
-                    if (!expanded) isOverflowing = result.hasVisualOverflow
-                },
-            )
-            if (isOverflowing || expanded) {
-                TextButton(
-                    onClick = { expanded = !expanded },
-                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (expanded) R.string.news_collapse else R.string.news_read_more,
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-            if (meta.isNotEmpty()) {
-                Text(
-                    text = meta,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }

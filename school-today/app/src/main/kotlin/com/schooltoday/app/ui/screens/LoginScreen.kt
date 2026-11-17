@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -53,14 +55,6 @@ import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.LoginStep
 import com.schooltoday.app.ui.viewmodel.LoginViewModel
 
-/** Демо-школи ( поки немає окремого API списку шкіл ). */
-private val DemoSchools = listOf(
-    School(id = 1, name = "Фізико-математичний ліцей", region = "Львів"),
-    School(id = 2, name = "Львівська приватна гімназія-ліцей", region = "Львів"),
-    School(id = 3, name = "Одеська гімназія №1", region = "Одеса"),
-    School(id = 4, name = "Київська спецшкола №201", region = "Київ"),
-)
-
 @Composable
 fun LoginScreen(
     onBack: () -> Unit,
@@ -80,6 +74,14 @@ fun LoginScreen(
     LaunchedEffect(state.step) {
         if (state.step == LoginStep.Done) onSignedIn()
     }
+
+    // Завантажити реальний список шкіл з API при відкритті екрану входу.
+    LaunchedEffect(Unit) {
+        viewModel.loadSchools()
+    }
+
+    // Регіони поєднуються із отриманих із API шкіл.
+    val regions = state.schools.map { it.region }.distinct().sorted()
 
     Column(modifier = modifier.fillMaxSize()) {
         DetailTopBar(
@@ -102,23 +104,33 @@ fun LoginScreen(
                 subtitle = stringResource(R.string.login_subtitle),
             )
 
-            // Вибір школи (як у старому додатку)
-            SchoolSelector(
-                selected = state.selectedSchool,
-                onSelect = { viewModel.setSchool(it); showSchools = false },
-                onOpen = { showSchools = true },
-                isOpen = showSchools,
-                onClose = { showSchools = false },
-            )
+            // Завантаження списку шкіл із API
+            if (state.schoolsLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                // Вибір школи (як у старому додатку)
+                SchoolSelector(
+                    selected = state.selectedSchool,
+                    schools = state.schools,
+                    onSelect = { viewModel.setSchool(it); showSchools = false },
+                    onOpen = { showSchools = true },
+                    isOpen = showSchools,
+                    onClose = { showSchools = false },
+                )
 
-            // Вибір регіону
-            RegionSelector(
-                selected = state.selectedRegion,
-                onSelect = { viewModel.setRegion(it); showRegions = false },
-                onOpen = { showRegions = true },
-                isOpen = showRegions,
-                onClose = { showRegions = false },
-            )
+                // Вибір регіону
+                RegionSelector(
+                    selected = state.selectedRegion,
+                    regions = regions,
+                    onSelect = { viewModel.setRegion(it); showRegions = false },
+                    onOpen = { showRegions = true },
+                    isOpen = showRegions,
+                    onClose = { showRegions = false },
+                )
+            }
 
             val errorText = state.error?.let { messageFor(it, state.errorMessage) }
 
@@ -155,73 +167,69 @@ fun LoginScreen(
 
             RegisterFooter()
 
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(Spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    Text(
-                        text = stringResource(R.string.login_hint_title),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        text = stringResource(R.string.login_hint_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
         }
     }
 }
 
-/** Рядок вибору школи з розкривним списком. */
+/** Рядок вибору школи — клікабельне поле-картка з повною шириною. */
 @Composable
 private fun SchoolSelector(
     selected: School?,
+    schools: List<School>,
     onSelect: (School) -> Unit,
     onOpen: () -> Unit,
     isOpen: Boolean,
     onClose: () -> Unit,
 ) {
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.login_school),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 8.dp),
-        )
-        Text(
-            text = selected?.name ?: stringResource(R.string.login_select_school),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = onOpen) {
-            Text(
-                text = "▼",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clickable { onOpen() },
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                Text(
+                    text = stringResource(R.string.login_school),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = selected?.name ?: stringResource(R.string.login_select_school),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (isOpen) "▲" else "▼",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-    }
 
-    if (isOpen) {
-        SchoolDropdown(onSelect = onSelect, onClose = onClose)
+        if (isOpen) {
+            SchoolDropdown(schools = schools, onSelect = onSelect, onClose = onClose)
+        }
     }
 }
 
 /** Розкривний список шкіл. */
 @Composable
 private fun SchoolDropdown(
+    schools: List<School>,
     onSelect: (School) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -235,7 +243,7 @@ private fun SchoolDropdown(
             .padding(top = 4.dp),
     ) {
         LazyColumn(modifier = Modifier.fillMaxWidth()) {
-            items(DemoSchools, key = { it.id }) { school ->
+            items(schools, key = { it.id }) { school ->
                 TextButton(
                     onClick = { onSelect(school) },
                     modifier = Modifier.fillMaxWidth(),
@@ -250,51 +258,68 @@ private fun SchoolDropdown(
     }
 }
 
-/** Рядок вибору регіону з розкривним списком. */
+/** Рядок вибору регіону — клікабельне поле-картка з повною шириною. */
 @Composable
 private fun RegionSelector(
     selected: String?,
+    regions: List<String>,
     onSelect: (String) -> Unit,
     onOpen: () -> Unit,
     isOpen: Boolean,
     onClose: () -> Unit,
 ) {
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.login_region),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 8.dp),
-        )
-        Text(
-            text = selected ?: stringResource(R.string.login_select_region),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = onOpen) {
-            Text(
-                text = "▼",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clickable { onOpen() },
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                Text(
+                    text = stringResource(R.string.login_region),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = selected ?: stringResource(R.string.login_select_region),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (isOpen) "▲" else "▼",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-    }
 
-    if (isOpen) {
-        RegionDropdown(onSelect = onSelect, onClose = onClose)
+        if (isOpen) {
+            RegionDropdown(regions = regions, onSelect = onSelect, onClose = onClose)
+        }
     }
 }
 
 /** Розкривний список регіонів. */
 @Composable
 private fun RegionDropdown(
+    regions: List<String>,
     onSelect: (String) -> Unit,
     onClose: () -> Unit,
 ) {
-    val regions = listOf("Львів", "Київ", "Одеса", "Дніпро", "Харків")
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
@@ -432,19 +457,31 @@ private fun CredentialsForm(
             }
         }
 
-        Text(
-            text = stringResource(R.string.login_sign_in),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (emailValid && passwordValid && !isLoading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        Button(
+            onClick = {
+                if (emailValid && passwordValid && !isLoading) {
+                    onSubmit()
+                }
+            },
+            enabled = emailValid && passwordValid && !isLoading,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 14.dp)
-                .clickable {
-                    if (emailValid && passwordValid && !isLoading) {
-                        onSubmit()
-                    }
-                },
-        )
+                .height(52.dp)
+                .padding(top = Spacing.xs),
+        ) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.padding(vertical = 2.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.login_sign_in),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
     }
 }
 

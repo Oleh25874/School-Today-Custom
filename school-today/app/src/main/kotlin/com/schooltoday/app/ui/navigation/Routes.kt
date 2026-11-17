@@ -12,12 +12,17 @@ object Routes {
     const val Reports = "reports"
     const val ChatList = "chat"
     const val ChatThread = "chat/{chatId}?chatName={chatName}"
+    const val News = "news"
     const val Account = "account"
     const val ConnectChild = "connect-child"
     const val Notifications = "notifications"
+    const val SubjectGrades = "subject-grades/{subjectId}"
 
     /** Маршрут стрічки чату з назвою діалогу в аргументах. */
     fun chatThread(chatId: Int, chatName: String): String =
         "chat/$chatId?chatName=${android.net.Uri.encode(chatName)}"
+    
+    /** Маршрут оцінок предмета з ID предмета в аргументі. */
+    fun subjectGrades(subjectId: Int): String = "subject-grades/$subjectId"
     const val Login = "login"
 }

@@ -1,17 +1,17 @@
 package com.schooltoday.app.ui.viewmodel
 
+import androidx.compose.runtime.Immutable
 import com.schooltoday.app.data.AppContainer
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.auth.Session
 import com.schooltoday.app.data.toDataError
 import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.UserProfile
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+@Immutable
 data class ProfileUiState(
     val session: Session? = null,
     val profile: UserProfile? = null,
@@ -63,10 +63,9 @@ class ProfileViewModel(container: AppContainer) : SessionAwareViewModel(containe
 }
 
 /** Стан головної: ім'я для привітання й короткий огляд дня. */
+@Immutable
 data class HomeUiState(
     val name: String = "",
-    val lessons: List<com.schooltoday.app.model.Lesson> = emptyList(),
-    val homeworkCount: Int = 0,
     val news: List<NewsItem> = emptyList(),
     val isSignedIn: Boolean = false,
 )
@@ -86,29 +85,16 @@ class HomeViewModel(container: AppContainer) : SessionAwareViewModel(container) 
             return
         }
         _state.value = _state.value.copy(
-            name = session.name.substringBefore(' ').ifBlank {
-                session.selectedPupil?.name?.substringBefore(' ').orEmpty()
-            },
+            name = session.selectedPupil?.name
+                ?.let { it.trim().split("\\s+".toRegex()).getOrNull(1) }
+                ?: session.name.trim().split("\\s+".toRegex()).getOrNull(1)
+                ?: session.name.substringBefore(' '),
             isSignedIn = true,
         )
         launchData {
-            // Розклад і новини незалежні — вантажимо паралельно.
-            coroutineScope {
-                val weekRequest = async {
-                    runCatching { repository.weekSchedule() }.getOrDefault(emptyList())
-                }
-                val newsRequest = async {
-                    runCatching { repository.news(3) }.getOrDefault(emptyList())
-                }
-                val week = weekRequest.await()
-                val today = week.firstOrNull { it.date == java.time.LocalDate.now() }?.lessons
-                _state.value = _state.value.copy(
-                    lessons = today.orEmpty(),
-                    homeworkCount = week.sumOf { day ->
-                        day.lessons.count { !it.homework.isNullOrBlank() }
-                    },
-                    news = newsRequest.await(),
-                )
+            // Новини завантажуємо окремо; розклад більше не потрібен на головному екрані.
+            runCatching { repository.news(3) }.getOrDefault(emptyList()).let { news ->
+                _state.value = _state.value.copy(news = news)
             }
         }
     }

@@ -10,6 +10,7 @@ import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.HomeworkItem
+import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.RemotePupil
 import com.schooltoday.app.model.ReportsSnapshot
 import com.schooltoday.app.model.RewardsSnapshot
@@ -32,6 +33,8 @@ class GuestSchoolRepository : SchoolRepository {
 
     override suspend fun weekSchedule(): List<DaySchedule> = notSignedIn()
 
+    override suspend fun weekScheduleFor(weekStart: java.time.LocalDate): List<DaySchedule> = notSignedIn()
+
     override suspend fun calendarEvents(): List<CalendarEvent> = notSignedIn()
 
     override suspend fun chatList(): List<ChatSummary> = notSignedIn()
@@ -50,6 +53,8 @@ class GuestSchoolRepository : SchoolRepository {
     override suspend fun parentNotifications(): List<String> = notSignedIn()
 
     override suspend fun diaries(): DiarySnapshot = notSignedIn()
+
+    override suspend fun daybook(pupilId: Int, date: java.time.LocalDate): List<Lesson> = notSignedIn()
 
     override suspend fun homeworks(): List<HomeworkItem> = notSignedIn()
 

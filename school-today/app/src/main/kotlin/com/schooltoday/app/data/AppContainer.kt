@@ -16,6 +16,9 @@ import com.schooltoday.app.data.repository.SchoolRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 
 /**
  * Ручний DI-контейнер: один екземпляр на застосунок.
@@ -38,6 +41,7 @@ class AppContainer(context: Context) {
 
     val sessionStore = SessionStore(appContext)
     val auth = AuthRepository(
+        appContext,
         api = api,
         store = sessionStore,
         // Чужий кеш на спільному пристрої бачити не можна.
@@ -67,6 +71,12 @@ class AppContainer(context: Context) {
     }
 
     init {
+        // Автоматичний повторний вхід при 401: спробуємо відновити сесію із збереженими обліковими даними.
+        api.onUnauthorized = {
+            GlobalScope.launch(Dispatchers.IO) {
+                auth.restore()
+            }
+        }
         refreshRepository()
     }
 }
