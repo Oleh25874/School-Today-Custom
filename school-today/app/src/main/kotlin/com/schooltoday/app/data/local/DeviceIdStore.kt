@@ -3,13 +3,7 @@ package com.schooltoday.app.data.local
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import java.util.UUID
 
-/**
- * Постійні ідентифікатори пристрою для відправки серверу.
- * Analog `DeviceIdentity.InstallationId` у старому .NET додатку —
- * генерується один раз і триває між запусками.
- */
 class DeviceIdStore(context: Context) {
 
     private val prefs: SharedPreferences =
@@ -22,7 +16,7 @@ class DeviceIdStore(context: Context) {
         get() = prefs.getString(KEY_OS_DEVICE_ID, null) ?: generateAndSave(KEY_OS_DEVICE_ID)
 
     private fun generateAndSave(key: String): String {
-        val id = UUID.randomUUID().toString()
+        val id = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
         prefs.edit { putString(key, id) }
         return id
     }
