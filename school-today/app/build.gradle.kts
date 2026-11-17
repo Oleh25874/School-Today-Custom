@@ -20,14 +20,11 @@ android {
     }
 
     signingConfigs {
-        val debugKeystore = file("${System.getProperty("user.home")}/.android/debug.keystore")
-        if (debugKeystore.exists()) {
-            create("local") {
-                storeFile = debugKeystore
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
-            }
+        create("release") {
+            storeFile = file("${System.getProperty("user.home")}/.android/schooltoday-release.keystore")
+            storePassword = "schooltoday123"
+            keyAlias = "schooltoday"
+            keyPassword = "schooltoday123"
         }
     }
 
@@ -39,9 +36,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Локальна перевірка на пристрої: підписуємо debug-ключем, якщо він є.
-            // Для публікації тут буде власний keystore.
-            signingConfig = signingConfigs.findByName("local")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

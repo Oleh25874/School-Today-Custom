@@ -408,23 +408,23 @@ compileSdk 35, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.12.01, Gradle 8.11.1.
   «здати ДЗ», тому позначка поки локальна.
 - Список класу з `GetAllByUser?includeAllPupil=true` — без акаунта перевірено
   лише на демо-даних; на живому сервері може відрізнятися набір полів.
-- Власний keystore для підпису release замість локального debug-ключа.
+✅ **Власний keystore підпису release:** `~/.android/schooltoday-release.keystore` (RSA 2048, alias `schooltoday`, термін дії 10 000 днів)
 
 ## Релизне тестування на OnePlus 5T (Android 15, 1080×2160)
 
 **Дата:** 2026-11-17  
 **Примістр:** OnePlus 5T, серійний № 3b936134  
-**Збірка:** Release (R8 minify + shrinkResources, підпис debug-ключем)  
+**Збірка:** Release (R8 minify + shrinkResources, підпис власним keystore)  
 **APK:** `releases/SchoolToday_1.0.0_release.apk` (1,3 МБ)
 
 ### Холодний старт (4 прогони після `force-stop`)
 | Спроба | TotalTime |
 |---|---|
-| 1 | 568 мс |
-| 2 | 433 мс |
-| 3 | 348 мс |
-| 4 | 322 мс |
-| Медіана | **~390 мс** |
+| 1 | 479 мс |
+| 2 | 375 мс |
+| 3 | 307 мс |
+| 4 | 308 мс |
+| Медіана | **~341 мс** |
 
 ### Функціональне тестування (всі екрани, без сесії)
 | Екран | Дія | Результат |
