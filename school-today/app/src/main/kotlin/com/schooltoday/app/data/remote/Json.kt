@@ -10,6 +10,12 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 
 /**
+ * Часова зона школи. Дати з сервера завжди трактуємо в ній, а не в зоні
+ * пристрою: інакше у подорожі урок чи оцінка «переїжджає» на інший день.
+ */
+private val ApiZone: ZoneId = ZoneId.of("Europe/Kyiv")
+
+/**
  * .NET серіалізує поля то в PascalCase, то в camelCase, тому дивимось на всі
  * варіанти без урахування регістру. Відсутнє поле — це null, а не виняток:
  * клієнт має пережити нову версію API.
@@ -114,14 +120,14 @@ internal fun String?.toLocalDateOrNull(): LocalDate? {
     return runCatching { LocalDate.parse(text.take(10)) }.getOrNull()
         ?: runCatching { OffsetDateTime.parse(text).toLocalDate() }.getOrNull()
         ?: runCatching { LocalDateTime.parse(text).toLocalDate() }.getOrNull()
-        ?: runCatching { Instant.parse(text).atZone(ZoneId.systemDefault()).toLocalDate() }
+        ?: runCatching { Instant.parse(text).atZone(ApiZone).toLocalDate() }
             .getOrNull()
         ?: Regex("""/Date\((-?\d+)""")
             .find(text)
             ?.groupValues
             ?.getOrNull(1)
             ?.toLongOrNull()
-            ?.let { millis -> Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate() }
+            ?.let { millis -> Instant.ofEpochMilli(millis).atZone(ApiZone).toLocalDate() }
 }
 
 /** Дата й час повідомлення: .NET віддає ISO або `/Date(...)/`. */
@@ -130,7 +136,7 @@ internal fun String?.toLocalDateTimeOrNull(): LocalDateTime? {
     if (text.isBlank()) return null
     return runCatching { LocalDateTime.parse(text.take(19)) }.getOrNull()
         ?: runCatching { OffsetDateTime.parse(text).toLocalDateTime() }.getOrNull()
-        ?: runCatching { Instant.parse(text).atZone(ZoneId.systemDefault()).toLocalDateTime() }
+        ?: runCatching { Instant.parse(text).atZone(ApiZone).toLocalDateTime() }
             .getOrNull()
         ?: Regex("""/Date\((-?\d+)""")
             .find(text)
@@ -138,7 +144,7 @@ internal fun String?.toLocalDateTimeOrNull(): LocalDateTime? {
             ?.getOrNull(1)
             ?.toLongOrNull()
             ?.let { millis ->
-                Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDateTime()
+                Instant.ofEpochMilli(millis).atZone(ApiZone).toLocalDateTime()
             }
 }
 

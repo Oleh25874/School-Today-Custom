@@ -9,13 +9,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.SwitchAccount
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,8 +28,12 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -38,7 +44,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.BuildConfig
 import com.schooltoday.app.R
 import com.schooltoday.app.model.formatBirthday
-import com.schooltoday.app.model.RemotePupil
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.SectionHeader
@@ -53,13 +58,40 @@ fun ProfileScreen(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     onSignIn: () -> Unit,
-    onOpen: (String) -> Unit,
+    onOpenAccount: () -> Unit,
+    onOpenConnectChild: () -> Unit,
+    onOpenNotifications: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val accountTitle = stringResource(R.string.account_title)
+    val connectChildTitle = stringResource(R.string.connect_child_title)
     val session = state.session
+    var confirmSignOut by remember { mutableStateOf(false) }
+
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text(stringResource(R.string.profile_sign_out_title)) },
+            text = { Text(stringResource(R.string.profile_sign_out_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmSignOut = false
+                        viewModel.signOut()
+                    },
+                ) {
+                    Text(stringResource(R.string.profile_sign_out))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSignOut = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -187,13 +219,27 @@ fun ProfileScreen(
                                 icon = Icons.AutoMirrored.Outlined.ExitToApp,
                                 title = stringResource(R.string.profile_sign_out),
                                 subtitle = session.email,
-                                onClick = viewModel::signOut,
+                                onClick = { confirmSignOut = true },
                             )
                             SettingsRow(
                                 icon = Icons.Outlined.Edit,
                                 title = accountTitle,
                                 subtitle = stringResource(R.string.account_subtitle),
-                                onClick = { onOpen(accountTitle) },
+                                onClick = onOpenAccount,
+                            )
+                            if (session.pupils.isNotEmpty()) {
+                                SettingsRow(
+                                    icon = Icons.Outlined.PersonAdd,
+                                    title = connectChildTitle,
+                                    subtitle = stringResource(R.string.connect_child_subtitle),
+                                    onClick = onOpenConnectChild,
+                                )
+                            }
+                            SettingsRow(
+                                icon = Icons.Outlined.NotificationsNone,
+                                title = stringResource(R.string.profile_notifications),
+                                subtitle = stringResource(R.string.profile_notifications_sub),
+                                onClick = onOpenNotifications,
                             )
                         }
                     }

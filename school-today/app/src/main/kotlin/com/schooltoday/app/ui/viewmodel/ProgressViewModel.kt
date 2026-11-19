@@ -123,7 +123,7 @@ class ProgressViewModel(container: AppContainer) : SessionAwareViewModel(contain
         val weighted = subjects.filter { it.average != null && it.marksCount > 0 }
         val average = when {
             weighted.isNotEmpty() ->
-                weighted.sumOf { it.average!! * it.marksCount } / weighted.sumOf { it.marksCount }
+                weighted.sumOf { (it.average ?: 0.0) * it.marksCount } / weighted.sumOf { it.marksCount }
             subjects.any { it.average != null } ->
                 subjects.mapNotNull { it.average }.average()
             else -> null

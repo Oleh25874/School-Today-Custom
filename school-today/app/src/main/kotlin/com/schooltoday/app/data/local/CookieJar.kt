@@ -22,7 +22,14 @@ class CookieJar(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("cookies", Context.MODE_PRIVATE)
 
-    /** Рядок для заголовка `Cookie` або null, якщо живих cookie немає. */
+    /**
+     * Рядок для заголовка `Cookie` або null, якщо живих cookie немає.
+     *
+     * Методи синхронізовані: запити йдуть паралельно (тиждень розкладу — сім
+     * одночасних), і без цього два одночасні `store()` могли затерти
+     * `Set-Cookie` один одного.
+     */
+    @Synchronized
     fun header(): String? {
         val alive = expiry().filterValues { it > System.currentTimeMillis() }
         if (alive.isEmpty()) return null
@@ -34,6 +41,7 @@ class CookieJar(context: Context) {
     }
 
     /** Розбирає всі `Set-Cookie` відповіді; прострочені cookie видаляє. */
+    @Synchronized
     fun store(setCookieHeaders: List<String>) {
         if (setCookieHeaders.isEmpty()) return
 
@@ -86,6 +94,7 @@ class CookieJar(context: Context) {
         persist(expiryMap, valueMap)
     }
 
+    @Synchronized
     fun clear() {
         prefs.edit { clear() }
     }

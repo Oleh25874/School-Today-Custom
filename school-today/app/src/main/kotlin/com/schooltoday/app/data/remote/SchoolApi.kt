@@ -26,8 +26,14 @@ import com.schooltoday.app.model.School
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.SchoolReport
 import com.schooltoday.app.model.StudyPeriod
+import com.schooltoday.app.BuildConfig
+import com.schooltoday.app.data.DataError
+import com.schooltoday.app.data.DataException
 import com.schooltoday.app.data.local.DeviceIdStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.time.Instant
@@ -43,7 +49,16 @@ import java.util.Locale
 sealed interface SignInOutcome {
     data class Success(val userId: String) : SignInOutcome
     data class NeedsCode(val method: TwoFactorMethod) : SignInOutcome
-    data class Rejected(val message: String?) : SignInOutcome
+
+    /**
+     * Відмова сервера. `temporary` відрізняє тимчасовий збій (перевантаження,
+     * блокування пристрою) від невірних облікових даних: UI показує різні
+     * тексти, а шару даних не потрібно знати ресурси Android.
+     */
+    data class Rejected(
+        val message: String?,
+        val temporary: Boolean = false,
+    ) : SignInOutcome
 }
 
 enum class TwoFactorMethod { Email, Authenticator, Unknown }
@@ -91,7 +106,7 @@ class SchoolApi(
             .put("SupportsNativePush", true)
             .put("Locale", "uk")
             .put("Platform", "Android")
-            .put("AppVersion", "1.0.0")
+            .put("AppVersion", BuildConfig.VERSION_NAME)
             .put("AppID", APP_ID)
         // Легаси шле LocationID як null у тілі і передає школу виключно через cookie `school=<id>`.
         body.put("LocationID", org.json.JSONObject.NULL)
@@ -114,7 +129,7 @@ class SchoolApi(
 
         // Тимчасова помилка сервера (наприклад, перевантаження або блокування пристрою)
         if (result.bool("TemporaryFailure") == true) {
-            return SignInOutcome.Rejected("Сервер тимчасово недоступний, спробуйте пізніше.")
+            return SignInOutcome.Rejected(message = message, temporary = true)
         }
 
         val userId = result.string("UserId")
@@ -122,7 +137,7 @@ class SchoolApi(
         return if (success && userId != null) {
             SignInOutcome.Success(userId)
         } else {
-            SignInOutcome.Rejected(message ?: "Невідома помилка входу")
+            SignInOutcome.Rejected(message)
         }
     }
 
@@ -151,14 +166,24 @@ class SchoolApi(
             .put("AppID", APP_ID)
             .put("UserID", userId)
             .put("IsShopSupportedByMobileAppVersion", true)
-        val response = runCatching { JSONObject(client.post("api/User/GetUserData", body).orEmpty()) }.getOrNull() ?: return null
+        // Мережеві та auth-помилки не ковтаємо: інакше тимчасовий збій
+        // виглядає як «користувача немає» і сесія очищається даремно.
+        val raw = try {
+            client.post("api/User/GetUserData", body).orEmpty()
+        } catch (error: DataException) {
+            when (error.error) {
+                DataError.Network, DataError.Unauthorized -> throw error
+                else -> return null
+            }
+        }
+        val response = runCatching { JSONObject(raw) }.getOrNull() ?: return null
         val obj = response.unwrap() ?: return null
         val id = obj.string("ID", "Id") ?: userId
         return RemoteUser(
             id = id,
             name = obj.string("FullName", "Name").orEmpty(),
             email = obj.string("Email").orEmpty(),
-            type = obj.string("UserType").toRoleName(),
+            type = obj.string("UserType").orEmpty(),
             code = obj.string("Code"),
         )
     }
@@ -750,7 +775,7 @@ class SchoolApi(
             RemotePupil(
                 id = id,
                 name = item.string("Name").orEmpty(),
-                className = item.string("SchoolID")?.let { "Клас $it" }.orEmpty(),
+                className = item.string("ClassName", "Class", "SchoolName").orEmpty(),
             )
         }
     }
@@ -766,11 +791,20 @@ class SchoolApi(
         }
     }
 
-    /** Домашні завдання збираємо з тижня щоденника — іншого джерела в API немає. */
-    suspend fun homework(pupilId: Int, weekStart: LocalDate): List<HomeworkItem> {
-        return (0..6).mapNotNull { offset ->
-            val date = weekStart.plusDays(offset.toLong())
-            val lessons = runCatching { daybook(pupilId, date) }.getOrNull() ?: return@mapNotNull null
+    /**
+     * Домашні завдання збираємо з тижня щоденника — іншого джерела в API немає.
+     * Сім днів тягнемо паралельно, як і тиждень розкладу: послідовний варіант
+     * додавав 7 мережевих round-trip-ів до першого показу екрана.
+     */
+    suspend fun homework(pupilId: Int, weekStart: LocalDate): List<HomeworkItem> = coroutineScope {
+        val dates = (0..6).map { weekStart.plusDays(it.toLong()) }
+        val lessonsByDate = dates
+            .map { date ->
+                async { date to runCatching { daybook(pupilId, date) }.getOrDefault(emptyList()) }
+            }
+            .awaitAll()
+
+        lessonsByDate.flatMap { (date, lessons) ->
             lessons.mapNotNull { lesson ->
                 val task = lesson.homeworkCurrent?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 HomeworkItem(
@@ -781,7 +815,7 @@ class SchoolApi(
                     teacher = lesson.teacher,
                 )
             }
-        }.flatten()
+        }
     }
 
     companion object {
@@ -798,17 +832,6 @@ data class RemoteUser(
     val type: String,
     val code: String?,
 )
-
-/** `UserGroupType` серіалізується числом; показуємо людську назву. */
-private fun String?.toRoleName(): String = when (this?.trim()) {
-    "1" -> "Адміністратор"
-    "2" -> "Вчитель"
-    "3" -> "Батьки"
-    "4" -> "Користувач"
-    "5" -> "Учень"
-    "9" -> "Гість"
-    else -> this.orEmpty()
-}
 
 /** Група з `GetAllByUser`: клас і його учні. */
 internal data class RemotePupilGroup(
@@ -837,8 +860,3 @@ internal fun String?.toTimeOrEmpty(): String {
 
 private val TIME_PATTERN = Regex("(\\d{1,2}):(\\d{2})")
 private val TimeFormat = DateTimeFormatter.ofPattern("HH:mm")
-
-/** Дні тижня українською — сервер їх не надсилає. */
-internal val UkrainianWeekdays = listOf(
-    "Понеділок", "Вівторок", "Середа", "Четвер", "П'ятниця", "Субота", "Неділя",
-)

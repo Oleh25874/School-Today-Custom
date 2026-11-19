@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,8 +49,6 @@ import com.schooltoday.app.ui.viewmodel.CalendarViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-private val ShortWeekdays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд")
 
 /** Формат дати створюється один раз: `ofPattern` у композиції — зайва робота. */
 private val DayMonthFormat = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk"))
@@ -145,6 +144,7 @@ private fun WeekStrip(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
 ) {
+    val shortWeekdays = stringArrayResource(R.array.weekdays_short)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -176,7 +176,7 @@ private fun WeekStrip(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = ShortWeekdays[(day.date.dayOfWeek.value - 1).coerceIn(0, 6)],
+                        text = shortWeekdays[(day.date.dayOfWeek.value - 1).coerceIn(0, 6)],
                         style = MaterialTheme.typography.labelMedium,
                     )
                     Text(

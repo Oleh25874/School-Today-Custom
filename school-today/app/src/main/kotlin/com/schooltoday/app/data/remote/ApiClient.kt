@@ -1,5 +1,7 @@
 package com.schooltoday.app.data.remote
 
+import android.util.Log
+import com.schooltoday.app.BuildConfig
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.DataException
 import com.schooltoday.app.data.local.CookieJar
@@ -130,7 +132,9 @@ class ApiClient(
 
                 else -> {
                     val text = runCatching { readBody(connection) }.getOrNull()
-                    println("[ApiClient] $method $url error body: $text")
+                    // Тіло відповіді може містити персональні дані, тому в лог
+                    // пишемо лише метод, шлях і код — і тільки в debug.
+                    if (BuildConfig.DEBUG) Log.d("ApiClient", "$method $url → HTTP $code")
                     val message = runCatching { JSONObject(text.orEmpty()) }
                         .getOrNull()
                         ?.apiMessage()
@@ -177,7 +181,9 @@ class ApiClient(
 
     companion object {
         const val BASE_URL = "https://school-today.com"
-        const val USER_AGENT = "SchoolToday/1.0 (Android)"
+
+        /** Версія береться зі збірки, а не дублюється рядком у коді. */
+        val USER_AGENT = "SchoolToday/${BuildConfig.VERSION_NAME} (Android)"
 
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 25_000

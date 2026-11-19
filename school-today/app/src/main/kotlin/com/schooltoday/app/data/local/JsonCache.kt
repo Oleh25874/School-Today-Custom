@@ -27,10 +27,25 @@ class JsonCache(context: Context) {
         }.getOrNull()
     }
 
+    /**
+     * Пишемо через тимчасовий файл і атомарний rename: якщо процес загине
+     * посеред запису, на диску лишиться або старий, або новий повний кеш,
+     * а не обрізаний JSON.
+     */
     fun write(key: String, body: String) {
         runCatching {
             val file = fileFor(key)
-            file.writeText(body)
+            val tmp = File.createTempFile("api", ".tmp", dir)
+            try {
+                tmp.writeText(body)
+                if (!tmp.renameTo(file)) {
+                    file.delete()
+                    if (!tmp.renameTo(file)) tmp.delete()
+                }
+            } catch (error: Throwable) {
+                tmp.delete()
+                throw error
+            }
         }
     }
 

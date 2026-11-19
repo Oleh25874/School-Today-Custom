@@ -10,7 +10,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+private val UkLocale = Locale.forLanguageTag("uk")
+private val WeekdayFormat = DateTimeFormatter.ofPattern("EEEE", UkLocale)
+private val DayMonthFormat = DateTimeFormatter.ofPattern("d MMMM", UkLocale)
 
 /**
  * Стан щоденника: уроки обраного дня із поточною датою та навігацією `<` / `>`.
@@ -24,33 +30,7 @@ data class DiaryUiState(
 ) {
     /** Заголовок дати українською: «субота, 14 листопада». */
     val dateHeader: String
-        get() {
-            val uk = java.util.Locale.forLanguageTag("uk")
-            val dayOfWeek = when (selectedDate.dayOfWeek) {
-                java.time.DayOfWeek.MONDAY -> "понеділок"
-                java.time.DayOfWeek.TUESDAY -> "вівторок"
-                java.time.DayOfWeek.WEDNESDAY -> "середа"
-                java.time.DayOfWeek.THURSDAY -> "четвер"
-                java.time.DayOfWeek.FRIDAY -> "п’ятниця"
-                java.time.DayOfWeek.SATURDAY -> "субота"
-                java.time.DayOfWeek.SUNDAY -> "неділя"
-            }
-            val month = when (selectedDate.month) {
-                java.time.Month.JANUARY -> "січня"
-                java.time.Month.FEBRUARY -> "лютого"
-                java.time.Month.MARCH -> "березня"
-                java.time.Month.APRIL -> "квітня"
-                java.time.Month.MAY -> "травня"
-                java.time.Month.JUNE -> "червня"
-                java.time.Month.JULY -> "липня"
-                java.time.Month.AUGUST -> "серпня"
-                java.time.Month.SEPTEMBER -> "вересня"
-                java.time.Month.OCTOBER -> "жовтня"
-                java.time.Month.NOVEMBER -> "листопада"
-                java.time.Month.DECEMBER -> "грудня"
-            }
-            return "$dayOfWeek, ${selectedDate.dayOfMonth} $month"
-        }
+        get() = selectedDate.format(WeekdayFormat) + ", " + selectedDate.format(DayMonthFormat)
 }
 
 class DiaryViewModel(container: AppContainer) : SessionAwareViewModel(container) {

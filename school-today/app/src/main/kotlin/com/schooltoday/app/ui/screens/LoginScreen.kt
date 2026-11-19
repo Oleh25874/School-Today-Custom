@@ -356,7 +356,7 @@ private fun messageFor(
         serverMessage ?: stringResource(R.string.login_error_invalid)
 
     is com.schooltoday.app.data.DataError.Unknown ->
-        serverMessage ?: error.detail ?: stringResource(R.string.error_unknown_body)
+        serverMessage ?: stringResource(R.string.error_unknown_body)
 }
 
 @Composable

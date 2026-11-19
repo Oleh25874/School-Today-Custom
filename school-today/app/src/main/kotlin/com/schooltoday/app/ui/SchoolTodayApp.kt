@@ -81,19 +81,6 @@ fun SchoolTodayApp() {
     SchoolTodayTheme(themeMode = themeMode) {
         val navController = rememberNavController()
 
-        // Якщо сесії немає — йдемо на екран входу; якщо є — залишаємось на головній.
-        LaunchedEffect(session) {
-            if (session == null) {
-                navController.navigate(Routes.Login) {
-                    popUpTo(navController.graph.findStartDestination().id) {
-                        saveState = true
-                    }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            }
-        }
-
         val backStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = backStackEntry?.destination?.route
         val isTopLevel = Destination.entries.any { it.route == currentRoute }
@@ -238,17 +225,9 @@ fun SchoolTodayApp() {
                             themeStore.save(mode)
                         },
                         onSignIn = { navController.navigate(Routes.Login) },
-                        onOpen = { screenName ->
-                            when (screenName) {
-                                "Зміна даних облікового запису" ->
-                                    navController.navigate(Routes.Account)
-                                "Підключити дитину" ->
-                                    navController.navigate(Routes.ConnectChild)
-                                "Сповіщення" ->
-                                    navController.navigate(Routes.Notifications)
-                                else -> showSoon(screenName)
-                            }
-                        },
+                        onOpenAccount = { navController.navigate(Routes.Account) },
+                        onOpenConnectChild = { navController.navigate(Routes.ConnectChild) },
+                        onOpenNotifications = { navController.navigate(Routes.Notifications) },
                     )
                 }
                 composable(Routes.Diary) {

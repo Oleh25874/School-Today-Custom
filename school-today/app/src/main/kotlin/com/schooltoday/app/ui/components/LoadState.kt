@@ -71,7 +71,9 @@ fun LoadErrorCard(
         is DataError.Unknown -> {
             icon = Icons.Outlined.ErrorOutline
             title = stringResource(R.string.error_unknown_title)
-            body = error.detail ?: stringResource(R.string.error_unknown_body)
+            // Текст сервера/винятку не показуємо: він не локалізований і може
+            // містити технічні деталі. Показуємо зрозумілий загальний текст.
+            body = stringResource(R.string.error_unknown_body)
         }
     }
 

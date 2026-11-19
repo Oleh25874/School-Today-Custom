@@ -20,8 +20,6 @@ data class Session(
     val selectedPupilId: Int?,
 ) {
     val selectedPupil: SessionPupil? get() = pupils.firstOrNull { it.id == selectedPupilId } ?: pupils.firstOrNull()
-
-    val isParent: Boolean get() = pupils.size > 1
 }
 
 @Immutable
@@ -69,7 +67,7 @@ class SessionStore(context: Context) {
         prefs.edit { clear() }
     }
 
-    /** Формат простий: `id\u001Fname\u001Fclass` через `\u001E`, щоб не тягнути JSON. */
+    /** Формат простий: `id\u001Fname\u001Fclass\u001Fbirthday` через `\u001E`, щоб не тягнути JSON. */
     private fun loadPupils(): List<SessionPupil> {
         val raw = prefs.getString(KEY_PUPILS, null) ?: return emptyList()
         return raw.split(RECORD_SEPARATOR)
@@ -81,12 +79,15 @@ class SessionStore(context: Context) {
                     id = id,
                     name = parts.getOrNull(1).orEmpty(),
                     className = parts.getOrNull(2).orEmpty(),
+                    birthday = parts.getOrNull(3)
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 )
             }
     }
 
     private fun encodePupils(pupils: List<SessionPupil>): String = pupils.joinToString(RECORD_SEPARATOR) {
-        "${it.id}$FIELD_SEPARATOR${it.name}$FIELD_SEPARATOR${it.className}"
+        "${it.id}$FIELD_SEPARATOR${it.name}$FIELD_SEPARATOR${it.className}$FIELD_SEPARATOR${it.birthday ?: ""}"
     }
 
     private companion object {

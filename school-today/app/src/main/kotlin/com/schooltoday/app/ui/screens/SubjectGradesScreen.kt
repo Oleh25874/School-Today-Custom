@@ -153,7 +153,7 @@ private fun GradeRow(mark: MarkEntry) {
             }
             mark.topic?.let { topic ->
                 Text(
-                    text = "Тема: $topic",
+                    text = stringResource(R.string.subject_topic, topic),
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

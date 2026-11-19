@@ -79,7 +79,7 @@ fun ConnectChildScreen(
                 value = code,
                 onValueChange = { code = it },
                 label = { Text(stringResource(R.string.connect_child_code)) },
-                placeholder = { Text("АБВГД123") },
+                placeholder = { Text(stringResource(R.string.connect_child_code_example)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )

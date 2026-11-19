@@ -1,8 +1,30 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Секрети підпису не тримаємо в git: читаємо keystore.properties (файл
+// у .gitignore) або змінні середовища. Без них release збереться непідписаним.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun signingValue(key: String, env: String): String? =
+    keystoreProperties.getProperty(key)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(env)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingValue("storeFile", "SCHOOLTODAY_STORE_FILE")
+val releaseStorePassword = signingValue("storePassword", "SCHOOLTODAY_STORE_PASSWORD")
+val releaseKeyAlias = signingValue("keyAlias", "SCHOOLTODAY_KEY_ALIAS")
+val releaseKeyPassword = signingValue("keyPassword", "SCHOOLTODAY_KEY_PASSWORD")
+val hasReleaseSigning = releaseStoreFile != null &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
 
 android {
     namespace = "com.schooltoday.app"
@@ -20,11 +42,13 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = file("${System.getProperty("user.home")}/.android/schooltoday-release.keystore")
-            storePassword = "schooltoday123"
-            keyAlias = "schooltoday"
-            keyPassword = "schooltoday123"
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
@@ -36,7 +60,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -54,11 +80,8 @@ android {
         buildConfig = true
     }
 
-    composeOptions {
-        // Strong Skipping Mode: Compose Compiler пропускає рекомпозицію для
-        // @Immutable / @Stable класів — менше рекламів у List/Grid екранах.
-        kotlinCompilerExtensionVersion = "1.5.12"
-    }
+    // Compose Compiler підключається плагіном `org.jetbrains.kotlin.plugin.compose`;
+    // окремий `kotlinCompilerExtensionVersion` під Kotlin 2.x не використовується.
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"

@@ -488,7 +488,7 @@ private fun ClassmateRow(
                     )
                     if (classmate.isMine) {
                         Text(
-                            text = "Я",
+                            text = stringResource(R.string.label_me),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )

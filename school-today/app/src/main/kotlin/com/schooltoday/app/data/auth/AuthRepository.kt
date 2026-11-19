@@ -133,7 +133,7 @@ class AuthRepository(
             is SignInOutcome.NeedsCode -> AuthResult.CodeRequired(outcome.method)
 
             is SignInOutcome.Rejected -> AuthResult.Failed(
-                error = DataError.Unauthorized,
+                error = if (outcome.temporary) DataError.Unknown() else DataError.Unauthorized,
                 message = outcome.message,
             )
 

@@ -13,12 +13,13 @@ import com.schooltoday.app.data.repository.DemoSchoolRepository
 import com.schooltoday.app.data.repository.GuestSchoolRepository
 import com.schooltoday.app.data.repository.RemoteSchoolRepository
 import com.schooltoday.app.data.repository.SchoolRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
 
 /**
  * Ручний DI-контейнер: один екземпляр на застосунок.
@@ -30,6 +31,13 @@ import kotlinx.coroutines.Dispatchers
 class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
+
+    /**
+     * Scope рівня застосунку для фонових задач без UI-власника (наприклад,
+     * повторний вхід після 401). Не GlobalScope: має SupervisorJob і явне
+     * призначення, тому його видно в інструментах і можна скасувати.
+     */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val cache = JsonCache(appContext)
     private val cookies = CookieJar(appContext)
@@ -52,8 +60,11 @@ class AppContainer(context: Context) {
     )
 
     private val remote = RemoteSchoolRepository(api = api, auth = auth)
-    private val demo = DemoSchoolRepository()
-    private val guest = GuestSchoolRepository()
+
+    // Демо/гостьові реалізації створюємо лише коли вони справді потрібні:
+    // у release демо-дані не мають виділятися на старті.
+    private val demo: SchoolRepository by lazy { DemoSchoolRepository() }
+    private val guest: SchoolRepository by lazy { GuestSchoolRepository() }
 
     private val _repository = MutableStateFlow<SchoolRepository>(remote)
     val repository: StateFlow<SchoolRepository> = _repository.asStateFlow()
@@ -73,7 +84,7 @@ class AppContainer(context: Context) {
     init {
         // Автоматичний повторний вхід при 401: спробуємо відновити сесію із збереженими обліковими даними.
         api.onUnauthorized = {
-            GlobalScope.launch(Dispatchers.IO) {
+            appScope.launch {
                 auth.restore()
             }
         }

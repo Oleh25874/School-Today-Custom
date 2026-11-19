@@ -4,7 +4,6 @@ import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.DataException
 import com.schooltoday.app.data.auth.AuthRepository
 import com.schooltoday.app.data.remote.SchoolApi
-import com.schooltoday.app.data.remote.UkrainianWeekdays
 import com.schooltoday.app.model.AttendanceSnapshot
 import com.schooltoday.app.model.CalendarEvent
 import com.schooltoday.app.model.ChatMessage
@@ -24,7 +23,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Справжні дані зі school-today.com. Дитина (pupilID) береться з сесії,
@@ -38,12 +40,15 @@ class RemoteSchoolRepository(
     private val auth: AuthRepository,
 ) : SchoolRepository {
 
-    /** Локальні позначки «виконано» до появи запису на сервер. */
-    private val localCompleted = mutableMapOf<String, Boolean>()
+    /**
+     * Локальні позначки «виконано» до появи запису на сервер.
+     * Кеші потокобезпечні: вкладки й дні можуть вантажитися одночасно.
+     */
+    private val localCompleted = ConcurrentHashMap<String, Boolean>()
 
     /** In-memory кеш для миттєвого перемикання днів і вкладок (TTL = 10 хв). */
-    private val weekScheduleCache = mutableMapOf<String, Cached<List<DaySchedule>>>()
-    private val progressCache = mutableMapOf<Int, Cached<DiarySnapshot>>()
+    private val weekScheduleCache = ConcurrentHashMap<String, Cached<List<DaySchedule>>>()
+    private val progressCache = ConcurrentHashMap<Int, Cached<DiarySnapshot>>()
 
     private data class Cached<T>(val value: T, val ts: Long) {
         fun isFresh(ttlMs: Long): Boolean = System.currentTimeMillis() - ts < ttlMs
@@ -101,7 +106,7 @@ class RemoteSchoolRepository(
         val schedules = results.map { (date, result) ->
             DaySchedule(
                 date = date,
-                dayOfWeekName = UkrainianWeekdays[date.dayOfWeek.value - 1],
+                dayOfWeekName = date.format(WeekdayFormat).replaceFirstChar { it.titlecase(UkLocale) },
                 lessons = result.getOrDefault(emptyList()),
             )
         }
@@ -211,5 +216,8 @@ class RemoteSchoolRepository(
         ?: throw DataException(DataError.Unauthorized)
 
     private fun requirePupilId(): Int = requireSession().selectedPupil?.id
-        ?: throw DataException(DataError.Unauthorized)
+        ?: throw DataException(DataError.Unknown("Pupil not selected"))
 }
+
+private val UkLocale = Locale.forLanguageTag("uk")
+private val WeekdayFormat = DateTimeFormatter.ofPattern("EEEE", UkLocale)
