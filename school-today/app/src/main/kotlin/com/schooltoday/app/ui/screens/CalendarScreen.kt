@@ -139,7 +139,7 @@ fun CalendarScreen(
 }
 
 @Composable
-private fun WeekStrip(
+internal fun WeekStrip(
     week: List<DaySchedule>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
@@ -207,7 +207,7 @@ private fun WeekStrip(
 }
 
 @Composable
-private fun CalendarContent(
+internal fun CalendarContent(
     day: DaySchedule,
     events: List<com.schooltoday.app.model.CalendarEvent>,
 ) {

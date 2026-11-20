@@ -54,6 +54,7 @@ import com.schooltoday.app.ui.screens.ProfileScreen
 import com.schooltoday.app.ui.screens.ProgressScreen
 import com.schooltoday.app.ui.screens.ReportsScreen
 import com.schooltoday.app.ui.screens.SubjectGradesScreen
+import com.schooltoday.app.ui.screens.StudyScheduleScreen
 import com.schooltoday.app.ui.screens.StudyScreen
 import com.schooltoday.app.ui.screens.StudySection
 import com.schooltoday.app.ui.theme.SchoolTodayTheme
@@ -232,6 +233,12 @@ fun SchoolTodayApp() {
                 }
                 composable(Routes.Diary) {
                     DiaryScreen(
+                        onBack = { navController.popBackStack() },
+                        onSignIn = { navController.navigate(Routes.Login) },
+                    )
+                }
+                composable(Routes.StudySchedule) {
+                    StudyScheduleScreen(
                         onBack = { navController.popBackStack() },
                         onSignIn = { navController.navigate(Routes.Login) },
                     )

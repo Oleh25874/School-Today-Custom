@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.WorkspacePremium
@@ -35,6 +36,7 @@ enum class StudySection(
     val route: String?,
 ) {
     Diary(R.string.study_diary, Icons.AutoMirrored.Outlined.MenuBook, Routes.Diary),
+    Schedule(R.string.study_nastya_schedule, Icons.AutoMirrored.Outlined.EventNote, Routes.StudySchedule),
     Progress(R.string.study_progress, Icons.Outlined.Insights, Routes.Progress),
     Tasks(R.string.study_tasks, Icons.AutoMirrored.Outlined.Assignment, Routes.Homework),
     Certificates(R.string.study_certificates, Icons.Outlined.WorkspacePremium, Routes.Reports),
