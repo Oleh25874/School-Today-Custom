@@ -72,6 +72,8 @@
     <string name="study_subtitle">Щоденник, оцінки та завдання</string>
     <string name="study_diary">Щоденник</string>
     <string name="study_nastya_schedule">Розклад Насті</string>
+    <string name="nastya_login_title">Вхід у акаунт Насті</string>
+    <string name="nastya_login_subtitle">Підключіть шкільний акаунт Насті, щоб побачити її розклад</string>
     <string name="study_rewards">Заохочення</string>
     <string name="rewards_total_label">Усього балів</string>
     <string name="rewards_lessons_group">Бали за уроки</string>

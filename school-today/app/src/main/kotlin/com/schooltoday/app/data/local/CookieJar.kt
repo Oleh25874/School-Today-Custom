@@ -7,6 +7,16 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 /**
+ * Інтерфейс для сховища cookie — дозволяє мати кілька незалежних реалізацій
+ * (наприклад, для основного акаунту та для акаунту Насті).
+ */
+interface CookieStore {
+    fun header(): String?
+    fun store(setCookieHeaders: List<String>)
+    fun clear()
+}
+
+/**
  * Власне сховище cookie замість системного `CookieManager`.
  *
  * Причина: `CookieManager` живе всередині WebView-провайдера, який на частині
@@ -17,7 +27,7 @@ import java.time.format.DateTimeFormatter
  * Зберігаємо лише name/value та термін дії: шлях, домен і прапорці `HttpOnly`
  * для одного хоста нічого не змінюють.
  */
-class CookieJar(context: Context) {
+class CookieJar(context: Context) : CookieStore {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("cookies", Context.MODE_PRIVATE)
@@ -30,7 +40,7 @@ class CookieJar(context: Context) {
      * `Set-Cookie` один одного.
      */
     @Synchronized
-    fun header(): String? {
+    override fun header(): String? {
         val alive = expiry().filterValues { it > System.currentTimeMillis() }
         if (alive.isEmpty()) return null
         val stored = values()
@@ -42,7 +52,7 @@ class CookieJar(context: Context) {
 
     /** Розбирає всі `Set-Cookie` відповіді; прострочені cookie видаляє. */
     @Synchronized
-    fun store(setCookieHeaders: List<String>) {
+    override fun store(setCookieHeaders: List<String>) {
         if (setCookieHeaders.isEmpty()) return
 
         val expiryMap = expiry().toMutableMap()
@@ -95,7 +105,7 @@ class CookieJar(context: Context) {
     }
 
     @Synchronized
-    fun clear() {
+    override fun clear() {
         prefs.edit { clear() }
     }
 

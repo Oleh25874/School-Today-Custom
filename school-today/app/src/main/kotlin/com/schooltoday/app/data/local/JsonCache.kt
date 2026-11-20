@@ -11,9 +11,9 @@ import java.security.MessageDigest
  * Навіщо: екран показує дані одразу після холодного старту й працює без мережі,
  * а свіжі дані приїжджають фоном.
  */
-class JsonCache(context: Context) {
+class JsonCache(context: Context, subdir: String = "api") {
 
-    private val dir = File(context.cacheDir, "api").apply { mkdirs() }
+    private val dir = File(context.cacheDir, subdir).apply { mkdirs() }
 
     /** Повертає тіло й вік у мілісекундах або null, якщо кешу немає. */
     fun read(key: String): CachedResponse? {

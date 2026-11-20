@@ -14,10 +14,10 @@ object Routes {
     const val ChatList = "chat"
     const val ChatThread = "chat/{chatId}?chatName={chatName}"
     const val News = "news"
-    const val Account = "account"
-    const val ConnectChild = "connect-child"
-    const val Notifications = "notifications"
     const val SubjectGrades = "subject-grades/{subjectId}"
+
+    /** Екран входу для акаунта Насті. */
+    const val NastyaLogin = "nastya-login"
 
     /** Маршрут стрічки чату з назвою діалогу в аргументах. */
     fun chatThread(chatId: Int, chatName: String): String =

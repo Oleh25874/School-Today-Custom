@@ -29,7 +29,7 @@ import com.schooltoday.app.model.StudyPeriod
 import com.schooltoday.app.BuildConfig
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.DataException
-import com.schooltoday.app.data.local.DeviceIdStore
+import com.schooltoday.app.data.local.DeviceIdProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -70,7 +70,7 @@ enum class TwoFactorMethod { Email, Authenticator, Unknown }
  */
 class SchoolApi(
     private val client: ApiClient,
-    private val deviceIds: DeviceIdStore,
+    private val deviceIds: DeviceIdProvider,
 ) {
 
     /** Колбек на 401 Unauthorized для автоматичного повторного входу. */

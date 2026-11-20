@@ -13,9 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.SwitchAccount
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -58,9 +55,6 @@ fun ProfileScreen(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     onSignIn: () -> Unit,
-    onOpenAccount: () -> Unit,
-    onOpenConnectChild: () -> Unit,
-    onOpenNotifications: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
@@ -220,26 +214,6 @@ fun ProfileScreen(
                                 title = stringResource(R.string.profile_sign_out),
                                 subtitle = session.email,
                                 onClick = { confirmSignOut = true },
-                            )
-                            SettingsRow(
-                                icon = Icons.Outlined.Edit,
-                                title = accountTitle,
-                                subtitle = stringResource(R.string.account_subtitle),
-                                onClick = onOpenAccount,
-                            )
-                            if (session.pupils.isNotEmpty()) {
-                                SettingsRow(
-                                    icon = Icons.Outlined.PersonAdd,
-                                    title = connectChildTitle,
-                                    subtitle = stringResource(R.string.connect_child_subtitle),
-                                    onClick = onOpenConnectChild,
-                                )
-                            }
-                            SettingsRow(
-                                icon = Icons.Outlined.NotificationsNone,
-                                title = stringResource(R.string.profile_notifications),
-                                subtitle = stringResource(R.string.profile_notifications_sub),
-                                onClick = onOpenNotifications,
                             )
                         }
                     }

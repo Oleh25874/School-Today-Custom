@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
 import com.schooltoday.app.data.AppContainer
 import com.schooltoday.app.data.DataError
-import com.schooltoday.app.data.auth.Session
+import com.schooltoday.app.data.auth.NastyaSession
 import com.schooltoday.app.data.toDataError
 import com.schooltoday.app.model.DaySchedule
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,8 +17,8 @@ import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
 /**
- * Розклад обраної дитини на тиждень — лише уроки, без подій календаря.
- * Окремий екран у «Навчанні», щоб не тягнути зайвий запит `calendarEvents`.
+ * Розклад Насті на тиждень — лише уроки, без подій календаря.
+ * Використовує ізольований репозиторій акаунту Насті.
  */
 @Immutable
 data class StudyScheduleUiState(
@@ -33,22 +33,20 @@ data class StudyScheduleUiState(
     val isInitialLoading: Boolean get() = days.isEmpty() && isLoading
 }
 
-class StudyScheduleViewModel(container: AppContainer) : SessionAwareViewModel(container) {
+class StudyScheduleViewModel(container: AppContainer) : NastyaSessionAwareViewModel(container) {
 
     private val _state = MutableStateFlow(StudyScheduleUiState())
     val state: StateFlow<StudyScheduleUiState> = _state.asStateFlow()
 
     init {
-        observeSession()
-        // Після входу сесія й джерело даних змінюються майже одночасно.
-        // Якщо спрацював лише колбек сесії, екран міг завантажитися ще з
-        // гостьового репозиторія — тому окремо реагуємо на перемикання.
+        observeNastyaSession()
+        // Реагуємо на зміну репозиторію Насті
         viewModelScope.launch {
-            container.repository.drop(1).collect { load() }
+            container.nastyaRepository.drop(1).collect { load() }
         }
     }
 
-    override fun onSessionChanged(session: Session?) {
+    override fun onNastyaSessionChanged(session: NastyaSession?) {
         load()
     }
 

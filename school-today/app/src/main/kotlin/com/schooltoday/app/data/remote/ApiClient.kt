@@ -4,7 +4,8 @@ import android.util.Log
 import com.schooltoday.app.BuildConfig
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.DataException
-import com.schooltoday.app.data.local.CookieJar
+import com.schooltoday.app.data.local.CookieStore
+import com.schooltoday.app.data.local.DeviceIdProvider
 import com.schooltoday.app.data.local.JsonCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -26,7 +27,7 @@ import java.util.zip.GZIPInputStream
 class ApiClient(
     private val baseUrl: String = BASE_URL,
     private val cache: JsonCache? = null,
-    private val cookies: CookieJar? = null,
+    private val cookies: CookieStore? = null,
 ) {
 
     /** Колбек на 401 Unauthorized — викликається для автоматичного повторного входу. */

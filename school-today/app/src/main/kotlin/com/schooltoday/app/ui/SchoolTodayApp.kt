@@ -37,19 +37,17 @@ import com.schooltoday.app.R
 import com.schooltoday.app.data.settings.ThemeStore
 import com.schooltoday.app.ui.navigation.Destination
 import com.schooltoday.app.ui.navigation.Routes
-import com.schooltoday.app.ui.screens.AccountScreen
 import com.schooltoday.app.ui.screens.AttendanceScreen
 import com.schooltoday.app.ui.screens.CalendarScreen
 import com.schooltoday.app.ui.screens.ChatListScreen
 import com.schooltoday.app.ui.screens.ChatThreadScreen
 import com.schooltoday.app.ui.screens.ClassScreen
-import com.schooltoday.app.ui.screens.ConnectChildScreen
 import com.schooltoday.app.ui.screens.DiaryScreen
 import com.schooltoday.app.ui.screens.HomeScreen
 import com.schooltoday.app.ui.screens.HomeworkScreen
 import com.schooltoday.app.ui.screens.LoginScreen
+import com.schooltoday.app.ui.screens.NastyaLoginScreen
 import com.schooltoday.app.ui.screens.NewsScreen
-import com.schooltoday.app.ui.screens.NotificationsScreen
 import com.schooltoday.app.ui.screens.ProfileScreen
 import com.schooltoday.app.ui.screens.ProgressScreen
 import com.schooltoday.app.ui.screens.ReportsScreen
@@ -226,9 +224,6 @@ fun SchoolTodayApp() {
                             themeStore.save(mode)
                         },
                         onSignIn = { navController.navigate(Routes.Login) },
-                        onOpenAccount = { navController.navigate(Routes.Account) },
-                        onOpenConnectChild = { navController.navigate(Routes.ConnectChild) },
-                        onOpenNotifications = { navController.navigate(Routes.Notifications) },
                     )
                 }
                 composable(Routes.Diary) {
@@ -240,7 +235,13 @@ fun SchoolTodayApp() {
                 composable(Routes.StudySchedule) {
                     StudyScheduleScreen(
                         onBack = { navController.popBackStack() },
-                        onSignIn = { navController.navigate(Routes.Login) },
+                        onSignIn = { navController.navigate(Routes.NastyaLogin) },
+                    )
+                }
+                composable(Routes.NastyaLogin) {
+                    NastyaLoginScreen(
+                        onBack = { navController.popBackStack() },
+                        onSignedIn = { navController.popBackStack() },
                     )
                 }
                 composable(Routes.Homework) {
@@ -299,21 +300,6 @@ fun SchoolTodayApp() {
                         chatName = chatName.ifBlank { stringResource(R.string.chat_title) },
                         onBack = { navController.popBackStack() },
                         onSignIn = { navController.navigate(Routes.Login) },
-                    )
-                }
-                composable(Routes.Account) {
-                    AccountScreen(
-                        onBack = { navController.popBackStack() },
-                    )
-                }
-                composable(Routes.ConnectChild) {
-                    ConnectChildScreen(
-                        onBack = { navController.popBackStack() },
-                    )
-                }
-                composable(Routes.Notifications) {
-                    NotificationsScreen(
-                        onBack = { navController.popBackStack() },
                     )
                 }
                 composable(

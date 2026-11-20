@@ -4,15 +4,23 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 
-class DeviceIdStore(context: Context) {
+/**
+ * Інтерфейс для сховища ідентифікаторів пристрою.
+ */
+interface DeviceIdProvider {
+    val deviceId: String
+    val osDeviceId: String
+}
+
+class DeviceIdStore(context: Context) : DeviceIdProvider {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("device_ids", Context.MODE_PRIVATE)
 
-    val deviceId: String
+    override val deviceId: String
         get() = prefs.getString(KEY_DEVICE_ID, null) ?: generateAndSave(KEY_DEVICE_ID)
 
-    val osDeviceId: String
+    override val osDeviceId: String
         get() = prefs.getString(KEY_OS_DEVICE_ID, null) ?: generateAndSave(KEY_OS_DEVICE_ID)
 
     private fun generateAndSave(key: String): String {

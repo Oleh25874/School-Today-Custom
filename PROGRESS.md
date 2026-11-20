@@ -746,3 +746,37 @@ compileSdk 35, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.12.01, Gradle 8.11.1.
   вкладкою «Календар» на ту саму дату.
 - `assembleRelease` — успішно; `lintRelease` — 0 errors, 18 warnings
   (лише застарілі залежності/AGP).
+
+## Що зроблено (етап 21 — профіль: прибирання неробочих пунктів + «Розклад Насті» із ізольованою авторизацією)
+
+### 1. Екран «Профіль»: вилучено 3 неробочі тайли
+У секції **«Акаунт»** видалені пункти, які викликали краш:
+- «Зміна даних облікового запису» (електронна пошта й пароль)
+- «Підключити дитину» (код запрошення від школи)
+- «Сповіщення» (ще не налаштовано)
+
+Залишився лише **«Вийти з акаунта»** (або «Увійти в акаунт», якщо сесії немає).
+Видалені відповідні маршрути `Routes.Account`, `Routes.ConnectChild`, `Routes.Notifications` та їх `composable` у `SchoolTodayApp`, прибрані імпорти екранів `AccountScreen`, `ConnectChildScreen`, `NotificationsScreen`.
+
+### 2. «Розклад Насті» — повністю ізольований акаунт
+Додано повністю автономний шар даних для акаунту Насті (префікс `nastya_` у всіх SharedPreferences):
+
+- **NastyaSessionStore** — `nastya_session.xml` (сесія, ім'я, email, дитини)
+- **NastyaCookieJar** — `nastya_cookies.xml` (cookie `.AspNetCore.Identity.Application`)
+- **NastyaDeviceIdStore** — `nastya_device_ids.xml` (власні `deviceId` / `osDeviceId`)
+- **NastyaAuthRepository** — `nastya_auth_credentials.xml` (збережені облікові дані для автовходу)
+- **NastyaApiClient / NastyaSchoolApi** — власні екземпляри з Настиними cookies та DeviceId
+- **NastyaRemoteSchoolRepository** — реалізує лише `weekSchedule`/`weekScheduleFor`; інші методи — `UnsupportedOperationException`; при відсутній сесії кидає `DataError.Unauthorized`
+- **NastyaSessionAwareViewModel** — база для ViewModel Насті (підписка на `nastyaAuth.session`)
+- **StudyScheduleViewModel** — перероблено на `NastyaSessionAwareViewModel`, використовує `container.nastyaRepository`
+- **NastyaLoginViewModel / NastyaLoginScreen** — повна копія входу з реюзом внутрішніх компонентів `LoginScreen` (зроблено `internal`)
+- **Маршрут `nastya-login`** — відкривається з «Розклад Насті» при відсутній сесії Насті; після входу `popBackStack()` повертає до розкладу
+
+**Ключова ізоляція:** вхід/оновлення сесії Насті **ніколи** не чіпає основний акаунт — різні cookie-jar, різні DeviceId, різні credentials, різний кеш.
+
+**UI:** «Розклад Насті» повторно використовує `WeekStrip` і `CalendarContent` з вкладки «Календар» (тепер `internal`), тому вигляд 1-в-1: тижнева смуга, картки уроків, фільтрація за датою (`Europe/Kyiv`), сортування за `startTime`.
+
+### Перевірено на емуляторі
+- Debug: «Навчання» → «Розклад Насті» → «Потрібен вхід» → «Увійти» → NastyaLoginScreen (стиль 1-в-1 з основним вхідом) → назад повертає до розкладу.
+- Профіль: в «Акаунті» лише один пункт (вхід/вихід).
+- `assembleRelease` — успішно; `lintRelease` — 0 errors, 21 warnings (лише застарілі залежності/AGP + 3 UnusedResources).

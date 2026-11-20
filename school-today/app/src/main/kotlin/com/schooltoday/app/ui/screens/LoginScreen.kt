@@ -173,7 +173,7 @@ fun LoginScreen(
 
 /** Рядок вибору школи — клікабельне поле-картка з повною шириною. */
 @Composable
-private fun SchoolSelector(
+internal fun SchoolSelector(
     selected: School?,
     schools: List<School>,
     onSelect: (School) -> Unit,
@@ -228,7 +228,7 @@ private fun SchoolSelector(
 
 /** Розкривний список шкіл. */
 @Composable
-private fun SchoolDropdown(
+internal fun SchoolDropdown(
     schools: List<School>,
     onSelect: (School) -> Unit,
     onClose: () -> Unit,
@@ -260,7 +260,7 @@ private fun SchoolDropdown(
 
 /** Рядок вибору регіону — клікабельне поле-картка з повною шириною. */
 @Composable
-private fun RegionSelector(
+internal fun RegionSelector(
     selected: String?,
     regions: List<String>,
     onSelect: (String) -> Unit,
@@ -315,7 +315,7 @@ private fun RegionSelector(
 
 /** Розкривний список регіонів. */
 @Composable
-private fun RegionDropdown(
+internal fun RegionDropdown(
     regions: List<String>,
     onSelect: (String) -> Unit,
     onClose: () -> Unit,
@@ -347,7 +347,7 @@ private fun RegionDropdown(
 
 /** Мережеві й серверні помилки — людською мовою. */
 @Composable
-private fun messageFor(
+internal fun messageFor(
     error: com.schooltoday.app.data.DataError,
     serverMessage: String?,
 ): String = when (error) {
@@ -360,7 +360,7 @@ private fun messageFor(
 }
 
 @Composable
-private fun CredentialsForm(
+internal fun CredentialsForm(
     email: String,
     onEmailChange: (String) -> Unit,
     password: String,
@@ -486,7 +486,7 @@ private fun CredentialsForm(
 }
 
 @Composable
-private fun CodeForm(
+internal fun CodeForm(
     code: String,
     onCodeChange: (String) -> Unit,
     codeValid: Boolean,
@@ -565,7 +565,7 @@ private fun ErrorText(text: String) {
 
 /** Заглушка «Немає облікового запису?» + реєстрація. */
 @Composable
-private fun RegisterFooter(
+internal fun RegisterFooter(
     onRegister: () -> Unit = {},
 ) {
     Row(
