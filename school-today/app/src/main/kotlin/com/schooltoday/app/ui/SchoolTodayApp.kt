@@ -53,8 +53,6 @@ import com.schooltoday.app.ui.screens.ProgressScreen
 import com.schooltoday.app.ui.screens.ReportsScreen
 import com.schooltoday.app.ui.screens.SubjectGradesScreen
 import com.schooltoday.app.ui.screens.StudyScheduleScreen
-import com.schooltoday.app.ui.screens.StudyScreen
-import com.schooltoday.app.ui.screens.StudySection
 import com.schooltoday.app.ui.theme.SchoolTodayTheme
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -88,7 +86,6 @@ fun SchoolTodayApp() {
         val scope = rememberCoroutineScope()
         val soonTemplate = stringResource(R.string.section_soon)
         val signedInMessage = stringResource(R.string.login_signed_in)
-        val sectionLabels = StudySection.entries.associateWith { stringResource(it.labelRes) }
 
         // Перехід між вкладками — м'яке згасання; у другорівневий екран —
         // короткий зсув уперед, як у Material 3 Expressive.
@@ -180,11 +177,14 @@ fun SchoolTodayApp() {
             ) {
                 composable(Destination.Home.route) {
                     HomeScreen(
-                        onOpenSchedule = { openTab(Destination.Calendar) },
+                        onOpenNews = { navController.navigate(Routes.News) },
+                        onOpenSchedule = { navController.navigate(Routes.Calendar) },
+                        onOpenDiary = { navController.navigate(Routes.Diary) },
                         onOpenProgress = { navController.navigate(Routes.Progress) },
                         onOpenHomework = { navController.navigate(Routes.Homework) },
+                        onOpenReports = { navController.navigate(Routes.Reports) },
+                        onOpenNastyaSchedule = { navController.navigate(Routes.StudySchedule) },
                         onOpenChat = { navController.navigate(Routes.ChatList) },
-                        onOpenNews = { navController.navigate(Routes.News) },
                         onSignIn = { navController.navigate(Routes.Login) },
                     )
                 }
@@ -194,21 +194,10 @@ fun SchoolTodayApp() {
                         onSignIn = { navController.navigate(Routes.Login) },
                     )
                 }
-                composable(Destination.Calendar.route) {
+                composable(Routes.Calendar) {
                     CalendarScreen(
+                        onBack = { navController.popBackStack() },
                         onSignIn = { navController.navigate(Routes.Login) },
-                    )
-                }
-                composable(Destination.Study.route) {
-                    StudyScreen(
-                        onOpenSection = { section ->
-                            val route = section.route
-                            if (route != null) {
-                                navController.navigate(route)
-                            } else {
-                                showSoon(sectionLabels.getValue(section))
-                            }
-                        },
                     )
                 }
                 composable(Destination.Class.route) {

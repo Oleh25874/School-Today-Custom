@@ -42,7 +42,7 @@ import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
-import com.schooltoday.app.ui.components.ScreenHeader
+import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.CalendarViewModel
@@ -57,6 +57,7 @@ private val EventMonthFormat = DateTimeFormatter.ofPattern("MMM", Locale.forLang
 
 @Composable
 fun CalendarScreen(
+    onBack: () -> Unit,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CalendarViewModel = viewModel(factory = AppViewModelProvider.Factory),
@@ -65,6 +66,11 @@ fun CalendarScreen(
     val error = state.error
 
     Column(modifier = modifier.fillMaxSize()) {
+        DetailTopBar(
+            title = stringResource(R.string.tab_calendar),
+            onBack = onBack,
+        )
+
         Column(
             modifier = Modifier.padding(
                 start = Spacing.screenHorizontal,
@@ -72,10 +78,6 @@ fun CalendarScreen(
                 top = Spacing.sm,
             ),
         ) {
-            ScreenHeader(
-                title = stringResource(R.string.tab_calendar),
-                subtitle = stringResource(R.string.calendar_subtitle),
-            )
             if (state.days.isNotEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

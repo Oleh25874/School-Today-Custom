@@ -14,6 +14,7 @@ object Routes {
     const val ChatList = "chat"
     const val ChatThread = "chat/{chatId}?chatName={chatName}"
     const val News = "news"
+    const val Calendar = "calendar"
     const val SubjectGrades = "subject-grades/{subjectId}"
 
     /** Екран входу для акаунта Насті. */

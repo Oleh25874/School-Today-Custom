@@ -9,21 +9,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.automirrored.outlined.EventNote
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,11 +43,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
 import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.ui.AppViewModelProvider
-import com.schooltoday.app.ui.components.ChipTone
-import com.schooltoday.app.ui.components.CompactActionCard
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.SectionHeader
-import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.HomeViewModel
 import java.time.LocalDate
@@ -55,11 +56,14 @@ private val NewsDateFormat =
 
 @Composable
 fun HomeScreen(
+    onOpenNews: () -> Unit,
     onOpenSchedule: () -> Unit,
+    onOpenDiary: () -> Unit,
     onOpenProgress: () -> Unit,
     onOpenHomework: () -> Unit,
+    onOpenReports: () -> Unit,
+    onOpenNastyaSchedule: () -> Unit,
     onOpenChat: () -> Unit,
-    onOpenNews: () -> Unit,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(factory = AppViewModelProvider.Factory),
@@ -70,76 +74,163 @@ fun HomeScreen(
         // Картка привітання закріплена зверху екрана.
         CompactInfoCard(state = state)
 
-        // Увесь вільний простір між карткою привітання й нижнім NavigationBar
-        // віддаємо центральному контейнеру, ччий вміст центрується по вертикалі.
+        // Основний контент: скроллюваний блок, що займає весь вільний простір
+        // між карткою привітання й нижнім NavigationBar.
         Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = Spacing.screenHorizontal)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
+            if (!state.isSignedIn) {
+                ConnectAccountCard(onSignIn = onSignIn)
+            }
+
+            // Блок «Швидкий доступ» із 8 тайлами у сітці 2×4.
+            // Якщо контент не вміщується — він скроллиться.
             SectionHeader(title = stringResource(R.string.home_section_quick))
 
-            if (!state.isSignedIn) {
-                Spacer(modifier = Modifier.height(Spacing.md))
-                ConnectAccountCard(onSignIn = onSignIn)
-            } else {
-                // Бокз «Новини» на всю ширину зверху над сіткою 2×2.
-                CompactActionCard(
-                    icon = Icons.Outlined.School,
-                    title = stringResource(R.string.home_tab_news),
-                    subtitle = stringResource(R.string.home_news_subtitle),
-                    onClick = onOpenNews,
-                    modifier = Modifier.fillMaxWidth().widthIn(min = 700.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Рядок 1: Новини, Розклад
+                HomeTileRow(
+                    leftTile = HomeTileData(
+                        icon = Icons.Outlined.School,
+                        titleRes = R.string.home_tab_news,
+                        subtitleRes = R.string.home_news_subtitle,
+                        onClick = onOpenNews,
+                    ),
+                    rightTile = HomeTileData(
+                        icon = Icons.Outlined.CalendarMonth,
+                        titleRes = R.string.home_quick_schedule,
+                        subtitleRes = R.string.home_quick_schedule_sub,
+                        onClick = onOpenSchedule,
+                    ),
                 )
 
-                Spacer(modifier = Modifier.height(Spacing.md))
+                // Рядок 2: Щоденник, Оцінки
+                HomeTileRow(
+                    leftTile = HomeTileData(
+                        icon = Icons.AutoMirrored.Outlined.MenuBook,
+                        titleRes = R.string.home_quick_diary,
+                        subtitleRes = R.string.home_quick_diary_sub,
+                        onClick = onOpenDiary,
+                    ),
+                    rightTile = HomeTileData(
+                        icon = Icons.Outlined.Insights,
+                        titleRes = R.string.home_quick_marks,
+                        subtitleRes = R.string.home_quick_marks_sub,
+                        onClick = onOpenProgress,
+                    ),
+                )
 
-                // Сітка 2×2 з основними швидкими діями: однаковий відступ по всіх
-                // сторонах хреста (і між картками в рядку, і між рядками).
-                Column(
-                    modifier = Modifier.fillMaxWidth().widthIn(min = 700.dp),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-                    ) {
-                        CompactActionCard(
-                            icon = Icons.Outlined.CalendarMonth,
-                            title = stringResource(R.string.home_quick_schedule),
-                            subtitle = stringResource(R.string.home_quick_schedule_sub),
-                            onClick = onOpenSchedule,
-                            modifier = Modifier.weight(1f),
-                        )
-                        CompactActionCard(
-                            icon = Icons.Outlined.Insights,
-                            title = stringResource(R.string.home_quick_marks),
-                            subtitle = stringResource(R.string.home_quick_marks_sub),
-                            onClick = onOpenProgress,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-                    ) {
-                        CompactActionCard(
-                            icon = Icons.AutoMirrored.Outlined.Assignment,
-                            title = stringResource(R.string.home_quick_homework),
-                            subtitle = stringResource(R.string.home_quick_homework_sub),
-                            onClick = onOpenHomework,
-                            modifier = Modifier.weight(1f),
-                        )
-                        CompactActionCard(
-                            icon = Icons.AutoMirrored.Outlined.Chat,
-                            title = stringResource(R.string.home_quick_chat),
-                            subtitle = stringResource(R.string.home_quick_chat_sub),
-                            onClick = onOpenChat,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                // Рядок 3: Завдання, Табелі й свідоцтва
+                HomeTileRow(
+                    leftTile = HomeTileData(
+                        icon = Icons.AutoMirrored.Outlined.Assignment,
+                        titleRes = R.string.home_quick_homework,
+                        subtitleRes = R.string.home_quick_homework_sub,
+                        onClick = onOpenHomework,
+                    ),
+                    rightTile = HomeTileData(
+                        icon = Icons.Outlined.WorkspacePremium,
+                        titleRes = R.string.home_quick_reports,
+                        subtitleRes = R.string.home_quick_reports_sub,
+                        onClick = onOpenReports,
+                    ),
+                )
+
+                // Рядок 4: Розклад Насті, Чат
+                HomeTileRow(
+                    leftTile = HomeTileData(
+                        icon = Icons.AutoMirrored.Outlined.EventNote,
+                        titleRes = R.string.home_quick_nastya,
+                        subtitleRes = R.string.home_quick_nastya_sub,
+                        onClick = onOpenNastyaSchedule,
+                    ),
+                    rightTile = HomeTileData(
+                        icon = Icons.AutoMirrored.Outlined.Chat,
+                        titleRes = R.string.home_quick_chat,
+                        subtitleRes = R.string.home_quick_chat_sub,
+                        onClick = onOpenChat,
+                    ),
+                )
             }
+        }
+    }
+}
+
+data class HomeTileData(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val titleRes: Int,
+    val subtitleRes: Int,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun HomeTileRow(
+    leftTile: HomeTileData,
+    rightTile: HomeTileData,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        HomeTile(tile = leftTile, modifier = Modifier.weight(1f))
+        HomeTile(tile = rightTile, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun HomeTile(
+    tile: HomeTileData,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = tile.onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(132.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier.size(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = tile.icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(
+                text = stringResource(tile.titleRes),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(tile.subtitleRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -161,6 +252,7 @@ private fun CompactInfoCard(state: com.schooltoday.app.ui.viewmodel.HomeUiState)
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = Spacing.screenHorizontal)
             .height(100.dp),
     ) {
         Column(
@@ -199,7 +291,7 @@ private fun ConnectAccountCard(onSignIn: () -> Unit) {
             modifier = Modifier.padding(Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            Surface(
+            androidx.compose.material3.Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.1f),
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

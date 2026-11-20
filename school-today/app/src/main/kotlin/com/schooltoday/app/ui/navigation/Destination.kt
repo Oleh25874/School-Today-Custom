@@ -2,13 +2,9 @@ package com.schooltoday.app.ui.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
@@ -16,8 +12,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.schooltoday.app.R
 
 /**
- * П'ять вкладок нижньої навігації — та сама структура, що у старому застосунку:
- * Головна · Календар · Навчання · Клас · Профіль.
+ * Три вкладки нижньої навігації:
+ * Головна · Клас · Профіль.
+ * Календар і Навчання перенесені на Головний екран як тайли.
  */
 enum class Destination(
     val route: String,
@@ -30,18 +27,6 @@ enum class Destination(
         labelRes = R.string.tab_home,
         selectedIcon = Icons.Filled.Home,
         unselectedIcon = Icons.Outlined.Home,
-    ),
-    Calendar(
-        route = "calendar",
-        labelRes = R.string.tab_calendar,
-        selectedIcon = Icons.Filled.CalendarMonth,
-        unselectedIcon = Icons.Outlined.CalendarMonth,
-    ),
-    Study(
-        route = "study",
-        labelRes = R.string.tab_study,
-        selectedIcon = Icons.AutoMirrored.Filled.MenuBook,
-        unselectedIcon = Icons.AutoMirrored.Outlined.MenuBook,
     ),
     Class(
         route = "class",

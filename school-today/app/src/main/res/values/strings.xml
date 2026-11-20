@@ -32,11 +32,12 @@
     <string name="home_connect_title">Підключіть шкільний акаунт</string>
     <string name="home_connect_body">Розклад, оцінки та домашні завдання з’являться тут після входу.</string>
     <string name="home_news_subtitle">Оголошення та події школи</string>
+    <string name="home_tab_news">Новини</string>
     <string name="home_section_quick">Швидкий доступ</string>
     <string name="home_quick_schedule">Розклад</string>
-    <string name="home_quick_schedule_sub">Уроки та зміни</string>
+    <string name="home_quick_schedule_sub">Розклад на тиждень</string>
     <string name="home_quick_marks">Оцінки</string>
-    <string name="home_quick_marks_sub">Щоденник і бали</string>
+    <string name="home_quick_marks_sub">Успішність і бали</string>
     <string name="home_quick_homework">Завдання</string>
     <string name="home_quick_homework_sub">Що задано додому</string>
     <string name="home_quick_chat">Чат</string>
@@ -46,8 +47,13 @@
     <string name="news_read_more">Читати далі</string>
     <string name="news_collapse">Згорнути</string>
 
-    <!-- Вкладки головного екрана -->
-    <string name="home_tab_news">Новини</string>
+    <!-- Нових 8 тайлів на головному -->
+    <string name="home_quick_diary">Щоденник</string>
+    <string name="home_quick_diary_sub">Уроки, теми та відвідуваність</string>
+    <string name="home_quick_reports">Табелі й свідоцтва</string>
+    <string name="home_quick_reports_sub">Підсумкові оцінки за рік</string>
+    <string name="home_quick_nastya">Розклад Насті</string>
+    <string name="home_quick_nastya_sub">Уроки та розклад тижня</string>
 
     <!-- Календар -->
     <string-array name="weekdays_short">
