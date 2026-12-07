@@ -7,6 +7,7 @@ object Routes {
     const val Diary = "diary"
     const val StudySchedule = "study-schedule"
     const val Homework = "homework"
+    const val Outages = "outages"
     const val Rewards = "rewards"
     const val Progress = "progress"
     const val Attendance = "attendance"

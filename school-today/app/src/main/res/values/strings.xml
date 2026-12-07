@@ -303,4 +303,36 @@
     <string name="login_confirm">Підтвердити</string>
     <string name="login_change_data">Змінити дані</string>
     <string name="login_signed_in">Вітаємо в School Today!</string>
+
+    <!-- Відключення світла -->
+    <string name="home_quick_outages">Світло</string>
+    <string name="home_quick_outages_sub">Графіки: Дім і Школа</string>
+    <string name="outages_title">Відключення світла</string>
+    <string name="outages_refresh">Оновити графік</string>
+    <string name="outages_cached_banner">Немає зв\'язку: показано збережений графік станом на %1$s</string>
+    <string name="outages_home">Дім</string>
+    <string name="outages_school">Школа</string>
+    <string name="outages_configure">Налаштувати чергу</string>
+    <string name="outages_not_configured">Чергу не обрано</string>
+    <string name="outages_status_on">Світло є</string>
+    <string name="outages_status_off_until">Немає до %1$s</string>
+    <string name="outages_status_maybe_until">Можливо немає до %1$s</string>
+    <string name="outages_status_unknown">Немає даних</string>
+    <string name="outages_next_off">Наступне відключення: %1$s</string>
+    <string name="outages_next_on">Очікується увімкнення о %1$s</string>
+    <string name="outages_no_more_today">Більше відключень сьогодні немає</string>
+    <string name="outages_setup_prompt_title">Налаштуйте локацію «%1$s»</string>
+    <string name="outages_setup_prompt_body">Оберіть ваше обленерго та чергу один раз — додаток показуватиме актуальний графік щодня.</string>
+    <string name="outages_pick_queue_btn">Обрати обленерго та чергу</string>
+    <string name="outages_today">Сьогодні</string>
+    <string name="outages_tomorrow">Завтра</string>
+    <string name="outages_not_published">Графік ще не опубліковано</string>
+    <string name="outages_all_day_on">Відключень не заплановано</string>
+    <string name="outages_interval_off">Відключення</string>
+    <string name="outages_interval_maybe">Можливе</string>
+    <string name="outages_pick_provider_title">%1$s: обленерго</string>
+    <string name="outages_pick_queue_title">%1$s: оберіть чергу</string>
+    <string name="outages_search_provider">Пошук області або обленерго</string>
+    <string name="outages_queue_item">Черга %1$s</string>
+    <string name="outages_change_provider">Інше обленерго</string>
 </resources>

@@ -12,13 +12,16 @@ import com.schooltoday.app.data.local.DeviceIdStore
 import com.schooltoday.app.data.local.NastyaCookieJar
 import com.schooltoday.app.data.local.NastyaDeviceIdStore
 import com.schooltoday.app.data.local.NetworkStatus
+import com.schooltoday.app.data.local.OutageSettingsStore
 import com.schooltoday.app.data.local.SnapshotStatus
 import com.schooltoday.app.data.local.SnapshotStore
 import com.schooltoday.app.data.remote.ApiClient
+import com.schooltoday.app.data.remote.OutageApi
 import com.schooltoday.app.data.remote.SchoolApi
 import com.schooltoday.app.data.repository.DemoSchoolRepository
 import com.schooltoday.app.data.repository.GuestSchoolRepository
 import com.schooltoday.app.data.repository.NastyaRemoteSchoolRepository
+import com.schooltoday.app.data.repository.OutageRepository
 import com.schooltoday.app.data.repository.RemoteSchoolRepository
 import com.schooltoday.app.data.repository.SchoolRepository
 import com.schooltoday.app.data.repository.SnapshotSchoolRepository
@@ -121,6 +124,14 @@ class AppContainer(context: Context) {
     // Репозиторій для Насті — окремий StateFlow
     private val _nastyaRepository = MutableStateFlow<SchoolRepository>(nastyaRemote)
     val nastyaRepository: StateFlow<SchoolRepository> = _nastyaRepository.asStateFlow()
+
+    // ===== Відключення світла (ізольований стек: Дім і Школа) =====
+    val outageRepository: OutageRepository by lazy {
+        OutageRepository(
+            api = OutageApi(),
+            store = OutageSettingsStore(appContext),
+        )
+    }
 
     /** Стан офлайн-кешу основного акаунта — для банера в UI. */
     val mainSnapshotStatus: StateFlow<SnapshotStatus>

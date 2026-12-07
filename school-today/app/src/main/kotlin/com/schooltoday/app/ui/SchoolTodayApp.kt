@@ -52,6 +52,7 @@ import com.schooltoday.app.ui.screens.HomeworkScreen
 import com.schooltoday.app.ui.screens.LoginScreen
 import com.schooltoday.app.ui.screens.NastyaLoginScreen
 import com.schooltoday.app.ui.screens.NewsScreen
+import com.schooltoday.app.ui.screens.OutagesScreen
 import com.schooltoday.app.ui.screens.ProfileScreen
 import com.schooltoday.app.ui.screens.ProgressScreen
 import com.schooltoday.app.ui.screens.ReportsScreen
@@ -197,7 +198,7 @@ fun SchoolTodayApp(
                         onOpenSchedule = { navController.navigate(Routes.Calendar) },
                         onOpenDiary = { navController.navigate(Routes.Diary) },
                         onOpenProgress = { navController.navigate(Routes.Progress) },
-                        onOpenHomework = { navController.navigate(Routes.Homework) },
+                        onOpenOutages = { navController.navigate(Routes.Outages) },
                         onOpenReports = { navController.navigate(Routes.Evaluations) },
                         onOpenNastyaSchedule = { navController.navigate(Routes.StudySchedule) },
                         onOpenChat = { navController.navigate(Routes.ChatList) },
@@ -253,6 +254,11 @@ fun SchoolTodayApp(
                     HomeworkScreen(
                         onBack = { navController.popBackStack() },
                         onSignIn = { navController.navigate(Routes.Login) },
+                    )
+                }
+                composable(Routes.Outages) {
+                    OutagesScreen(
+                        onBack = { navController.popBackStack() },
                     )
                 }
                 composable(Routes.Progress) {

@@ -15,10 +15,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.School
@@ -60,7 +60,7 @@ fun HomeScreen(
     onOpenSchedule: () -> Unit,
     onOpenDiary: () -> Unit,
     onOpenProgress: () -> Unit,
-    onOpenHomework: () -> Unit,
+    onOpenOutages: () -> Unit,
     onOpenReports: () -> Unit,
     onOpenNastyaSchedule: () -> Unit,
     onOpenChat: () -> Unit,
@@ -128,13 +128,13 @@ fun HomeScreen(
                     ),
                 )
 
-                // Рядок 3: Завдання, Табелі й свідоцтва
+                // Рядок 3: Відключення світла, Табелі й свідоцтва
                 HomeTileRow(
                     leftTile = HomeTileData(
-                        icon = Icons.AutoMirrored.Outlined.Assignment,
-                        titleRes = R.string.home_quick_homework,
-                        subtitleRes = R.string.home_quick_homework_sub,
-                        onClick = onOpenHomework,
+                        icon = Icons.Outlined.Bolt,
+                        titleRes = R.string.home_quick_outages,
+                        subtitleRes = R.string.home_quick_outages_sub,
+                        onClick = onOpenOutages,
                     ),
                     rightTile = HomeTileData(
                         icon = Icons.Outlined.WorkspacePremium,
