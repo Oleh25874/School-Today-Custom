@@ -69,7 +69,7 @@ fun CalendarScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         DetailTopBar(
-            title = stringResource(R.string.tab_calendar),
+            title = stringResource(R.string.home_quick_schedule),
             onBack = onBack,
         )
 

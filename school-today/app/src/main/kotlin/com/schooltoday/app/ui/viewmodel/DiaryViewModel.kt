@@ -58,13 +58,18 @@ class DiaryViewModel(container: AppContainer) : SessionAwareViewModel(container)
         launchData {
             _state.value = _state.value.copy(isLoading = true, error = null)
             try {
-                val lessons = loadDayWithHomework(pupilId, selectedDate)
-                // Поки вантажили, користувач міг перегорнути день — не перетираємо новий.
+                // Фаза 1: миттєво показуємо уроки обраного дня (з кешу/знімка) без очікування 14-денної історії.
+                val selected = repository.daybook(pupilId, selectedDate)
+                if (_state.value.selectedDate != selectedDate) return@launchData
+                _state.value = _state.value.copy(
+                    lessons = selected,
+                    isLoading = false,
+                )
+
+                // Фаза 2: у фоні підтягуємо 14 днів історії для обчислення homeworkDue = L_{i-1}.homework.
+                val enriched = enrichHomeworkDue(pupilId, selected, selectedDate)
                 if (_state.value.selectedDate == selectedDate) {
-                    _state.value = _state.value.copy(
-                        lessons = lessons,
-                        isLoading = false,
-                    )
+                    _state.value = _state.value.copy(lessons = enriched)
                 }
             } catch (throwable: Throwable) {
                 _state.value = _state.value.copy(
@@ -76,20 +81,21 @@ class DiaryViewModel(container: AppContainer) : SessionAwareViewModel(container)
     }
 
     /**
-     * Уроки обраного дня + 14 попередніх днів. Для кожного уроку `L_i`
-     * «на цей урок» беремо `L_{i-1}.homework` того самого предмета: сервер
-     * зберігає видане завдання в уроці, на якому його задали.
+     * Довантажує 14 попередніх днів для пошуку `L_{i-1}.homework` того самого предмета.
      */
-    private suspend fun loadDayWithHomework(pupilId: Int, date: LocalDate): List<Lesson> =
+    private suspend fun enrichHomeworkDue(
+        pupilId: Int,
+        selected: List<Lesson>,
+        date: LocalDate,
+    ): List<Lesson> =
         coroutineScope {
-            val selectedDeferred = async { repository.daybook(pupilId, date) }
+            if (selected.isEmpty()) return@coroutineScope selected
             val historyDeferred = (1..HOMEWORK_LOOKBACK_DAYS).map { offset ->
                 async {
                     runCatching { repository.daybook(pupilId, date.minusDays(offset)) }
                         .getOrDefault(emptyList())
                 }
             }
-            val selected = selectedDeferred.await()
             val history = historyDeferred.awaitAll().flatten()
             resolveHomeworkDue(selected, history, date)
         }

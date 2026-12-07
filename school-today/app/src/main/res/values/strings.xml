@@ -350,6 +350,10 @@
     <string name="classroom_tab_assigned">Призначені</string>
     <string name="classroom_tab_missing">Пропущені</string>
     <string name="classroom_tab_done">Здані</string>
+    <string name="classroom_tab_meet">Google Meet</string>
+    <string name="classroom_meet_join">Приєднатися</string>
+    <string name="classroom_meet_empty_title">Посилань Meet не знайдено</string>
+    <string name="classroom_meet_empty_body">Переконайтеся, що ви увійшли в Classroom і в курсах увімкнено посилання на Google Meet.</string>
     <string name="classroom_login_title">Підключіть Google Classroom</string>
     <string name="classroom_login_body">Увійдіть у шкільний Google-акаунт один раз — додаток показуватиме завдання в нашому інтерфейсі, а презентації та файли відкриватимуться всередині.</string>
     <string name="classroom_login_btn">Увійти в Google Classroom</string>

@@ -4,6 +4,7 @@ import android.content.Context
 import com.schooltoday.app.model.ClassroomAssignment
 import com.schooltoday.app.model.ClassroomAttachment
 import com.schooltoday.app.model.ClassroomAttachmentType
+import com.schooltoday.app.model.ClassroomMeetCourse
 import com.schooltoday.app.model.ClassroomTab
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,6 +21,7 @@ class ClassroomCache(context: Context) {
 
     data class Snapshot(
         val assignments: List<ClassroomAssignment>,
+        val meetCourses: List<ClassroomMeetCourse>,
         val savedAtMs: Long,
     )
 
@@ -62,13 +64,48 @@ class ClassroomCache(context: Context) {
                     ),
                 )
             }
-            Snapshot(assignments = list, savedAtMs = root.optLong("savedAtMs", 0L))
+            val meetArr = root.optJSONArray("meetCourses") ?: JSONArray()
+            val meetCourses = ArrayList<ClassroomMeetCourse>(meetArr.length())
+            for (i in 0 until meetArr.length()) {
+                val mo = meetArr.optJSONObject(i) ?: continue
+                meetCourses.add(
+                    ClassroomMeetCourse(
+                        id = mo.optString("id"),
+                        courseName = mo.optString("courseName"),
+                        meetUrl = mo.optString("meetUrl"),
+                        courseUrl = mo.optString("courseUrl"),
+                    ),
+                )
+            }
+            Snapshot(
+                assignments = list,
+                meetCourses = meetCourses,
+                savedAtMs = root.optLong("savedAtMs", 0L),
+            )
         }.getOrNull()
     }
 
-    suspend fun save(assignments: List<ClassroomAssignment>) = withContext(Dispatchers.IO) {
+    suspend fun save(
+        assignments: List<ClassroomAssignment>,
+        meetCourses: List<ClassroomMeetCourse>,
+    ) = withContext(Dispatchers.IO) {
         val root = JSONObject().apply {
             put("savedAtMs", System.currentTimeMillis())
+            put(
+                "meetCourses",
+                JSONArray().apply {
+                    meetCourses.forEach { m ->
+                        put(
+                            JSONObject().apply {
+                                put("id", m.id)
+                                put("courseName", m.courseName)
+                                put("meetUrl", m.meetUrl)
+                                put("courseUrl", m.courseUrl)
+                            },
+                        )
+                    }
+                },
+            )
             put(
                 "assignments",
                 JSONArray().apply {
