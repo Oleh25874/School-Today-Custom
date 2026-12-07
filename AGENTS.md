@@ -1,5 +1,14 @@
 # AGENTS — School Today (Android)
 
+## LANGUAGE RULE (strict)
+
+LANGUAGE RULE: Write all explanations, summaries, and verification reports
+strictly in Ukrainian (keep code identifiers in English). Do not output Chinese.
+
+Це правило поширюється на всі відповіді, звіти, код-рев'ю, коментарі в PR та
+будь-які тексти, які генерує агент. Код, назви змінних, API та службові
+ідентифікатори залишаються англійською.
+
 ## Обов'язкове доменне правило: домашнє завдання School Today
 
 У структурах даних School Today (`GetPupilDaybook`, `Lesson`) поле

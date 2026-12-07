@@ -26,6 +26,37 @@ val hasReleaseSigning = releaseStoreFile != null &&
     releaseKeyAlias != null &&
     releaseKeyPassword != null
 
+// Версія береться з APP_VERSION (CI передає git-тег) або з найближчого
+// git-тегу. Хардкод у build-файлі прибрано, щоб реліз і APK завжди збігалися
+// з тегом. versionCode = major * 10000 + minor * 100 + patch.
+val semanticVersion = Regex("""^\d+\.\d+\.\d+(?:[-+].*)?$""")
+
+fun gitDescribeTag(): String? = runCatching {
+    val process = ProcessBuilder("git", "describe", "--tags", "--abbrev=0", "--match", "v*")
+        .directory(rootProject.projectDir)
+        .redirectErrorStream(true)
+        .start()
+    val output = process.inputStream.bufferedReader().use { it.readText().trim() }
+    if (process.waitFor() == 0) output else null
+}.getOrNull()
+
+val resolvedVersionName: String = sequenceOf(
+    System.getenv("APP_VERSION"),
+    gitDescribeTag(),
+)
+    .filterNotNull()
+    .map { it.trim().removePrefix("v") }
+    .firstOrNull { semanticVersion.matches(it) }
+    ?: "0.0.0"
+
+val resolvedVersionCode: Int = Regex("""^(\d+)\.(\d+)\.(\d+)""")
+    .find(resolvedVersionName)
+    ?.destructured
+    ?.let { (major, minor, patch) ->
+        major.toInt() * 10_000 + minor.toInt() * 100 + patch.toInt()
+    }
+    ?: 1
+
 android {
     namespace = "com.schooltoday.app"
     compileSdk = 35
@@ -34,8 +65,8 @@ android {
         applicationId = "com.schooltoday.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = resolvedVersionCode
+        versionName = resolvedVersionName
 
         // UI завжди українською, незалежно від мови системи
         resourceConfigurations += listOf("uk")
