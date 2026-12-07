@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -44,6 +45,9 @@ import com.schooltoday.app.ui.screens.CalendarScreen
 import com.schooltoday.app.ui.screens.ChatListScreen
 import com.schooltoday.app.ui.screens.ChatThreadScreen
 import com.schooltoday.app.ui.screens.ClassScreen
+import com.schooltoday.app.ui.screens.ClassroomDetailScreen
+import com.schooltoday.app.ui.screens.ClassroomScreen
+import com.schooltoday.app.ui.screens.ClassroomWebViewScreen
 import com.schooltoday.app.ui.screens.DiaryScreen
 import com.schooltoday.app.ui.screens.EvaluationDetailScreen
 import com.schooltoday.app.ui.screens.EvaluationsScreen
@@ -59,6 +63,7 @@ import com.schooltoday.app.ui.screens.ReportsScreen
 import com.schooltoday.app.ui.screens.SubjectGradesScreen
 import com.schooltoday.app.ui.screens.StudyScheduleScreen
 import com.schooltoday.app.ui.theme.SchoolTodayTheme
+import com.schooltoday.app.ui.viewmodel.ClassroomViewModel
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
@@ -71,6 +76,7 @@ fun SchoolTodayApp(
     val context = LocalContext.current
     val application = context.applicationContext as com.schooltoday.app.SchoolTodayApplication
     val container = remember(application) { application.container }
+    val classroomViewModel: ClassroomViewModel = viewModel(factory = AppViewModelProvider.Factory)
 
     val themeStore = remember(context) { ThemeStore(context) }
     var themeMode by rememberSaveable { mutableStateOf(themeStore.load()) }
@@ -215,6 +221,55 @@ fun SchoolTodayApp(
                     CalendarScreen(
                         onBack = { navController.popBackStack() },
                         onSignIn = { navController.navigate(Routes.Login) },
+                    )
+                }
+                composable(Destination.Classroom.route) {
+                    ClassroomScreen(
+                        onOpenAssignment = { assignment ->
+                            navController.navigate(Routes.classroomDetail(assignment.id))
+                        },
+                        onOpenWeb = { url, title ->
+                            navController.navigate(Routes.classroomWeb(url, title))
+                        },
+                        viewModel = classroomViewModel,
+                    )
+                }
+                composable(
+                    route = Routes.ClassroomDetail,
+                    arguments = listOf(navArgument("assignmentId") { type = NavType.StringType }),
+                ) { entry ->
+                    val assignmentId = android.net.Uri.decode(
+                        entry.arguments?.getString("assignmentId").orEmpty(),
+                    )
+                    ClassroomDetailScreen(
+                        assignmentId = assignmentId,
+                        onBack = { navController.popBackStack() },
+                        onOpenWeb = { url, title ->
+                            navController.navigate(Routes.classroomWeb(url, title))
+                        },
+                        viewModel = classroomViewModel,
+                    )
+                }
+                composable(
+                    route = Routes.ClassroomWeb,
+                    arguments = listOf(
+                        navArgument("url") {
+                            type = NavType.StringType
+                            defaultValue = "https://classroom.google.com/a/not-turned-in/all"
+                        },
+                        navArgument("title") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
+                    ),
+                ) { entry ->
+                    val url = android.net.Uri.decode(entry.arguments?.getString("url").orEmpty())
+                    val title = android.net.Uri.decode(entry.arguments?.getString("title").orEmpty())
+                    ClassroomWebViewScreen(
+                        url = url,
+                        title = title,
+                        onBack = { navController.popBackStack() },
+                        onAuthCompleted = { classroomViewModel.refresh() },
                     )
                 }
                 composable(Destination.Class.route) {

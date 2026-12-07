@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.schooltoday.app.data.AppContainer
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.auth.Session
+import com.schooltoday.app.data.settings.SecondScheduleConfig
 import com.schooltoday.app.data.toDataError
 import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.model.UserProfile
@@ -17,16 +18,34 @@ data class ProfileUiState(
     val profile: UserProfile? = null,
     val isLoading: Boolean = false,
     val error: DataError? = null,
+    val secondScheduleEnabled: Boolean = true,
+    val secondScheduleTitle: String = SecondScheduleConfig.DEFAULT_TITLE,
 )
 
 /** Профіль: хто ввійшов, які діти доступні, вихід. */
 class ProfileViewModel(container: AppContainer) : SessionAwareViewModel(container) {
 
-    private val _state = MutableStateFlow(ProfileUiState(session = container.auth.session.value))
+    private val secondScheduleStore = container.secondScheduleStore
+
+    private val _state = MutableStateFlow(
+        ProfileUiState(
+            session = container.auth.session.value,
+            secondScheduleEnabled = secondScheduleStore.config.value.enabled,
+            secondScheduleTitle = secondScheduleStore.config.value.title,
+        ),
+    )
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
 
     init {
         observeSession()
+        launchData {
+            secondScheduleStore.config.collect { cfg ->
+                _state.value = _state.value.copy(
+                    secondScheduleEnabled = cfg.enabled,
+                    secondScheduleTitle = cfg.title,
+                )
+            }
+        }
     }
 
     override fun onSessionChanged(session: Session?) {
@@ -60,6 +79,14 @@ class ProfileViewModel(container: AppContainer) : SessionAwareViewModel(containe
             runCatching { container.auth.signOut() }
         }
     }
+
+    fun setSecondScheduleEnabled(enabled: Boolean) {
+        secondScheduleStore.setEnabled(enabled)
+    }
+
+    fun setSecondScheduleTitle(title: String) {
+        secondScheduleStore.setTitle(title)
+    }
 }
 
 /** Стан головної: ім'я для привітання й короткий огляд дня. */
@@ -68,15 +95,32 @@ data class HomeUiState(
     val name: String = "",
     val news: List<NewsItem> = emptyList(),
     val isSignedIn: Boolean = false,
+    val showSecondSchedule: Boolean = true,
+    val secondScheduleTitle: String = SecondScheduleConfig.DEFAULT_TITLE,
 )
 
 class HomeViewModel(container: AppContainer) : SessionAwareViewModel(container) {
 
-    private val _state = MutableStateFlow(HomeUiState())
+    private val secondScheduleStore = container.secondScheduleStore
+
+    private val _state = MutableStateFlow(
+        HomeUiState(
+            showSecondSchedule = secondScheduleStore.config.value.enabled,
+            secondScheduleTitle = secondScheduleStore.config.value.title,
+        ),
+    )
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
     init {
         observeSession()
+        launchData {
+            secondScheduleStore.config.collect { cfg ->
+                _state.value = _state.value.copy(
+                    showSecondSchedule = cfg.enabled,
+                    secondScheduleTitle = cfg.title,
+                )
+            }
+        }
     }
 
     override fun onSessionChanged(session: Session?) {

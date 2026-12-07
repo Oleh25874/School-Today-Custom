@@ -21,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.SwitchAccount
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -28,9 +30,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -87,6 +91,7 @@ fun ProfileScreen(
     val connectChildTitle = stringResource(R.string.connect_child_title)
     val session = state.session
     var confirmSignOut by remember { mutableStateOf(false) }
+    var editingScheduleTitle by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -119,6 +124,40 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmSignOut = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (editingScheduleTitle) {
+        var draftTitle by remember(state.secondScheduleTitle) {
+            mutableStateOf(state.secondScheduleTitle)
+        }
+        AlertDialog(
+            onDismissRequest = { editingScheduleTitle = false },
+            title = { Text(stringResource(R.string.profile_second_schedule_rename_title)) },
+            text = {
+                OutlinedTextField(
+                    value = draftTitle,
+                    onValueChange = { draftTitle = it },
+                    label = { Text(stringResource(R.string.profile_second_schedule_name_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.setSecondScheduleTitle(draftTitle)
+                        editingScheduleTitle = false
+                    },
+                ) {
+                    Text(stringResource(R.string.account_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingScheduleTitle = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
@@ -223,6 +262,62 @@ fun ProfileScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                SectionHeader(title = stringResource(R.string.profile_section_second_schedule))
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.EventNote,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.profile_second_schedule_toggle),
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    text = stringResource(R.string.profile_second_schedule_toggle_sub),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = state.secondScheduleEnabled,
+                                onCheckedChange = viewModel::setSecondScheduleEnabled,
+                            )
+                        }
+                        if (state.secondScheduleEnabled) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            )
+                            SettingsRow(
+                                icon = Icons.Outlined.Edit,
+                                title = stringResource(R.string.profile_second_schedule_rename_title),
+                                subtitle = state.secondScheduleTitle,
+                                onClick = { editingScheduleTitle = true },
+                            )
+                        }
                     }
                 }
             }

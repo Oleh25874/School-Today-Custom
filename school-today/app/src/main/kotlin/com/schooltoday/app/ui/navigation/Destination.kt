@@ -2,6 +2,8 @@ package com.schooltoday.app.ui.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
@@ -12,9 +14,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.schooltoday.app.R
 
 /**
- * Три вкладки нижньої навігації:
- * Головна · Клас · Профіль.
- * Календар і Навчання перенесені на Головний екран як тайли.
+ * Чотири вкладки нижньої навігації:
+ * Головна · Класрум · Клас · Профіль.
  */
 enum class Destination(
     val route: String,
@@ -27,6 +28,12 @@ enum class Destination(
         labelRes = R.string.tab_home,
         selectedIcon = Icons.Filled.Home,
         unselectedIcon = Icons.Outlined.Home,
+    ),
+    Classroom(
+        route = "classroom",
+        labelRes = R.string.tab_classroom,
+        selectedIcon = Icons.AutoMirrored.Filled.Assignment,
+        unselectedIcon = Icons.AutoMirrored.Outlined.Assignment,
     ),
     Class(
         route = "class",

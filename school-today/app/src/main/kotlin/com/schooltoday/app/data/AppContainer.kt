@@ -25,6 +25,7 @@ import com.schooltoday.app.data.repository.OutageRepository
 import com.schooltoday.app.data.repository.RemoteSchoolRepository
 import com.schooltoday.app.data.repository.SchoolRepository
 import com.schooltoday.app.data.repository.SnapshotSchoolRepository
+import com.schooltoday.app.data.settings.SecondScheduleStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -133,6 +134,8 @@ class AppContainer(context: Context) {
         )
     }
 
+    val secondScheduleStore = SecondScheduleStore(appContext)
+
     /** Стан офлайн-кешу основного акаунта — для банера в UI. */
     val mainSnapshotStatus: StateFlow<SnapshotStatus>
         get() = cachedRemote.status
@@ -205,12 +208,16 @@ class AppContainer(context: Context) {
         appScope.launch {
             try {
                 auth.restore()
-                nastyaAuth.restore()
+                if (secondScheduleStore.config.value.enabled) {
+                    nastyaAuth.restore()
+                }
                 refreshRepository()
                 refreshNastyaRepository()
 
                 if (auth.session.value != null) cachedRemote.sync()
-                if (nastyaAuth.session.value != null) cachedNastyaRemote.sync()
+                if (secondScheduleStore.config.value.enabled && nastyaAuth.session.value != null) {
+                    cachedNastyaRemote.sync()
+                }
             } finally {
                 startupGate.complete(Unit)
             }

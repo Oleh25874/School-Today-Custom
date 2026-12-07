@@ -11,6 +11,7 @@ import com.schooltoday.app.ui.viewmodel.CalendarViewModel
 import com.schooltoday.app.ui.viewmodel.ChatListViewModel
 import com.schooltoday.app.ui.viewmodel.ChatThreadViewModel
 import com.schooltoday.app.ui.viewmodel.ClassViewModel
+import com.schooltoday.app.ui.viewmodel.ClassroomViewModel
 import com.schooltoday.app.ui.viewmodel.ConnectChildViewModel
 import com.schooltoday.app.ui.viewmodel.DiaryViewModel
 import com.schooltoday.app.ui.viewmodel.EvaluationsViewModel
@@ -38,6 +39,7 @@ object AppViewModelProvider {
         initializer { CalendarViewModel(container()) }
         initializer { ChatListViewModel(container()) }
         initializer { ClassViewModel(container()) }
+        initializer { ClassroomViewModel(container()) }
         initializer { DiaryViewModel(container()) }
         initializer { HomeworkViewModel(container()) }
         initializer { OutagesViewModel(container()) }

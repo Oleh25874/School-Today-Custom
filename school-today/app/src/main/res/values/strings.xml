@@ -335,4 +335,37 @@
     <string name="outages_search_provider">Пошук області або обленерго</string>
     <string name="outages_queue_item">Черга %1$s</string>
     <string name="outages_change_provider">Інше обленерго</string>
+
+    <!-- Другий розклад (налаштування) -->
+    <string name="profile_section_second_schedule">Додатковий розклад</string>
+    <string name="profile_second_schedule_toggle">Показувати на Головній</string>
+    <string name="profile_second_schedule_toggle_sub">Якщо вимкнено, тайл приховується і вхід у другий акаунт не потрібен</string>
+    <string name="profile_second_schedule_rename_title">Назва тайла</string>
+    <string name="profile_second_schedule_name_label">Наприклад: Розклад друга або Друг</string>
+
+    <!-- Google Classroom -->
+    <string name="tab_classroom">Класрум</string>
+    <string name="classroom_refresh">Оновити завдання</string>
+    <string name="classroom_open_web">Відкрити веб-версію</string>
+    <string name="classroom_tab_assigned">Призначені</string>
+    <string name="classroom_tab_missing">Пропущені</string>
+    <string name="classroom_tab_done">Здані</string>
+    <string name="classroom_login_title">Підключіть Google Classroom</string>
+    <string name="classroom_login_body">Увійдіть у шкільний Google-акаунт один раз — додаток показуватиме завдання в нашому інтерфейсі, а презентації та файли відкриватимуться всередині.</string>
+    <string name="classroom_login_btn">Увійти в Google Classroom</string>
+    <string name="classroom_empty_title">Завдань поки немає</string>
+    <string name="classroom_empty_body">На цій вкладці немає завдань або сторінка ще оновлюється. Можна також відкрити веб-версію Classroom.</string>
+    <string name="classroom_detail_title">Завдання</string>
+    <string name="classroom_not_found">Завдання не знайдено</string>
+    <string name="classroom_description_header">Умова завдання</string>
+    <string name="classroom_loading_detail">Завантаження опису та матеріалів…</string>
+    <string name="classroom_no_description">Опис відсутній. Перегляньте вкладені матеріали або відкрийте завдання в Classroom.</string>
+    <string name="classroom_attachments_header">Матеріали та презентації</string>
+    <string name="classroom_turn_in_or_open">Здати / Відкрити в Classroom</string>
+    <string name="classroom_type_slides">Презентація • Відкрити у переглядачі</string>
+    <string name="classroom_type_docs">Документ • Відкрити у переглядачі</string>
+    <string name="classroom_type_pdf">PDF • Відкрити у переглядачі</string>
+    <string name="classroom_type_form">Форма / Тест • Відкрити у переглядачі</string>
+    <string name="classroom_type_video">Відео • Відкрити у переглядачі</string>
+    <string name="classroom_type_link">Посилання • Відкрити у переглядачі</string>
 </resources>

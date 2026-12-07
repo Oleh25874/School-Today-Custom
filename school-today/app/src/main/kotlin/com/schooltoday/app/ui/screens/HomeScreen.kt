@@ -103,14 +103,14 @@ fun HomeScreen(
                 HomeTileRow(
                     leftTile = HomeTileData(
                         icon = Icons.Outlined.School,
-                        titleRes = R.string.home_tab_news,
-                        subtitleRes = R.string.home_news_subtitle,
+                        title = stringResource(R.string.home_tab_news),
+                        subtitle = stringResource(R.string.home_news_subtitle),
                         onClick = onOpenNews,
                     ),
                     rightTile = HomeTileData(
                         icon = Icons.Outlined.CalendarMonth,
-                        titleRes = R.string.home_quick_schedule,
-                        subtitleRes = R.string.home_quick_schedule_sub,
+                        title = stringResource(R.string.home_quick_schedule),
+                        subtitle = stringResource(R.string.home_quick_schedule_sub),
                         onClick = onOpenSchedule,
                     ),
                 )
@@ -119,14 +119,14 @@ fun HomeScreen(
                 HomeTileRow(
                     leftTile = HomeTileData(
                         icon = Icons.AutoMirrored.Outlined.MenuBook,
-                        titleRes = R.string.home_quick_diary,
-                        subtitleRes = R.string.home_quick_diary_sub,
+                        title = stringResource(R.string.home_quick_diary),
+                        subtitle = stringResource(R.string.home_quick_diary_sub),
                         onClick = onOpenDiary,
                     ),
                     rightTile = HomeTileData(
                         icon = Icons.Outlined.Insights,
-                        titleRes = R.string.home_quick_marks,
-                        subtitleRes = R.string.home_quick_marks_sub,
+                        title = stringResource(R.string.home_quick_marks),
+                        subtitle = stringResource(R.string.home_quick_marks_sub),
                         onClick = onOpenProgress,
                     ),
                 )
@@ -135,33 +135,45 @@ fun HomeScreen(
                 HomeTileRow(
                     leftTile = HomeTileData(
                         icon = Icons.Outlined.Bolt,
-                        titleRes = R.string.home_quick_outages,
-                        subtitleRes = R.string.home_quick_outages_sub,
+                        title = stringResource(R.string.home_quick_outages),
+                        subtitle = stringResource(R.string.home_quick_outages_sub),
                         onClick = onOpenOutages,
                     ),
                     rightTile = HomeTileData(
                         icon = Icons.Outlined.WorkspacePremium,
-                        titleRes = R.string.home_quick_reports,
-                        subtitleRes = R.string.home_quick_reports_sub,
+                        title = stringResource(R.string.home_quick_reports),
+                        subtitle = stringResource(R.string.home_quick_reports_sub),
                         onClick = onOpenReports,
                     ),
                 )
 
-                // Рядок 4: Розклад Насті, Чат
-                HomeTileRow(
-                    leftTile = HomeTileData(
-                        icon = Icons.AutoMirrored.Outlined.EventNote,
-                        titleRes = R.string.home_quick_nastya,
-                        subtitleRes = R.string.home_quick_nastya_sub,
-                        onClick = onOpenNastyaSchedule,
-                    ),
-                    rightTile = HomeTileData(
-                        icon = Icons.AutoMirrored.Outlined.Chat,
-                        titleRes = R.string.home_quick_chat,
-                        subtitleRes = R.string.home_quick_chat_sub,
-                        onClick = onOpenChat,
-                    ),
-                )
+                // Рядок 4: Додатковий розклад (опційно) + Чат (або Чат на всю ширину)
+                if (state.showSecondSchedule) {
+                    HomeTileRow(
+                        leftTile = HomeTileData(
+                            icon = Icons.AutoMirrored.Outlined.EventNote,
+                            title = state.secondScheduleTitle,
+                            subtitle = stringResource(R.string.home_quick_nastya_sub),
+                            onClick = onOpenNastyaSchedule,
+                        ),
+                        rightTile = HomeTileData(
+                            icon = Icons.AutoMirrored.Outlined.Chat,
+                            title = stringResource(R.string.home_quick_chat),
+                            subtitle = stringResource(R.string.home_quick_chat_sub),
+                            onClick = onOpenChat,
+                        ),
+                    )
+                } else {
+                    HomeTile(
+                        tile = HomeTileData(
+                            icon = Icons.AutoMirrored.Outlined.Chat,
+                            title = stringResource(R.string.home_quick_chat),
+                            subtitle = stringResource(R.string.home_quick_chat_sub),
+                            onClick = onOpenChat,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(AppSpacing.xl))
@@ -171,8 +183,8 @@ fun HomeScreen(
 
 data class HomeTileData(
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val titleRes: Int,
-    val subtitleRes: Int,
+    val title: String,
+    val subtitle: String,
     val onClick: () -> Unit,
 )
 
@@ -223,14 +235,14 @@ private fun HomeTile(
                 )
             }
             Text(
-                text = stringResource(tile.titleRes),
+                text = tile.title,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = stringResource(tile.subtitleRes),
+                text = tile.subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,

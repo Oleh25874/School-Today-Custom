@@ -15,10 +15,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
+import com.schooltoday.app.SchoolTodayApplication
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.DetailTopBar
@@ -41,10 +43,12 @@ fun StudyScheduleScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val error = state.error
+    val app = LocalContext.current.applicationContext as SchoolTodayApplication
+    val scheduleConfig by app.container.secondScheduleStore.config.collectAsStateWithLifecycle()
 
     Column(modifier = modifier.fillMaxSize()) {
         DetailTopBar(
-            title = stringResource(R.string.study_nastya_schedule),
+            title = scheduleConfig.title,
             onBack = onBack,
         )
 
