@@ -6,7 +6,6 @@ import com.schooltoday.app.model.ClassroomAnnouncement
 import com.schooltoday.app.model.ClassroomAssignment
 import com.schooltoday.app.model.ClassroomAttachment
 import com.schooltoday.app.model.ClassroomAttachmentType
-import com.schooltoday.app.model.ClassroomMeetCourse
 import com.schooltoday.app.model.ClassroomTab
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,7 +22,6 @@ class ClassroomCache(context: Context) {
 
     data class Snapshot(
         val assignments: List<ClassroomAssignment>,
-        val meetCourses: List<ClassroomMeetCourse>,
         val announcements: List<ClassroomAnnouncement>,
         val savedAtMs: Long,
     )
@@ -67,19 +65,6 @@ class ClassroomCache(context: Context) {
                     ),
                 )
             }
-            val meetArr = root.optJSONArray("meetCourses") ?: JSONArray()
-            val meetCourses = ArrayList<ClassroomMeetCourse>(meetArr.length())
-            for (i in 0 until meetArr.length()) {
-                val mo = meetArr.optJSONObject(i) ?: continue
-                meetCourses.add(
-                    ClassroomMeetCourse(
-                        id = mo.optString("id"),
-                        courseName = mo.optString("courseName"),
-                        meetUrl = mo.optString("meetUrl"),
-                        courseUrl = mo.optString("courseUrl"),
-                    ),
-                )
-            }
             val annArr = root.optJSONArray("announcements") ?: JSONArray()
             val announcements = ArrayList<ClassroomAnnouncement>(annArr.length())
             for (i in 0 until annArr.length()) {
@@ -117,7 +102,6 @@ class ClassroomCache(context: Context) {
             }
             Snapshot(
                 assignments = list,
-                meetCourses = meetCourses,
                 announcements = announcements,
                 savedAtMs = root.optLong("savedAtMs", 0L),
             )
@@ -126,7 +110,6 @@ class ClassroomCache(context: Context) {
 
     suspend fun save(
         assignments: List<ClassroomAssignment>,
-        meetCourses: List<ClassroomMeetCourse>,
         announcements: List<ClassroomAnnouncement> = emptyList(),
     ) = withContext(Dispatchers.IO) {
         val root = JSONObject().apply {
@@ -158,21 +141,6 @@ class ClassroomCache(context: Context) {
                                         }
                                     },
                                 )
-                            },
-                        )
-                    }
-                },
-            )
-            put(
-                "meetCourses",
-                JSONArray().apply {
-                    meetCourses.forEach { m ->
-                        put(
-                            JSONObject().apply {
-                                put("id", m.id)
-                                put("courseName", m.courseName)
-                                put("meetUrl", m.meetUrl)
-                                put("courseUrl", m.courseUrl)
                             },
                         )
                     }

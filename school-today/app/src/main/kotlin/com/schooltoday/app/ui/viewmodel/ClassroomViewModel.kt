@@ -10,7 +10,6 @@ import com.schooltoday.app.model.ClassroomAnnouncement
 import com.schooltoday.app.model.ClassroomAssignment
 import com.schooltoday.app.model.ClassroomAttachment
 import com.schooltoday.app.model.ClassroomAttachmentType
-import com.schooltoday.app.model.ClassroomMeetCourse
 import com.schooltoday.app.model.ClassroomTab
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +23,6 @@ import org.json.JSONObject
 data class ClassroomUiState(
     val selectedTab: ClassroomTab = ClassroomTab.ASSIGNED,
     val assignments: List<ClassroomAssignment> = emptyList(),
-    val meetCourses: List<ClassroomMeetCourse> = emptyList(),
     val announcements: List<ClassroomAnnouncement> = emptyList(),
     val selectedAnnCategory: AnnouncementCategory? = null,
     val selectedAnnCourse: String? = null,
@@ -67,7 +65,6 @@ class ClassroomViewModel(
                 _state.update {
                     it.copy(
                         assignments = cached.assignments,
-                        meetCourses = cached.meetCourses,
                         announcements = cached.announcements,
                         lastSyncedAtMs = cached.savedAtMs,
                     )
@@ -114,25 +111,10 @@ class ClassroomViewModel(
                 }
             }
             val updatedAll = current.filter { it.tab != tab } + mergedForTab
-            cache.save(updatedAll, _state.value.meetCourses, _state.value.announcements)
+            cache.save(updatedAll, _state.value.announcements)
             _state.update {
                 it.copy(
                     assignments = updatedAll,
-                    isSyncing = false,
-                    needsLogin = false,
-                    lastSyncedAtMs = System.currentTimeMillis(),
-                )
-            }
-        }
-    }
-
-    fun onMeetCoursesExtracted(rawJson: String) {
-        viewModelScope.launch {
-            val parsed = parseMeetCoursesJson(rawJson)
-            cache.save(_state.value.assignments, parsed, _state.value.announcements)
-            _state.update {
-                it.copy(
-                    meetCourses = parsed,
                     isSyncing = false,
                     needsLogin = false,
                     lastSyncedAtMs = System.currentTimeMillis(),
@@ -152,7 +134,7 @@ class ClassroomViewModel(
     fun onAnnouncementsExtracted(rawJson: String) {
         viewModelScope.launch {
             val parsed = parseAnnouncementsJson(rawJson)
-            cache.save(_state.value.assignments, _state.value.meetCourses, parsed)
+            cache.save(_state.value.assignments, parsed)
             _state.update {
                 it.copy(
                     announcements = parsed,
@@ -188,7 +170,7 @@ class ClassroomViewModel(
                     item
                 }
             }
-            cache.save(updated, _state.value.meetCourses, _state.value.announcements)
+            cache.save(updated, _state.value.announcements)
             _state.update {
                 it.copy(
                     assignments = updated,
@@ -251,34 +233,6 @@ class ClassroomViewModel(
             }
             desc to list
         }.getOrDefault("" to emptyList())
-    }
-
-    private fun parseMeetCoursesJson(rawJson: String): List<ClassroomMeetCourse> {
-        val clean = unwrapJsString(rawJson)
-        if (clean.isBlank() || clean == "null") return emptyList()
-        return runCatching {
-            val arr = JSONArray(clean)
-            val result = ArrayList<ClassroomMeetCourse>(arr.length())
-            val seen = HashSet<String>()
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val meetUrl = o.optString("meetUrl").trim()
-                val courseUrl = o.optString("courseUrl").trim()
-                val name = o.optString("courseName").trim()
-                if (meetUrl.isEmpty() || name.isEmpty()) continue
-                val id = "MEET_${courseUrl.hashCode()}"
-                if (!seen.add(id)) continue
-                result.add(
-                    ClassroomMeetCourse(
-                        id = id,
-                        courseName = name,
-                        meetUrl = meetUrl,
-                        courseUrl = courseUrl,
-                    ),
-                )
-            }
-            result
-        }.getOrDefault(emptyList())
     }
 
     private fun parseAnnouncementsJson(rawJson: String): List<ClassroomAnnouncement> {

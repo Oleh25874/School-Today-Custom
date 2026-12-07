@@ -7,7 +7,6 @@ enum class ClassroomTab(val urlPath: String) {
     MISSING("https://classroom.google.com/a/missing/all"),
     DONE("https://classroom.google.com/a/turned-in/all"),
     ANNOUNCEMENTS("https://classroom.google.com/u/0/h"),
-    MEET("https://classroom.google.com/u/0/h"),
 }
 
 enum class AnnouncementCategory {
@@ -42,14 +41,6 @@ data class ClassroomAssignment(
     val tab: ClassroomTab,
     val description: String = "",
     val attachments: List<ClassroomAttachment> = emptyList(),
-)
-
-@Immutable
-data class ClassroomMeetCourse(
-    val id: String,
-    val courseName: String,
-    val meetUrl: String,
-    val courseUrl: String,
 )
 
 @Immutable

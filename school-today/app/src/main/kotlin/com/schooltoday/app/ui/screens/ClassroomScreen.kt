@@ -1,8 +1,6 @@
 package com.schooltoday.app.ui.screens
 
 import android.annotation.SuppressLint
-import android.content.Intent
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
@@ -33,7 +31,6 @@ import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -64,7 +61,6 @@ import com.schooltoday.app.R
 import com.schooltoday.app.model.AnnouncementCategory
 import com.schooltoday.app.model.ClassroomAnnouncement
 import com.schooltoday.app.model.ClassroomAssignment
-import com.schooltoday.app.model.ClassroomMeetCourse
 import com.schooltoday.app.model.ClassroomTab
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ChipTone
@@ -146,7 +142,6 @@ fun ClassroomScreen(
                         ClassroomTab.MISSING -> stringResource(R.string.classroom_tab_missing)
                         ClassroomTab.DONE -> stringResource(R.string.classroom_tab_done)
                         ClassroomTab.ANNOUNCEMENTS -> stringResource(R.string.classroom_tab_announcements)
-                        ClassroomTab.MEET -> stringResource(R.string.classroom_tab_meet)
                     }
                     FilterChip(
                         selected = state.selectedTab == tab,
@@ -191,65 +186,6 @@ fun ClassroomScreen(
                             .fillMaxWidth()
                             .weight(1f),
                     )
-                }
-
-                state.selectedTab == ClassroomTab.MEET && state.meetCourses.isEmpty() && !state.isSyncing -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .padding(horizontal = Spacing.screenHorizontal),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        EmptyState(
-                            icon = Icons.Outlined.Videocam,
-                            title = stringResource(R.string.classroom_meet_empty_title),
-                            body = stringResource(R.string.classroom_meet_empty_body),
-                        )
-                        Spacer(modifier = Modifier.height(AppSpacing.lg))
-                        OutlinedButton(
-                            onClick = { onOpenWeb(state.selectedTab.urlPath, classroomTitle) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(AppSize.primaryButtonHeight),
-                            shape = RoundedCornerShape(AppRadius.control),
-                        ) {
-                            Text(stringResource(R.string.classroom_open_web))
-                        }
-                    }
-                }
-
-                state.selectedTab == ClassroomTab.MEET -> {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentPadding = PaddingValues(
-                            start = Spacing.screenHorizontal,
-                            end = Spacing.screenHorizontal,
-                            top = AppSpacing.sm,
-                            bottom = AppSpacing.xl,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
-                    ) {
-                        items(
-                            items = state.meetCourses,
-                            key = { it.id },
-                        ) { course ->
-                            ClassroomMeetCard(
-                                course = course,
-                                onJoin = {
-                                    runCatching {
-                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(course.meetUrl))
-                                        context.startActivity(intent)
-                                    }.onFailure {
-                                        onOpenWeb(course.meetUrl, course.courseName)
-                                    }
-                                },
-                            )
-                        }
-                    }
                 }
 
                 state.visibleAssignments.isEmpty() && !state.isSyncing -> {
@@ -313,7 +249,6 @@ fun ClassroomScreen(
             onLoginRequired = { viewModel.onLoginRequired() },
             onExtracted = { json ->
                 when (state.selectedTab) {
-                    ClassroomTab.MEET -> viewModel.onMeetCoursesExtracted(json)
                     ClassroomTab.ANNOUNCEMENTS -> viewModel.onAnnouncementsExtracted(json)
                     else -> viewModel.onAssignmentsExtracted(state.selectedTab, json)
                 }
@@ -679,77 +614,6 @@ private fun ClassroomAnnouncementCard(
     }
 }
 
-@Composable
-private fun ClassroomMeetCard(
-    course: ClassroomMeetCourse,
-    onJoin: () -> Unit,
-) {
-    Card(
-        onClick = onJoin,
-        shape = RoundedCornerShape(AppRadius.card),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        border = BorderStroke(
-            AppSize.borderWidth,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(AppSpacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(AppRadius.control),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Videocam,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier
-                        .padding(AppSpacing.sm)
-                        .size(24.dp),
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
-            ) {
-                Text(
-                    text = course.courseName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = course.meetUrl.removePrefix("https://"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Surface(
-                shape = RoundedCornerShape(AppRadius.badge),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-            ) {
-                Text(
-                    text = stringResource(R.string.classroom_meet_join),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm),
-                )
-            }
-        }
-    }
-}
-
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun HiddenClassroomScraper(
@@ -812,24 +676,6 @@ private fun HiddenClassroomScraper(
                     if ("classroom.google.com" !in currentUrl) return
 
                     when (tab) {
-                        ClassroomTab.MEET -> {
-                            v?.evaluateJavascript(MEET_START_JS, null)
-                            fun pollMeet(attempt: Int) {
-                                v?.evaluateJavascript(MEET_POLL_JS) { result ->
-                                    val clean = result?.trim().orEmpty()
-                                    val done = clean.startsWith("\"DONE:")
-                                    if (done) {
-                                        val json = "\"" + clean.removePrefix("\"DONE:")
-                                        onExtracted(json)
-                                    } else if (attempt >= 8) {
-                                        onTimeout()
-                                    } else {
-                                        handler.postDelayed({ pollMeet(attempt + 1) }, 900L)
-                                    }
-                                }
-                            }
-                            handler.postDelayed({ pollMeet(1) }, 1600L)
-                        }
                         ClassroomTab.ANNOUNCEMENTS -> {
                             v?.evaluateJavascript(ANNOUNCEMENTS_START_JS, null)
                             fun pollAnn(attempt: Int) {
@@ -992,53 +838,5 @@ private const val ANNOUNCEMENTS_POLL_JS = """
 (function() {
   if (!window.__annDone) return 'WAIT';
   return 'DONE:' + window.__annData;
-})();
-"""
-
-private const val MEET_START_JS = """
-(function() {
-  window.__meetDone = false;
-  window.__meetData = '[]';
-  try {
-    var links = document.querySelectorAll('a[href*="/c/"]');
-    var courses = [];
-    var seen = {};
-    for (var i = 0; i < links.length; i++) {
-      var a = links[i];
-      var href = a.href || '';
-      var m = href.match(/(https:\/\/classroom\.google\.com(?:\/u\/\d+)?\/c\/[^\/?#]+)/);
-      if (!m) continue;
-      var courseUrl = m[1];
-      if (seen[courseUrl]) continue;
-      seen[courseUrl] = true;
-      var name = (a.innerText || '').trim().split('\n')[0];
-      if (!name) continue;
-      courses.push({ courseName: name, courseUrl: courseUrl });
-    }
-    Promise.all(courses.slice(0, 20).map(function(c) {
-      return fetch(c.courseUrl, { credentials: 'include' })
-        .then(function(r) { return r.text(); })
-        .then(function(html) {
-          var mm = html.match(/https:\/\/meet\.google\.com\/[a-z0-9-]+/i);
-          if (mm) {
-            return { courseName: c.courseName, courseUrl: c.courseUrl, meetUrl: mm[0] };
-          }
-          return null;
-        })
-        .catch(function() { return null; });
-    })).then(function(res) {
-      window.__meetData = JSON.stringify(res.filter(Boolean));
-      window.__meetDone = true;
-    });
-  } catch (e) {
-    window.__meetDone = true;
-  }
-})();
-"""
-
-private const val MEET_POLL_JS = """
-(function() {
-  if (!window.__meetDone) return 'WAIT';
-  return 'DONE:' + window.__meetData;
 })();
 """

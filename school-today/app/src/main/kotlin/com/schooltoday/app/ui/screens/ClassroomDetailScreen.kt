@@ -168,7 +168,6 @@ fun ClassroomDetailScreen(
                             ClassroomTab.MISSING -> stringResource(R.string.classroom_tab_missing) to ChipTone.Danger
                             ClassroomTab.DONE -> stringResource(R.string.classroom_tab_done) to ChipTone.Success
                             ClassroomTab.ANNOUNCEMENTS -> stringResource(R.string.classroom_tab_announcements) to ChipTone.Info
-                            ClassroomTab.MEET -> stringResource(R.string.classroom_tab_meet) to ChipTone.Info
                         }
                         StatusChip(text = statusLabel, tone = tone)
                     }
