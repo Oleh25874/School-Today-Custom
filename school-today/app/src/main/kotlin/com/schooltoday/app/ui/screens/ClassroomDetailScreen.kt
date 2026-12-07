@@ -167,6 +167,7 @@ fun ClassroomDetailScreen(
                             ClassroomTab.ASSIGNED -> stringResource(R.string.classroom_tab_assigned) to ChipTone.Info
                             ClassroomTab.MISSING -> stringResource(R.string.classroom_tab_missing) to ChipTone.Danger
                             ClassroomTab.DONE -> stringResource(R.string.classroom_tab_done) to ChipTone.Success
+                            ClassroomTab.ANNOUNCEMENTS -> stringResource(R.string.classroom_tab_announcements) to ChipTone.Info
                             ClassroomTab.MEET -> stringResource(R.string.classroom_tab_meet) to ChipTone.Info
                         }
                         StatusChip(text = statusLabel, tone = tone)
@@ -382,15 +383,28 @@ private const val DETAIL_EXTRACTOR_JS = """
     }
     var attachments = [];
     var seen = {};
+    var blockedHosts = ['accounts.google.com', 'workspace.google.com', 'myaccount.google.com', 'support.google.com', 'policies.google.com', 'about.google', 'play.google.com'];
+    var blockedTitles = ['додатки google', 'google apps', 'головне меню', 'main menu', 'classroom', 'надіслати відгук', 'довідка'];
     var links = main.querySelectorAll('a[href]');
     for (var j = 0; j < links.length; j++) {
       var a = links[j];
       var href = a.href || '';
       if (!href || seen[href]) continue;
+      if (href.indexOf('http') !== 0) continue;
       if (href.indexOf('classroom.google.com') !== -1 && href.indexOf('/drive') === -1) continue;
-      if (href.indexOf('accounts.google.com') !== -1) continue;
-      seen[href] = true;
+      var skipHost = false;
+      for (var h = 0; h < blockedHosts.length; h++) {
+        if (href.indexOf(blockedHosts[h]) !== -1) { skipHost = true; break; }
+      }
+      if (skipHost) continue;
       var title = (a.getAttribute('aria-label') || a.innerText || '').trim().split('\n')[0];
+      var low = title.toLowerCase();
+      var skipTitle = false;
+      for (var k = 0; k < blockedTitles.length; k++) {
+        if (low === blockedTitles[k]) { skipTitle = true; break; }
+      }
+      if (skipTitle || !title) continue;
+      seen[href] = true;
       attachments.push({ title: title, url: href });
     }
     return JSON.stringify({ description: bestDesc, attachments: attachments });

@@ -1,6 +1,8 @@
 package com.schooltoday.app.data.local
 
 import android.content.Context
+import com.schooltoday.app.model.AnnouncementCategory
+import com.schooltoday.app.model.ClassroomAnnouncement
 import com.schooltoday.app.model.ClassroomAssignment
 import com.schooltoday.app.model.ClassroomAttachment
 import com.schooltoday.app.model.ClassroomAttachmentType
@@ -22,6 +24,7 @@ class ClassroomCache(context: Context) {
     data class Snapshot(
         val assignments: List<ClassroomAssignment>,
         val meetCourses: List<ClassroomMeetCourse>,
+        val announcements: List<ClassroomAnnouncement>,
         val savedAtMs: Long,
     )
 
@@ -77,9 +80,45 @@ class ClassroomCache(context: Context) {
                     ),
                 )
             }
+            val annArr = root.optJSONArray("announcements") ?: JSONArray()
+            val announcements = ArrayList<ClassroomAnnouncement>(annArr.length())
+            for (i in 0 until annArr.length()) {
+                val ao = annArr.optJSONObject(i) ?: continue
+                val cat = runCatching {
+                    AnnouncementCategory.valueOf(ao.optString("category", "GENERAL"))
+                }.getOrDefault(AnnouncementCategory.GENERAL)
+                val attArr = ao.optJSONArray("attachments") ?: JSONArray()
+                val attachments = ArrayList<ClassroomAttachment>(attArr.length())
+                for (j in 0 until attArr.length()) {
+                    val atto = attArr.optJSONObject(j) ?: continue
+                    val type = runCatching {
+                        ClassroomAttachmentType.valueOf(atto.optString("type", "LINK"))
+                    }.getOrDefault(ClassroomAttachmentType.LINK)
+                    attachments.add(
+                        ClassroomAttachment(
+                            title = atto.optString("title"),
+                            url = atto.optString("url"),
+                            type = type,
+                        ),
+                    )
+                }
+                announcements.add(
+                    ClassroomAnnouncement(
+                        id = ao.optString("id"),
+                        courseName = ao.optString("courseName"),
+                        author = ao.optString("author"),
+                        dateText = ao.optString("dateText"),
+                        text = ao.optString("text"),
+                        category = cat,
+                        courseUrl = ao.optString("courseUrl"),
+                        attachments = attachments,
+                    ),
+                )
+            }
             Snapshot(
                 assignments = list,
                 meetCourses = meetCourses,
+                announcements = announcements,
                 savedAtMs = root.optLong("savedAtMs", 0L),
             )
         }.getOrNull()
@@ -88,9 +127,42 @@ class ClassroomCache(context: Context) {
     suspend fun save(
         assignments: List<ClassroomAssignment>,
         meetCourses: List<ClassroomMeetCourse>,
+        announcements: List<ClassroomAnnouncement> = emptyList(),
     ) = withContext(Dispatchers.IO) {
         val root = JSONObject().apply {
             put("savedAtMs", System.currentTimeMillis())
+            put(
+                "announcements",
+                JSONArray().apply {
+                    announcements.forEach { a ->
+                        put(
+                            JSONObject().apply {
+                                put("id", a.id)
+                                put("courseName", a.courseName)
+                                put("author", a.author)
+                                put("dateText", a.dateText)
+                                put("text", a.text)
+                                put("category", a.category.name)
+                                put("courseUrl", a.courseUrl)
+                                put(
+                                    "attachments",
+                                    JSONArray().apply {
+                                        a.attachments.forEach { att ->
+                                            put(
+                                                JSONObject().apply {
+                                                    put("title", att.title)
+                                                    put("url", att.url)
+                                                    put("type", att.type.name)
+                                                },
+                                            )
+                                        }
+                                    },
+                                )
+                            },
+                        )
+                    }
+                },
+            )
             put(
                 "meetCourses",
                 JSONArray().apply {

@@ -28,6 +28,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
@@ -59,12 +61,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
+import com.schooltoday.app.model.AnnouncementCategory
+import com.schooltoday.app.model.ClassroomAnnouncement
 import com.schooltoday.app.model.ClassroomAssignment
 import com.schooltoday.app.model.ClassroomMeetCourse
 import com.schooltoday.app.model.ClassroomTab
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.EmptyState
 import com.schooltoday.app.ui.components.ScreenHeader
+import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.theme.AppRadius
 import com.schooltoday.app.ui.theme.AppSize
 import com.schooltoday.app.ui.theme.AppSpacing
@@ -139,6 +145,7 @@ fun ClassroomScreen(
                         ClassroomTab.ASSIGNED -> stringResource(R.string.classroom_tab_assigned)
                         ClassroomTab.MISSING -> stringResource(R.string.classroom_tab_missing)
                         ClassroomTab.DONE -> stringResource(R.string.classroom_tab_done)
+                        ClassroomTab.ANNOUNCEMENTS -> stringResource(R.string.classroom_tab_announcements)
                         ClassroomTab.MEET -> stringResource(R.string.classroom_tab_meet)
                     }
                     FilterChip(
@@ -167,6 +174,22 @@ fun ClassroomScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = Spacing.screenHorizontal, vertical = AppSpacing.lg),
+                    )
+                }
+
+                state.selectedTab == ClassroomTab.ANNOUNCEMENTS -> {
+                    AnnouncementsTabContent(
+                        announcements = state.visibleAnnouncements,
+                        availableCourses = state.availableCourses,
+                        selectedCategory = state.selectedAnnCategory,
+                        selectedCourse = state.selectedAnnCourse,
+                        isSyncing = state.isSyncing,
+                        onSelectCategory = viewModel::selectAnnouncementCategory,
+                        onSelectCourse = viewModel::selectAnnouncementCourse,
+                        onOpenWeb = onOpenWeb,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
                     )
                 }
 
@@ -289,10 +312,10 @@ fun ClassroomScreen(
             syncTrigger = state.syncTrigger,
             onLoginRequired = { viewModel.onLoginRequired() },
             onExtracted = { json ->
-                if (state.selectedTab == ClassroomTab.MEET) {
-                    viewModel.onMeetCoursesExtracted(json)
-                } else {
-                    viewModel.onAssignmentsExtracted(state.selectedTab, json)
+                when (state.selectedTab) {
+                    ClassroomTab.MEET -> viewModel.onMeetCoursesExtracted(json)
+                    ClassroomTab.ANNOUNCEMENTS -> viewModel.onAnnouncementsExtracted(json)
+                    else -> viewModel.onAssignmentsExtracted(state.selectedTab, json)
                 }
             },
             onTimeout = { viewModel.onExtractionTimeout() },
@@ -434,6 +457,229 @@ private fun ClassroomAssignmentCard(
 }
 
 @Composable
+private fun AnnouncementsTabContent(
+    announcements: List<ClassroomAnnouncement>,
+    availableCourses: List<String>,
+    selectedCategory: AnnouncementCategory?,
+    selectedCourse: String?,
+    isSyncing: Boolean,
+    onSelectCategory: (AnnouncementCategory?) -> Unit,
+    onSelectCourse: (String?) -> Unit,
+    onOpenWeb: (url: String, title: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        // Фільтр категорій: Усі / Заміни / Завдання
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.screenHorizontal, vertical = AppSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+        ) {
+            FilterChip(
+                selected = selectedCategory == null,
+                onClick = { onSelectCategory(null) },
+                label = { Text(stringResource(R.string.classroom_ann_all)) },
+            )
+            FilterChip(
+                selected = selectedCategory == AnnouncementCategory.SCHEDULE_CHANGE,
+                onClick = { onSelectCategory(AnnouncementCategory.SCHEDULE_CHANGE) },
+                label = { Text(stringResource(R.string.classroom_ann_schedule)) },
+            )
+            FilterChip(
+                selected = selectedCategory == AnnouncementCategory.HOMEWORK,
+                onClick = { onSelectCategory(AnnouncementCategory.HOMEWORK) },
+                label = { Text(stringResource(R.string.classroom_ann_homework)) },
+            )
+        }
+
+        // Фільтр за предметом
+        if (availableCourses.size > 1) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.screenHorizontal, vertical = AppSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+            ) {
+                FilterChip(
+                    selected = selectedCourse == null,
+                    onClick = { onSelectCourse(null) },
+                    label = { Text(stringResource(R.string.classroom_ann_all_courses)) },
+                )
+                availableCourses.forEach { course ->
+                    FilterChip(
+                        selected = selectedCourse == course,
+                        onClick = { onSelectCourse(course) },
+                        label = {
+                            Text(
+                                text = course,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
+                }
+            }
+        }
+
+        if (announcements.isEmpty() && !isSyncing) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = Spacing.screenHorizontal),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                EmptyState(
+                    icon = Icons.Outlined.Campaign,
+                    title = stringResource(R.string.classroom_ann_empty_title),
+                    body = stringResource(R.string.classroom_ann_empty_body),
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(
+                    start = Spacing.screenHorizontal,
+                    end = Spacing.screenHorizontal,
+                    top = AppSpacing.sm,
+                    bottom = AppSpacing.xl,
+                ),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
+            ) {
+                items(
+                    items = announcements,
+                    key = { it.id },
+                ) { ann ->
+                    ClassroomAnnouncementCard(
+                        announcement = ann,
+                        onOpenWeb = onOpenWeb,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClassroomAnnouncementCard(
+    announcement: ClassroomAnnouncement,
+    onOpenWeb: (url: String, title: String) -> Unit,
+) {
+    Card(
+        onClick = { onOpenWeb(announcement.courseUrl, announcement.courseName) },
+        shape = RoundedCornerShape(AppRadius.card),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        border = BorderStroke(
+            AppSize.borderWidth,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AppSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(AppRadius.badge),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                    modifier = Modifier.weight(1f, fill = false),
+                ) {
+                    Text(
+                        text = announcement.courseName,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = AppSpacing.sm, vertical = AppSpacing.xs),
+                    )
+                }
+                when (announcement.category) {
+                    AnnouncementCategory.SCHEDULE_CHANGE -> StatusChip(
+                        text = stringResource(R.string.classroom_badge_schedule),
+                        tone = ChipTone.Warning,
+                    )
+                    AnnouncementCategory.HOMEWORK -> StatusChip(
+                        text = stringResource(R.string.classroom_badge_homework),
+                        tone = ChipTone.Info,
+                    )
+                    AnnouncementCategory.GENERAL -> Unit
+                }
+            }
+
+            if (announcement.author.isNotBlank() || announcement.dateText.isNotBlank()) {
+                val meta = listOf(announcement.author, announcement.dateText)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" • ")
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Text(
+                text = announcement.text,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 6,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            if (announcement.attachments.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                    announcement.attachments.forEach { att ->
+                        Surface(
+                            onClick = { onOpenWeb(att.url, att.title) },
+                            shape = RoundedCornerShape(AppRadius.badge),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AttachFile,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = att.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ClassroomMeetCard(
     course: ClassroomMeetCourse,
     onJoin: () -> Unit,
@@ -565,39 +811,60 @@ private fun HiddenClassroomScraper(
                     }
                     if ("classroom.google.com" !in currentUrl) return
 
-                    if (tab == ClassroomTab.MEET) {
-                        v?.evaluateJavascript(MEET_START_JS, null)
-                        fun pollMeet(attempt: Int) {
-                            v?.evaluateJavascript(MEET_POLL_JS) { result ->
-                                val clean = result?.trim().orEmpty()
-                                val done = clean.startsWith("\"DONE:")
-                                if (done) {
-                                    val json = "\"" + clean.removePrefix("\"DONE:")
-                                    onExtracted(json)
-                                } else if (attempt >= 8) {
-                                    onTimeout()
-                                } else {
-                                    handler.postDelayed({ pollMeet(attempt + 1) }, 900L)
-                                }
-                            }
-                        }
-                        handler.postDelayed({ pollMeet(1) }, 1600L)
-                    } else {
-                        fun attemptExtract(attempt: Int) {
-                            v?.evaluateJavascript(ASSIGNMENTS_EXTRACTOR_JS) { result ->
-                                val hasItems = result != null && result != "null" && result.length > 6
-                                if (hasItems || attempt >= 3) {
-                                    if (hasItems) {
-                                        onExtracted(result)
-                                    } else {
+                    when (tab) {
+                        ClassroomTab.MEET -> {
+                            v?.evaluateJavascript(MEET_START_JS, null)
+                            fun pollMeet(attempt: Int) {
+                                v?.evaluateJavascript(MEET_POLL_JS) { result ->
+                                    val clean = result?.trim().orEmpty()
+                                    val done = clean.startsWith("\"DONE:")
+                                    if (done) {
+                                        val json = "\"" + clean.removePrefix("\"DONE:")
+                                        onExtracted(json)
+                                    } else if (attempt >= 8) {
                                         onTimeout()
+                                    } else {
+                                        handler.postDelayed({ pollMeet(attempt + 1) }, 900L)
                                     }
-                                } else {
-                                    handler.postDelayed({ attemptExtract(attempt + 1) }, 1400L)
                                 }
                             }
+                            handler.postDelayed({ pollMeet(1) }, 1600L)
                         }
-                        handler.postDelayed({ attemptExtract(1) }, 1500L)
+                        ClassroomTab.ANNOUNCEMENTS -> {
+                            v?.evaluateJavascript(ANNOUNCEMENTS_START_JS, null)
+                            fun pollAnn(attempt: Int) {
+                                v?.evaluateJavascript(ANNOUNCEMENTS_POLL_JS) { result ->
+                                    val clean = result?.trim().orEmpty()
+                                    val done = clean.startsWith("\"DONE:")
+                                    if (done) {
+                                        val json = "\"" + clean.removePrefix("\"DONE:")
+                                        onExtracted(json)
+                                    } else if (attempt >= 8) {
+                                        onTimeout()
+                                    } else {
+                                        handler.postDelayed({ pollAnn(attempt + 1) }, 900L)
+                                    }
+                                }
+                            }
+                            handler.postDelayed({ pollAnn(1) }, 1600L)
+                        }
+                        else -> {
+                            fun attemptExtract(attempt: Int) {
+                                v?.evaluateJavascript(ASSIGNMENTS_EXTRACTOR_JS) { result ->
+                                    val hasItems = result != null && result != "null" && result.length > 6
+                                    if (hasItems || attempt >= 3) {
+                                        if (hasItems) {
+                                            onExtracted(result)
+                                        } else {
+                                            onTimeout()
+                                        }
+                                    } else {
+                                        handler.postDelayed({ attemptExtract(attempt + 1) }, 1400L)
+                                    }
+                                }
+                            }
+                            handler.postDelayed({ attemptExtract(1) }, 1500L)
+                        }
                     }
                 }
             }
@@ -609,6 +876,8 @@ private fun HiddenClassroomScraper(
 private const val ASSIGNMENTS_EXTRACTOR_JS = """
 (function() {
   try {
+    var iconWords = /^(assignment|assignment_turned_in|assignment_late|quiz|description|more_vert|videocam|attachment|menu_book|book|folder|help_outline|info)$/i;
+    var dateRegex = /(\d{1,2}:\d{2}|завтра|сьогодні|строк|термін|due|опубліковано|posted|січ|лют|бер|квіт|трав|черв|лип|серп|вер|жовт|лист|груд)/i;
     var items = [];
     var seen = {};
     var links = document.querySelectorAll('a[href*="/c/"][href*="/a/"]');
@@ -619,15 +888,22 @@ private const val ASSIGNMENTS_EXTRACTOR_JS = """
       seen[href] = true;
       var card = a.closest('[role="listitem"]') || a.closest('li') || a.parentElement;
       var rawText = (card ? card.innerText : a.innerText) || '';
-      var lines = rawText.split('\n').map(function(s) { return s.trim(); }).filter(Boolean);
+      var lines = rawText.split('\n').map(function(s) { return s.trim(); }).filter(function(s) {
+        return s.length > 0 && !iconWords.test(s);
+      });
       if (lines.length === 0) continue;
-      var title = (a.innerText || '').trim().split('\n')[0] || lines[0];
-      var course = lines.length > 1 ? lines[1] : 'Google Classroom';
+      var aLines = (a.innerText || '').split('\n').map(function(s) { return s.trim(); }).filter(function(s) {
+        return s.length > 0 && !iconWords.test(s);
+      });
+      var title = aLines[0] || lines[0];
       var due = '';
+      var course = 'Google Classroom';
       for (var j = 0; j < lines.length; j++) {
-        if (/(\d{1,2}:\d{2}|завтра|сьогодні|строк|термін|due|січ|лют|бер|квіт|трав|черв|лип|серп|вер|жовт|лист|груд)/i.test(lines[j]) && lines[j] !== title) {
+        if (lines[j] === title) continue;
+        if (!due && dateRegex.test(lines[j])) {
           due = lines[j];
-          break;
+        } else if (course === 'Google Classroom' && !dateRegex.test(lines[j])) {
+          course = lines[j];
         }
       }
       items.push({ title: title, course: course, due: due, url: href });
@@ -636,6 +912,86 @@ private const val ASSIGNMENTS_EXTRACTOR_JS = """
   } catch (e) {
     return '[]';
   }
+})();
+"""
+
+private const val ANNOUNCEMENTS_START_JS = """
+(function() {
+  window.__annDone = false;
+  window.__annData = '[]';
+  try {
+    var links = document.querySelectorAll('a[href*="/c/"]');
+    var courses = [];
+    var seen = {};
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i];
+      var href = a.href || '';
+      var m = href.match(/(https:\/\/classroom\.google\.com(?:\/u\/\d+)?\/c\/[^\/?#]+)/);
+      if (!m) continue;
+      var courseUrl = m[1];
+      if (seen[courseUrl]) continue;
+      seen[courseUrl] = true;
+      var name = (a.innerText || '').trim().split('\n')[0];
+      if (!name) continue;
+      courses.push({ courseName: name, courseUrl: courseUrl });
+    }
+    var blockedHosts = ['accounts.google.com', 'workspace.google.com', 'myaccount.google.com', 'support.google.com', 'policies.google.com', 'about.google', 'play.google.com'];
+    Promise.all(courses.slice(0, 12).map(function(c) {
+      return fetch(c.courseUrl, { credentials: 'include' })
+        .then(function(r) { return r.text(); })
+        .then(function(html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          var posts = doc.querySelectorAll('[data-stream-item-id], [role="article"]');
+          var out = [];
+          for (var p = 0; p < Math.min(posts.length, 6); p++) {
+            var post = posts[p];
+            var lines = (post.innerText || '').split('\n').map(function(s) { return s.trim(); }).filter(function(s) {
+              return s.length > 0 && s !== 'Add class comment' && s !== 'Додати коментар';
+            });
+            if (lines.length < 2) continue;
+            var author = lines[0];
+            var date = lines.length > 1 ? lines[1] : '';
+            var body = lines.slice(2).join('\n');
+            if (!body) continue;
+            var atts = [];
+            var seenAtt = {};
+            var aTags = post.querySelectorAll('a[href]');
+            for (var k = 0; k < aTags.length; k++) {
+              var ah = aTags[k].href || '';
+              if (!ah || seenAtt[ah] || ah.indexOf('http') !== 0) continue;
+              if (ah.indexOf('classroom.google.com') !== -1 && ah.indexOf('/drive') === -1) continue;
+              var skip = false;
+              for (var b = 0; b < blockedHosts.length; b++) {
+                if (ah.indexOf(blockedHosts[b]) !== -1) { skip = true; break; }
+              }
+              if (skip) continue;
+              seenAtt[ah] = true;
+              var at = (aTags[k].getAttribute('aria-label') || aTags[k].innerText || '').trim().split('\n')[0];
+              atts.push({ title: at, url: ah });
+            }
+            out.push({ courseName: c.courseName, courseUrl: c.courseUrl, author: author, date: date, text: body, attachments: atts });
+          }
+          return out;
+        })
+        .catch(function() { return []; });
+    })).then(function(groups) {
+      var flat = [];
+      for (var g = 0; g < groups.length; g++) {
+        flat = flat.concat(groups[g]);
+      }
+      window.__annData = JSON.stringify(flat);
+      window.__annDone = true;
+    });
+  } catch (e) {
+    window.__annDone = true;
+  }
+})();
+"""
+
+private const val ANNOUNCEMENTS_POLL_JS = """
+(function() {
+  if (!window.__annDone) return 'WAIT';
+  return 'DONE:' + window.__annData;
 })();
 """
 

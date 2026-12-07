@@ -76,7 +76,7 @@ fun SchoolTodayApp(
     val context = LocalContext.current
     val application = context.applicationContext as com.schooltoday.app.SchoolTodayApplication
     val container = remember(application) { application.container }
-    val classroomViewModel: ClassroomViewModel = viewModel(factory = AppViewModelProvider.Factory)
+    val classroomEnabled by container.classroomSettingsStore.enabled.collectAsStateWithLifecycle()
 
     val themeStore = remember(context) { ThemeStore(context) }
     var themeMode by rememberSaveable { mutableStateOf(themeStore.load()) }
@@ -141,8 +141,11 @@ fun SchoolTodayApp(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 if (isTopLevel) {
+                    val visibleDestinations = remember(classroomEnabled) {
+                        Destination.entries.filter { it != Destination.Classroom || classroomEnabled }
+                    }
                     NavigationBar {
-                        Destination.entries.forEach { destination ->
+                        visibleDestinations.forEach { destination ->
                             val selected = destination == Destination.fromRoute(currentRoute)
                             NavigationBarItem(
                                 selected = selected,
@@ -224,15 +227,19 @@ fun SchoolTodayApp(
                     )
                 }
                 composable(Destination.Classroom.route) {
-                    ClassroomScreen(
-                        onOpenAssignment = { assignment ->
-                            navController.navigate(Routes.classroomDetail(assignment.id))
-                        },
-                        onOpenWeb = { url, title ->
-                            navController.navigate(Routes.classroomWeb(url, title))
-                        },
-                        viewModel = classroomViewModel,
-                    )
+                    if (classroomEnabled) {
+                        val classroomViewModel: ClassroomViewModel =
+                            viewModel(factory = AppViewModelProvider.Factory)
+                        ClassroomScreen(
+                            onOpenAssignment = { assignment ->
+                                navController.navigate(Routes.classroomDetail(assignment.id))
+                            },
+                            onOpenWeb = { url, title ->
+                                navController.navigate(Routes.classroomWeb(url, title))
+                            },
+                            viewModel = classroomViewModel,
+                        )
+                    }
                 }
                 composable(
                     route = Routes.ClassroomDetail,
@@ -241,6 +248,8 @@ fun SchoolTodayApp(
                     val assignmentId = android.net.Uri.decode(
                         entry.arguments?.getString("assignmentId").orEmpty(),
                     )
+                    val classroomViewModel: ClassroomViewModel =
+                        viewModel(factory = AppViewModelProvider.Factory)
                     ClassroomDetailScreen(
                         assignmentId = assignmentId,
                         onBack = { navController.popBackStack() },
@@ -265,11 +274,16 @@ fun SchoolTodayApp(
                 ) { entry ->
                     val url = android.net.Uri.decode(entry.arguments?.getString("url").orEmpty())
                     val title = android.net.Uri.decode(entry.arguments?.getString("title").orEmpty())
+                    val classroomViewModel: ClassroomViewModel? = if (classroomEnabled) {
+                        viewModel(factory = AppViewModelProvider.Factory)
+                    } else {
+                        null
+                    }
                     ClassroomWebViewScreen(
                         url = url,
                         title = title,
                         onBack = { navController.popBackStack() },
-                        onAuthCompleted = { classroomViewModel.refresh() },
+                        onAuthCompleted = { classroomViewModel?.refresh() },
                     )
                 }
                 composable(Destination.Class.route) {
