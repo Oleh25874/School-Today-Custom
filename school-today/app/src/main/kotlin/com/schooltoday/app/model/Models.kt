@@ -35,10 +35,16 @@ data class Lesson(
     val room: String,
     val teacher: String,
     val topic: String,
-    /** Домашнє завдання, яке треба зробити до цього уроку (`« ...`). */
-    val homeworkCurrent: String? = null,
-    /** Домашнє завдання, яке видали на цей урок (`» ...`). */
-    val homeworkNext: String? = null,
+    /**
+     * Домашнє завдання, яке ВИДАЛИ на цьому уроці.
+     *
+     * Доменне правило School Today: `lesson.homework` завжди стосується
+     * наступного уроку цього ж предмета (`L_i` -> `L_{i+1}`), а не самого `L_i`.
+     * Тому «здати на цей урок» — це `L_{i-1}.homework`, яке обчислює щоденник.
+     */
+    val homework: String? = null,
+    /** Домашнє завдання, яке треба здати саме на цей урок (`L_{i-1}.homework`). */
+    val homeworkDue: String? = null,
     /** Оцінка за урок (бейдж). */
     val grade: String? = null,
     /** Тип оцінки (напр. «За домашнє завдання»). */

@@ -20,9 +20,11 @@ import com.schooltoday.app.model.ReportsSnapshot
 import com.schooltoday.app.model.RewardsSnapshot
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
@@ -39,6 +41,8 @@ import java.util.concurrent.ConcurrentHashMap
 class RemoteSchoolRepository(
     private val api: SchoolApi,
     private val auth: AuthRepository,
+    /** Дисковий кеш денних уроків — офлайн-фолбек для погляду в минуле. */
+    private val daybookCache: com.schooltoday.app.data.local.DaybookCache? = null,
 ) : SchoolRepository, RefreshableRepository {
 
     /**
@@ -49,6 +53,7 @@ class RemoteSchoolRepository(
 
     /** In-memory кеш для миттєвого перемикання днів і вкладок (TTL = 10 хв). */
     private val weekScheduleCache = ConcurrentHashMap<String, Cached<List<DaySchedule>>>()
+    private val daybookCacheMemory = ConcurrentHashMap<String, Cached<List<Lesson>>>()
     private val progressCache = ConcurrentHashMap<Int, Cached<DiarySnapshot>>()
     private val evaluationsCache = ConcurrentHashMap<Int, Cached<EvaluationSnapshot>>()
 
@@ -63,6 +68,7 @@ class RemoteSchoolRepository(
     /** Перед повною синхронізацією скидаємо короткоживучий кеш пам'яті. */
     override fun clearMemoryCache() {
         weekScheduleCache.clear()
+        daybookCacheMemory.clear()
         progressCache.clear()
         evaluationsCache.clear()
     }
@@ -134,8 +140,26 @@ class RemoteSchoolRepository(
         return snapshot
     }
 
+    /**
+     * Денні уроки з мережі. Кожен успішний день осідає в [daybookCache],
+     * щоб щоденник міг побудувати «домашнє з попереднього уроку» навіть
+     * без інтернету; якщо запит упав — віддаємо останню копію з диска.
+     */
     override suspend fun daybook(pupilId: Int, date: java.time.LocalDate): List<Lesson> {
-        return api.daybook(pupilId, date)
+        val cacheKey = "$pupilId-${date.toEpochDay()}"
+        val memory = daybookCacheMemory[cacheKey]
+        if (memory != null && memory.isFresh(CACHE_TTL_MS)) return memory.value
+
+        return try {
+            val lessons = api.daybook(pupilId, date)
+            daybookCacheMemory[cacheKey] = Cached(lessons, System.currentTimeMillis())
+            withContext(Dispatchers.IO) {
+                runCatching { daybookCache?.write(pupilId, date, lessons) }
+            }
+            lessons
+        } catch (throwable: Throwable) {
+            withContext(Dispatchers.IO) { daybookCache?.read(pupilId, date) } ?: throw throwable
+        }
     }
 
     override suspend fun rewards(): RewardsSnapshot = api.rewards(requirePupilId())

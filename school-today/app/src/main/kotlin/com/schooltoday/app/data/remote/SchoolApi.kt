@@ -406,15 +406,12 @@ class SchoolApi(
                     ?: return@mapNotNull null
                 if (lessonDate != date) return@mapNotNull null
 
-                val homeworkModel = lesson.obj("Homework")
-                val homeworkCurrent = homeworkModel?.string("Homework")?.takeIf { it.isNotBlank() }
-                val lastHomeworks = lesson.array("LastHomeworks")?.objects().orEmpty()
-                val homeworkNext = lastHomeworks
-                    .drop(1)
-                    .mapNotNull { it.string("Homework")?.takeIf { it.isNotBlank() } }
-                    .firstOrNull()
-                    ?: homeworkCurrent
-                val homeworkCurrentFinal = if (homeworkNext == homeworkCurrent) null else homeworkCurrent
+                // Доменне правило: `Homework` цього уроку задано НА НАСТУПНИЙ урок
+                // цього ж предмета. «На цей урок» обчислюється з попереднього
+                // уроку (`LastHomeworks` тут не використовуємо — він неповний).
+                val homeworkAssigned = lesson.obj("Homework")
+                    ?.string("Homework")
+                    ?.takeIf { it.isNotBlank() }
 
                 val marks = lesson.array("Marks")?.objects().orEmpty()
                 val grade = marks.firstOrNull()?.string("Mark")?.takeIf { it.isNotBlank() }
@@ -433,8 +430,7 @@ class SchoolApi(
                     teacher = lesson.string("TeacherFullName").orEmpty(),
                     topic = lesson.string("Topic").orEmpty(),
                     date = lessonDate,
-                    homeworkCurrent = homeworkCurrentFinal,
-                    homeworkNext = homeworkNext.takeIf { it != homeworkCurrentFinal },
+                    homework = homeworkAssigned,
                     grade = grade,
                     gradeType = gradeType,
                     gradeDate = gradeDate,
@@ -952,34 +948,49 @@ class SchoolApi(
     }
 
     /**
-     * Домашні завдання збираємо з тижня щоденника — іншого джерела в API немає.
-     * Сім днів тягнемо паралельно, як і тиждень розкладу: послідовний варіант
-     * додавав 7 мережевих round-trip-ів до першого показу екрана.
+     * Домашні завдання на тиждень. Читаємо не лише сам тиждень, а й 14 днів
+     * до нього: «здати на урок» — це завдання, видане на попередньому уроці
+     * того самого предмета, тож без погляду в минуле картка була б порожня.
      */
     suspend fun homework(pupilId: Int, weekStart: LocalDate): List<HomeworkItem> = coroutineScope {
-        val dates = (0..6).map { weekStart.plusDays(it.toLong()) }
+        val lookbackStart = weekStart.minusDays(HOMEWORK_LOOKBACK_DAYS)
+        val dates = (0..(HOMEWORK_LOOKBACK_DAYS + 6)).map { lookbackStart.plusDays(it.toLong()) }
         val lessonsByDate = dates
             .map { date ->
                 async { date to runCatching { daybook(pupilId, date) }.getOrDefault(emptyList()) }
             }
             .awaitAll()
 
-        lessonsByDate.flatMap { (date, lessons) ->
-            lessons.mapNotNull { lesson ->
-                val task = lesson.homeworkCurrent?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                HomeworkItem(
-                    id = "${lesson.id}-$date",
-                    subject = lesson.subject,
-                    task = task,
-                    dueDate = date,
-                    teacher = lesson.teacher,
-                )
-            }
-        }
+        // Усі уроки вікна, згруповані за нормалізованою назвою предмета.
+        val window = lessonsByDate.flatMap { (date, lessons) -> lessons.map { date to it } }
+        val bySubject = window.groupBy { (_, lesson) -> normalizeSubject(lesson.subject) }
+
+        window.mapNotNull { (date, lesson) ->
+            // Предмет поза цільовим тижнем лише допомагає знайти «попередній» урок.
+            if (date.isBefore(weekStart)) return@mapNotNull null
+            val history = bySubject[normalizeSubject(lesson.subject)].orEmpty()
+            val previous = history
+                .filter { (prevDate, _) -> prevDate.isBefore(date) }
+                .maxWithOrNull(compareBy({ it.first }, { it.second.timeStart }))
+                ?.second
+            val task = previous?.homework?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            HomeworkItem(
+                id = "${lesson.id}-$date",
+                subject = lesson.subject,
+                task = task,
+                dueDate = date,
+                teacher = lesson.teacher,
+            )
+        }.distinctBy { Triple(it.subject, it.task, it.dueDate) }
     }
+
+    /** Назви предметів можуть відрізнятися регістром/пробілами між днями. */
+    private fun normalizeSubject(subject: String): String =
+        subject.trim().lowercase(Locale.ROOT).replace("\\s+".toRegex(), " ")
 
     companion object {
         private const val APP_ID = 1
+        private const val HOMEWORK_LOOKBACK_DAYS = 14L
         private val ApiDateFormat = DateTimeFormatter.ofPattern("MM/dd/yyyy", Locale.US)
     }
 }

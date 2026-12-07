@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -47,6 +48,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** Компактна дата для пігулки навігації: «6 груд.». */
+private val ShortDateLabel = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("uk"))
+
 @Composable
 fun DiaryScreen(
     onBack: () -> Unit,
@@ -56,6 +60,13 @@ fun DiaryScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val error = state.error
+    val today = LocalDate.now()
+    val dateLabel = when (state.selectedDate) {
+        today -> stringResource(R.string.today)
+        today.minusDays(1) -> stringResource(R.string.date_yesterday)
+        today.plusDays(1) -> stringResource(R.string.date_tomorrow)
+        else -> remember(state.selectedDate) { state.selectedDate.format(ShortDateLabel) }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         DetailTopBar(
@@ -91,7 +102,7 @@ fun DiaryScreen(
                     modifier = Modifier.clickable { viewModel.selectDay(-1) },
                 )
                 Text(
-                    text = stringResource(R.string.today),
+                    text = dateLabel,
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier
                         .clickable { viewModel.today() }
@@ -236,29 +247,30 @@ private fun DiaryLessonCard(lesson: Lesson) {
                 }
             }
 
-            // Домашнє завдання: « сьогодні / » на наступний
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                lesson.homeworkCurrent?.takeIf { it.isNotBlank() }?.let { hw ->
-                    Text(
-                        text = "« $hw",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                lesson.homeworkNext?.takeIf { it.isNotBlank() }?.let { hw ->
-                    Text(
-                        text = "» $hw",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            // Домашнє завдання. `homeworkDue` — це завдання попереднього уроку
+            // цього предмета (здати сьогодні), `homework` — те, що задали сьогодні.
+            lesson.homeworkDue?.takeIf { it.isNotBlank() }?.let { due ->
+                Text(
+                    text = stringResource(R.string.homework_due_today, due),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = Spacing.xs),
+                )
+            }
+            lesson.homework?.takeIf { it.isNotBlank() }?.let { assigned ->
+                var expanded by remember(lesson.id) { mutableStateOf(false) }
+                Text(
+                    text = stringResource(R.string.homework_assigned_next, assigned),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (expanded) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .clickable { expanded = !expanded },
+                )
             }
 
             // Оцінка та відвідування в одному рядку

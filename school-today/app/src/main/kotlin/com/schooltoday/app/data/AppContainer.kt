@@ -7,6 +7,7 @@ import com.schooltoday.app.data.auth.NastyaAuthRepository
 import com.schooltoday.app.data.auth.NastyaSessionStore
 import com.schooltoday.app.data.auth.SessionStore
 import com.schooltoday.app.data.local.CookieJar
+import com.schooltoday.app.data.local.DaybookCache
 import com.schooltoday.app.data.local.DeviceIdStore
 import com.schooltoday.app.data.local.NastyaCookieJar
 import com.schooltoday.app.data.local.NastyaDeviceIdStore
@@ -44,7 +45,7 @@ import kotlinx.coroutines.launch
  */
 class AppContainer(context: Context) {
 
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -82,7 +83,9 @@ class AppContainer(context: Context) {
         },
     )
 
-    private val remote = RemoteSchoolRepository(api = api, auth = auth)
+    private val daybookCache = DaybookCache(appContext)
+
+    private val remote = RemoteSchoolRepository(api = api, auth = auth, daybookCache = daybookCache)
 
     // ===== Акаунт Насті (ізольований) =====
     private val nastyaCookies = NastyaCookieJar(appContext)
@@ -140,6 +143,16 @@ class AppContainer(context: Context) {
     /** Викликати після входу/виходу акаунту Насті. */
     fun refreshNastyaRepository() {
         _nastyaRepository.value = cachedNastyaRemote
+    }
+
+    /**
+     * Примусово перечитує знімок основного акаунта з мережі й оновлює
+     * офлайн-кеш. Потрібно фоновій перевірці оцінок: звичайні `diaries()`
+     * читають уже наявний знімок і не побачили б нову оцінку.
+     */
+    suspend fun refreshMainSnapshot(): Boolean {
+        if (auth.session.value == null) return false
+        return cachedRemote.sync(force = true)
     }
 
     init {

@@ -63,7 +63,10 @@ import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 
 @Composable
-fun SchoolTodayApp() {
+fun SchoolTodayApp(
+    initialRoute: String? = null,
+    onInitialRouteConsumed: () -> Unit = {},
+) {
     val context = LocalContext.current
     val application = context.applicationContext as com.schooltoday.app.SchoolTodayApplication
     val container = remember(application) { application.container }
@@ -118,6 +121,13 @@ fun SchoolTodayApp() {
         // Після входу чи виходу екрани мають перезавантажити дані з іншого джерела.
         LaunchedEffect(session?.userId) {
             container.refreshRepository()
+        }
+
+        // Тап по сповіщенню про оцінку: одразу відкриваємо потрібний екран.
+        LaunchedEffect(initialRoute) {
+            val route = initialRoute ?: return@LaunchedEffect
+            navController.navigate(route) { launchSingleTop = true }
+            onInitialRouteConsumed()
         }
 
         Scaffold(

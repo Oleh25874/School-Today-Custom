@@ -472,3 +472,44 @@ adb logcat -s com.schooltoday.app
 4. Стара `ReportsScreen` (`GetPupilReportList`: довідки, зауваження) лишилась у коді та маршруті `Routes.Reports`, але з Головної більше не відкривається — вирішити, чи повернути її окремим тайлом.
 5. `EvaluationDetailScreen` — окремий екран у стеку, беріть `viewModel` того ж back stack entry, інакше `document(id)` буде порожнім (зараз працює, бо обидва екрани читають загальний стан і `load()` кешується).
 6. Не закомічено; попередній незакомічений офлайн-знімок (`SnapshotSchoolRepository`, `SnapshotJson`, `NetworkStatus`, `OfflineBanner`) теж чекає на коміт.
+
+---
+
+## 9. Хендофф 2026-12-07 — Щоденник (домашнє завдання) + фонові сповіщення про оцінки
+
+### Доменне правило (див. `AGENTS.md`)
+`Lesson.homework` з `GetPupilDaybook` — це завдання, **задане на цьому уроці**
+`L_i`, і воно призначене для наступного уроку того ж предмета. «Здати на цей
+урок» = `L_{i-1}.homework`. Правило зафіксовано в кореневому `AGENTS.md` і
+реалізовано в `SchoolApi.homework()`, `DiaryViewModel`, `DiaryScreen`.
+
+### Щоденник / Навчання
+| Файл | Що змінено |
+|------|-----------|
+| `model/Models.kt` | `Lesson.homework` (задано на цьому уроці) + `Lesson.homeworkDue` (обчислене `L_{i-1}.homework`). Старі `homeworkCurrent/homeworkNext` прибрано |
+| `data/remote/SchoolApi.kt` | `daybook` більше не вигадує «наступне» з `LastHomeworks`; `homework(weekStart)` тягне 14 днів до тижня й резолвить завдання з попереднього уроку того ж предмета |
+| `data/local/DaybookCache.kt` (новий) | Дисковий JSON-кеш денних уроків на 60 днів — офлайн-фолбек для погляду в минуле |
+| `RemoteSchoolRepository` | Денний кеш у пам'яті (TTL 10 хв) + запис/читання `DaybookCache` при мережевій помилці |
+| `SnapshotJson` | Серіалізація `homework`/`homeworkDue`; сумісність зі старими знімками (`homeworkCurrent`) |
+| `DiaryViewModel` | Завантажує обраний день + 14 попередніх паралельно, групує за нормалізованою назвою предмета, обчислює `homeworkDue` |
+| `DiaryScreen` | Пігулка дати: «Сьогодні / Вчора / Завтра / 6 груд.»; рядок «На цей урок» з `homeworkDue` + згорнутий рядок «Задано на наступний урок» з `homework` |
+| `CalendarScreen` | Показує `lesson.homework` (задане) замість `homeworkCurrent` |
+
+### Фонові сповіщення про оцінки
+| Файл | Що |
+|------|-----|
+| `gradle/libs.versions.toml`, `app/build.gradle.kts` | `androidx.work:work-runtime-ktx:2.10.0` |
+| `AndroidManifest.xml` | `POST_NOTIFICATIONS` |
+| `data/settings/GradeNotificationStore.kt` (новий) | `notifications_enabled`, `check_interval_minutes`, `known_grade_ids`, `baseline_initialized` |
+| `data/notifications/GradeCheckWorker.kt` (новий) | `CoroutineWorker`: force-sync знімка → `diaries()` → baseline без спаму → diff за складеним ключем → дельта середнього; 3+ оцінок = зведена нотифікація; `retry` без мережі, тихий `success` без сесії |
+| `data/notifications/GradeNotifications.kt` (новий) | Канал `grade_updates` («Нові оцінки», IMPORTANCE_HIGH), спільний білдер, `PendingIntent` → `MainActivity` з extra → `SubjectGrades`/`Progress`, тестове сповіщення |
+| `data/notifications/GradeNotificationScheduler.kt` (новий) | `PeriodicWorkRequest` + `NetworkType.CONNECTED`, `ExistingPeriodicWorkPolicy.UPDATE`, скасування унікальної роботи; `OneTimeWorkRequest` для «Перевірити зараз» |
+| `AppContainer` | `refreshMainSnapshot()` для примусового оновлення знімка з мережі; публічний `appContext` |
+| `GradeNotificationsViewModel` (новий) | Стан перемикача/інтервалу, планування, ручний запуск, тест |
+| `ProfileScreen` | Секція «Сповіщення про оцінки»: Switch з runtime-дозволом (API 33+), чипи 15/30/60/120 хв, кнопки «Перевірити зараз» і «Тестове сповіщення», Snackbar при відмові |
+| `MainActivity`, `SchoolTodayApp` | Обробка intent-extra від сповіщення та перехід на потрібний екран |
+
+### Статус збірки
+`./gradlew assembleDebug` — ✅ **BUILD SUCCESSFUL** (2026-12-07). Лише наявні
+deprecation-попередження `menuAnchor()` у `EvaluationsScreen`/`SubjectGradesScreen`.
+На реальному пристрої сповіщення ще не перевірялись (потрібен вхід в акаунт).

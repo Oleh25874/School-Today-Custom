@@ -452,9 +452,9 @@ private fun LessonCard(lesson: Lesson) {
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (lesson.homeworkCurrent != null) {
+                if (lesson.homework != null) {
                     Text(
-                        text = stringResource(R.string.lesson_homework, lesson.homeworkCurrent),
+                        text = stringResource(R.string.lesson_homework, lesson.homework),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 2,

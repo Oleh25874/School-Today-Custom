@@ -102,6 +102,10 @@
     <string name="missed_few">пропуски</string>
     <string name="missed_many">пропусків</string>
     <string name="diary_period_empty_title">Оцінок за цей період немає</string>
+    <string name="date_yesterday">Вчора</string>
+    <string name="date_tomorrow">Завтра</string>
+    <string name="homework_due_today">На цей урок: %1$s</string>
+    <string name="homework_assigned_next">Задано на наступний урок: %1$s</string>
 
     <!-- Успішність -->
     <string name="progress_average_weighted">Зважений середній бал</string>
@@ -211,7 +215,33 @@
     <string name="profile_sign_in_sub">Пошта і пароль School Today</string>
     <string name="profile_notifications">Сповіщення</string>
     <string name="profile_notifications_sub">Ще не налаштовано</string>
+    <string name="profile_section_grade_notifications">Сповіщення про оцінки</string>
+    <string name="grade_notifications_toggle">Сповіщення про нові оцінки</string>
+    <string name="grade_notifications_toggle_hint">Перевіряємо щоденник у фоні й повідомляємо лише про нові оцінки.</string>
+    <string name="grade_notifications_interval">Інтервал перевірки</string>
+    <string name="grade_notifications_interval_15">15 хв</string>
+    <string name="grade_notifications_interval_30">30 хв</string>
+    <string name="grade_notifications_interval_60">1 год</string>
+    <string name="grade_notifications_interval_120">2 год</string>
+    <string name="grade_notifications_check_now">Перевірити зараз</string>
+    <string name="grade_notifications_test">Тестове сповіщення</string>
+    <string name="grade_notifications_permission_denied">Дозвіл на сповіщення не надано</string>
     <string name="profile_section_about">Про застосунок</string>
+
+    <!-- Сповіщення про нові оцінки -->
+    <string name="grade_notification_channel">Нові оцінки</string>
+    <string name="grade_notification_channel_desc">Повідомлення про нові оцінки у щоденнику</string>
+    <string name="grade_notification_title">Нова оцінка: %1$s</string>
+    <string name="grade_notification_text">Оцінка %1$s (%2$s) • Середній: %3$s (%4$s)</string>
+    <string name="grade_notification_text_no_delta">Оцінка %1$s (%2$s) • Середній: %3$s</string>
+    <string name="grade_notification_text_plain">Оцінка %1$s • Середній: %2$s (%3$s)</string>
+    <string name="grade_notification_text_plain_no_delta">Оцінка %1$s • Середній: %2$s</string>
+    <string name="grade_notification_text_no_average">Оцінка %1$s</string>
+    <string name="grade_notifications_summary_title">Нові оцінки: %1$d</string>
+    <string name="grade_notifications_summary_line">%1$s — %2$s</string>
+    <string name="grade_notifications_summary_text">%1$s • Середній: %2$s (%3$s)</string>
+    <string name="grade_notification_test_subject">Алгебра</string>
+    <string name="grade_notification_test_type">Контрольна робота</string>
     <string name="profile_about_title">School Today</string>
     <string name="profile_about_body">Новий клієнт шкільного щоденника: розклад, оцінки, домашні завдання.</string>
     <string name="profile_version">Версія %1$s</string>

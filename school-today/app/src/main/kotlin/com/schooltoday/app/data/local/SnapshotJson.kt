@@ -146,7 +146,7 @@ internal object SnapshotJson {
         lessons = obj.arrayOrNull("lessons")?.objects()?.map(::decodeLesson).orEmpty(),
     )
 
-    private fun encodeLesson(value: Lesson): JSONObject = JSONObject().apply {
+    fun encodeLesson(value: Lesson): JSONObject = JSONObject().apply {
         put("id", value.id)
         put("number", value.number)
         put("timeStart", value.timeStart)
@@ -155,8 +155,8 @@ internal object SnapshotJson {
         put("room", value.room)
         put("teacher", value.teacher)
         put("topic", value.topic)
-        putNullable("homeworkCurrent", value.homeworkCurrent)
-        putNullable("homeworkNext", value.homeworkNext)
+        putNullable("homework", value.homework)
+        putNullable("homeworkDue", value.homeworkDue)
         putNullable("grade", value.grade)
         putNullable("gradeType", value.gradeType)
         putNullable("gradeDate", value.gradeDate?.toString())
@@ -165,7 +165,7 @@ internal object SnapshotJson {
         putNullable("date", value.date?.toString())
     }
 
-    private fun decodeLesson(obj: JSONObject): Lesson = Lesson(
+    fun decodeLesson(obj: JSONObject): Lesson = Lesson(
         id = obj.optInt("id"),
         number = obj.optInt("number"),
         timeStart = obj.optString("timeStart"),
@@ -174,8 +174,9 @@ internal object SnapshotJson {
         room = obj.optString("room"),
         teacher = obj.optString("teacher"),
         topic = obj.optString("topic"),
-        homeworkCurrent = obj.stringOrNull("homeworkCurrent"),
-        homeworkNext = obj.stringOrNull("homeworkNext"),
+        // Старі знімки писали те саме поле під назвою `homeworkCurrent`.
+        homework = obj.stringOrNull("homework") ?: obj.stringOrNull("homeworkCurrent"),
+        homeworkDue = obj.stringOrNull("homeworkDue"),
         grade = obj.stringOrNull("grade"),
         gradeType = obj.stringOrNull("gradeType"),
         gradeDate = obj.dateOrNull("gradeDate"),

@@ -1,7 +1,15 @@
 package com.schooltoday.app.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,24 +26,34 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.BuildConfig
@@ -47,6 +65,8 @@ import com.schooltoday.app.ui.components.SectionHeader
 import com.schooltoday.app.ui.components.SettingsRow
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.theme.ThemeMode
+import com.schooltoday.app.ui.viewmodel.GradeNotificationsUiState
+import com.schooltoday.app.ui.viewmodel.GradeNotificationsViewModel
 import com.schooltoday.app.ui.viewmodel.ProfileViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,12 +77,29 @@ fun ProfileScreen(
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = viewModel(factory = AppViewModelProvider.Factory),
+    gradeNotificationsViewModel: GradeNotificationsViewModel =
+        viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val gradeNotifications by gradeNotificationsViewModel.state.collectAsStateWithLifecycle()
     val accountTitle = stringResource(R.string.account_title)
     val connectChildTitle = stringResource(R.string.connect_child_title)
     val session = state.session
     var confirmSignOut by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val permissionDenied = stringResource(R.string.grade_notifications_permission_denied)
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            gradeNotificationsViewModel.setEnabled(true)
+        } else {
+            scope.launch { snackbarHostState.showSnackbar(permissionDenied) }
+        }
+    }
 
     if (confirmSignOut) {
         AlertDialog(
@@ -87,8 +124,9 @@ fun ProfileScreen(
         )
     }
 
+    Box(modifier = modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = Spacing.screenHorizontal,
             end = Spacing.screenHorizontal,
@@ -222,6 +260,28 @@ fun ProfileScreen(
         }
 
         item {
+            GradeNotificationsSection(
+                state = gradeNotifications,
+                onToggle = { enabled ->
+                    val needsPermission = enabled &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) != PackageManager.PERMISSION_GRANTED
+                    if (needsPermission) {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        gradeNotificationsViewModel.setEnabled(enabled)
+                    }
+                },
+                onIntervalChange = gradeNotificationsViewModel::setInterval,
+                onCheckNow = gradeNotificationsViewModel::checkNow,
+                onTestNotification = gradeNotificationsViewModel::sendTestNotification,
+            )
+        }
+
+        item {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 SectionHeader(title = stringResource(R.string.profile_section_about))
                 Card(
@@ -250,6 +310,116 @@ fun ProfileScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = Spacing.sm),
+                        )
+                    }
+                }
+            }
+        }
+    }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GradeNotificationsSection(
+    state: GradeNotificationsUiState,
+    onToggle: (Boolean) -> Unit,
+    onIntervalChange: (Long) -> Unit,
+    onCheckNow: () -> Unit,
+    onTestNotification: () -> Unit,
+) {
+    val intervals = listOf(
+        15L to R.string.grade_notifications_interval_15,
+        30L to R.string.grade_notifications_interval_30,
+        60L to R.string.grade_notifications_interval_60,
+        120L to R.string.grade_notifications_interval_120,
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        SectionHeader(title = stringResource(R.string.profile_section_grade_notifications))
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.grade_notifications_toggle),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = stringResource(R.string.grade_notifications_toggle_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = state.enabled,
+                        onCheckedChange = onToggle,
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.grade_notifications_interval),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (state.enabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    intervals.forEach { (minutes, labelRes) ->
+                        FilterChip(
+                            selected = state.intervalMinutes == minutes,
+                            onClick = { onIntervalChange(minutes) },
+                            enabled = state.enabled,
+                            label = { Text(stringResource(labelRes)) },
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    FilledTonalButton(
+                        onClick = onCheckNow,
+                        enabled = state.isSignedIn,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.grade_notifications_check_now),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onTestNotification,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.grade_notifications_test),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

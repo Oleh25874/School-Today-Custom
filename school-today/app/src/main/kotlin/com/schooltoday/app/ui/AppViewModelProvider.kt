@@ -14,6 +14,7 @@ import com.schooltoday.app.ui.viewmodel.ClassViewModel
 import com.schooltoday.app.ui.viewmodel.ConnectChildViewModel
 import com.schooltoday.app.ui.viewmodel.DiaryViewModel
 import com.schooltoday.app.ui.viewmodel.EvaluationsViewModel
+import com.schooltoday.app.ui.viewmodel.GradeNotificationsViewModel
 import com.schooltoday.app.ui.viewmodel.HomeViewModel
 import com.schooltoday.app.ui.viewmodel.HomeworkViewModel
 import com.schooltoday.app.ui.viewmodel.LoginViewModel
@@ -39,6 +40,7 @@ object AppViewModelProvider {
         initializer { DiaryViewModel(container()) }
         initializer { HomeworkViewModel(container()) }
         initializer { ProfileViewModel(container()) }
+        initializer { GradeNotificationsViewModel(container()) }
         initializer { ProgressViewModel(container()) }
         initializer { StudyScheduleViewModel(container()) }
         initializer { ReportsViewModel(container()) }
