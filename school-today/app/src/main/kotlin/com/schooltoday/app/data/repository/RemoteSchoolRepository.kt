@@ -11,6 +11,7 @@ import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
+import com.schooltoday.app.model.EvaluationSnapshot
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.NewsItem
@@ -38,7 +39,7 @@ import java.util.concurrent.ConcurrentHashMap
 class RemoteSchoolRepository(
     private val api: SchoolApi,
     private val auth: AuthRepository,
-) : SchoolRepository {
+) : SchoolRepository, RefreshableRepository {
 
     /**
      * Локальні позначки «виконано» до появи запису на сервер.
@@ -49,6 +50,7 @@ class RemoteSchoolRepository(
     /** In-memory кеш для миттєвого перемикання днів і вкладок (TTL = 10 хв). */
     private val weekScheduleCache = ConcurrentHashMap<String, Cached<List<DaySchedule>>>()
     private val progressCache = ConcurrentHashMap<Int, Cached<DiarySnapshot>>()
+    private val evaluationsCache = ConcurrentHashMap<Int, Cached<EvaluationSnapshot>>()
 
     private data class Cached<T>(val value: T, val ts: Long) {
         fun isFresh(ttlMs: Long): Boolean = System.currentTimeMillis() - ts < ttlMs
@@ -56,6 +58,13 @@ class RemoteSchoolRepository(
 
     companion object {
         private const val CACHE_TTL_MS = 10 * 60 * 1000L
+    }
+
+    /** Перед повною синхронізацією скидаємо короткоживучий кеш пам'яті. */
+    override fun clearMemoryCache() {
+        weekScheduleCache.clear()
+        progressCache.clear()
+        evaluationsCache.clear()
     }
 
     override suspend fun profile(): UserProfile {
@@ -171,6 +180,18 @@ class RemoteSchoolRepository(
     }
 
     override suspend fun reports(): ReportsSnapshot = api.reports(requirePupilId())
+
+    /** Архів табелів: один запит на сесію, у пам'яті на 10 хвилин. */
+    override suspend fun evaluations(): EvaluationSnapshot {
+        val pupilId = requirePupilId()
+        val cached = evaluationsCache[pupilId]
+        if (cached != null && cached.isFresh(CACHE_TTL_MS)) {
+            return cached.value
+        }
+        val snapshot = api.evaluations(pupilId)
+        evaluationsCache[pupilId] = Cached(snapshot, System.currentTimeMillis())
+        return snapshot
+    }
 
     override suspend fun classMessages(): List<ClassMessage> {
         val session = requireSession()

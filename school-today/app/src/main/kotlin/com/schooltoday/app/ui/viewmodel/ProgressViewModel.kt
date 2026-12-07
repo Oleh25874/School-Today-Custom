@@ -38,6 +38,10 @@ data class ProgressUiState(
     val selectedSubjectId: Int = -1,
     /** Індивідуальні оцінки обраного предмета (з GetPupilProgress). */
     val selectedSubjectMarks: List<MarkEntry> = emptyList(),
+    /** Усі типи робіт, що трапляються в обраному предметі — для фільтра. */
+    val selectedSubjectMarkTypes: List<String> = emptyList(),
+    /** Обраний тип роботи; null — показувати всі оцінки. */
+    val selectedMarkType: String? = null,
     val isLoading: Boolean = true,
     val error: DataError? = null,
 ) {
@@ -79,6 +83,9 @@ class ProgressViewModel(container: AppContainer) : SessionAwareViewModel(contain
                     newState = newState.copy(
                         selectedSubjectId = _state.value.selectedSubjectId,
                         selectedSubjectMarks = marksForSubject(_state.value.selectedSubjectId),
+                        selectedSubjectMarkTypes = marksForSubject(_state.value.selectedSubjectId)
+                            .mapNotNull { it.type?.takeIf { t -> t.isNotBlank() } }
+                            .distinct(),
                     )
                 }
                 _state.value = newState
@@ -101,10 +108,20 @@ class ProgressViewModel(container: AppContainer) : SessionAwareViewModel(contain
 
     /** Обирає предмет для перегляду його індивідуальних оцінок. */
     fun selectSubject(subjectId: Int) {
+        val marks = marksForSubject(subjectId)
+        // Типи робіт («Тематична», «Контрольна робота»…) — для фільтра на екрані.
+        val types = marks.mapNotNull { it.type?.takeIf { t -> t.isNotBlank() } }.distinct()
         _state.value = _state.value.copy(
             selectedSubjectId = subjectId,
-            selectedSubjectMarks = marksForSubject(subjectId),
+            selectedSubjectMarks = marks,
+            selectedSubjectMarkTypes = types,
+            selectedMarkType = null,
         )
+    }
+
+    /** Обирає тип роботи для фільтра оцінок; null — показувати всі. */
+    fun selectMarkType(type: String?) {
+        _state.value = _state.value.copy(selectedMarkType = type)
     }
 
     fun selectPeriod(periodId: Int) {

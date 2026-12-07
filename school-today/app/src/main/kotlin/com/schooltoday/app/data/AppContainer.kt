@@ -8,9 +8,11 @@ import com.schooltoday.app.data.auth.NastyaSessionStore
 import com.schooltoday.app.data.auth.SessionStore
 import com.schooltoday.app.data.local.CookieJar
 import com.schooltoday.app.data.local.DeviceIdStore
-import com.schooltoday.app.data.local.JsonCache
 import com.schooltoday.app.data.local.NastyaCookieJar
 import com.schooltoday.app.data.local.NastyaDeviceIdStore
+import com.schooltoday.app.data.local.NetworkStatus
+import com.schooltoday.app.data.local.SnapshotStatus
+import com.schooltoday.app.data.local.SnapshotStore
 import com.schooltoday.app.data.remote.ApiClient
 import com.schooltoday.app.data.remote.SchoolApi
 import com.schooltoday.app.data.repository.DemoSchoolRepository
@@ -18,6 +20,8 @@ import com.schooltoday.app.data.repository.GuestSchoolRepository
 import com.schooltoday.app.data.repository.NastyaRemoteSchoolRepository
 import com.schooltoday.app.data.repository.RemoteSchoolRepository
 import com.schooltoday.app.data.repository.SchoolRepository
+import com.schooltoday.app.data.repository.SnapshotSchoolRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +37,10 @@ import kotlinx.coroutines.launch
  * Містить два незалежних стеки даних:
  * 1. Основний акаунт (батьківський)
  * 2. Акаунт Насті — повністю ізольований (власні cookies, DeviceId, сесія, credentials, кеш)
+ *
+ * На старті обидва стеки відновлюють сесію, після чого один раз синхронізують
+ * свій єдиний офлайн-знімок. До завершення цієї підготовки ViewModel-і
+ * чекають на стартовий бар'єр, тому екрани не бачать гонки між кешем і мережею.
  */
 class AppContainer(context: Context) {
 
@@ -40,12 +48,22 @@ class AppContainer(context: Context) {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    private val startupGate = CompletableDeferred<Unit>()
+
+    // ===== Спільні сховища =====
+    private val snapshots = SnapshotStore(appContext)
+    private val network = NetworkStatus(appContext)
+
+    // Кешуючі репозиторії створюються в init: вони залежать від auth, який,
+    // у свою чергу, посилається на них у колбеку виходу.
+    private lateinit var cachedRemote: SnapshotSchoolRepository
+    private lateinit var cachedNastyaRemote: SnapshotSchoolRepository
+
     // ===== Основний акаунт =====
-    private val cache = JsonCache(appContext, "api")
     private val cookies = CookieJar(appContext)
     private val deviceIds = DeviceIdStore(appContext)
     private val api = SchoolApi(
-        ApiClient(cache = cache, cookies = cookies),
+        ApiClient(cookies = cookies),
         deviceIds = deviceIds,
     )
 
@@ -54,20 +72,23 @@ class AppContainer(context: Context) {
         appContext,
         api = api,
         store = sessionStore,
-        onSessionCleared = {
-            cache.clear()
+        onSessionCleared = { userId, explicit ->
+            // Пам'ять скидаємо завжди, а файл видаляємо лише при явному виході.
+            if (::cachedRemote.isInitialized) cachedRemote.reset()
             cookies.clear()
+            if (explicit) {
+                snapshots.clear(SnapshotStore.key(SnapshotStore.MAIN_PREFIX, userId))
+            }
         },
     )
 
     private val remote = RemoteSchoolRepository(api = api, auth = auth)
 
     // ===== Акаунт Насті (ізольований) =====
-    private val nastyaCache = JsonCache(appContext, "api_nastya")
     private val nastyaCookies = NastyaCookieJar(appContext)
     private val nastyaDeviceIds = NastyaDeviceIdStore(appContext)
     private val nastyaApi = SchoolApi(
-        ApiClient(cache = nastyaCache, cookies = nastyaCookies),
+        ApiClient(cookies = nastyaCookies),
         deviceIds = nastyaDeviceIds,
     )
 
@@ -76,9 +97,12 @@ class AppContainer(context: Context) {
         appContext,
         api = nastyaApi,
         store = nastyaSessionStore,
-        onSessionCleared = {
-            nastyaCache.clear()
+        onSessionCleared = { userId, explicit ->
+            if (::cachedNastyaRemote.isInitialized) cachedNastyaRemote.reset()
             nastyaCookies.clear()
+            if (explicit) {
+                snapshots.clear(SnapshotStore.key(SnapshotStore.NASTYA_PREFIX, userId))
+            }
         },
     )
 
@@ -95,11 +119,19 @@ class AppContainer(context: Context) {
     private val _nastyaRepository = MutableStateFlow<SchoolRepository>(nastyaRemote)
     val nastyaRepository: StateFlow<SchoolRepository> = _nastyaRepository.asStateFlow()
 
+    /** Стан офлайн-кешу основного акаунта — для банера в UI. */
+    val mainSnapshotStatus: StateFlow<SnapshotStatus>
+        get() = cachedRemote.status
+
+    /** Стан офлайн-кешу акаунта Насті. */
+    val nastyaSnapshotStatus: StateFlow<SnapshotStatus>
+        get() = cachedNastyaRemote.status
+
     /** Викликати після входу/виходу основного акаунту. */
     fun refreshRepository() {
         val signedIn = auth.session.value != null
         _repository.value = when {
-            signedIn -> remote
+            signedIn -> cachedRemote
             BuildConfig.DEBUG -> demo
             else -> guest
         }
@@ -107,12 +139,27 @@ class AppContainer(context: Context) {
 
     /** Викликати після входу/виходу акаунту Насті. */
     fun refreshNastyaRepository() {
-        val signedIn = nastyaAuth.session.value != null
-        _nastyaRepository.value = nastyaRemote
-        // Для Насті немає демо/гостьового режиму — просто показуємоUnauthorized
+        _nastyaRepository.value = cachedNastyaRemote
     }
 
     init {
+        cachedRemote = SnapshotSchoolRepository(
+            remote = remote,
+            store = snapshots,
+            network = network,
+            scope = SnapshotSchoolRepository.Scope.Main,
+            sessionKey = { auth.session.value?.userId },
+            startupGate = { startupGate.await() },
+        )
+        cachedNastyaRemote = SnapshotSchoolRepository(
+            remote = nastyaRemote,
+            store = snapshots,
+            network = network,
+            scope = SnapshotSchoolRepository.Scope.Nastya,
+            sessionKey = { nastyaAuth.session.value?.userId },
+            startupGate = { startupGate.await() },
+        )
+
         // Основний акаунт: автологін при 401
         api.onUnauthorized = {
             appScope.launch {
@@ -128,5 +175,21 @@ class AppContainer(context: Context) {
             }
         }
         refreshNastyaRepository()
+
+        // Єдина стартова підготовка: відновити cookie-сесії, потім один раз
+        // оновити обидва знімки. Екрани чекають на startupGate.
+        appScope.launch {
+            try {
+                auth.restore()
+                nastyaAuth.restore()
+                refreshRepository()
+                refreshNastyaRepository()
+
+                if (auth.session.value != null) cachedRemote.sync()
+                if (nastyaAuth.session.value != null) cachedNastyaRemote.sync()
+            } finally {
+                startupGate.complete(Unit)
+            }
+        }
     }
 }

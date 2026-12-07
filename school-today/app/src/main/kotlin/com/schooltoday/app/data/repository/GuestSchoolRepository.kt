@@ -8,6 +8,7 @@ import com.schooltoday.app.model.ChatMessage
 import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
+import com.schooltoday.app.model.EvaluationSnapshot
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
@@ -69,6 +70,8 @@ class GuestSchoolRepository : SchoolRepository {
     override suspend fun attendance(): AttendanceSnapshot = notSignedIn()
 
     override suspend fun reports(): ReportsSnapshot = notSignedIn()
+
+    override suspend fun evaluations(): EvaluationSnapshot = notSignedIn()
 
     override suspend fun setHomeworkCompleted(id: String, completed: Boolean) = notSignedIn()
 }

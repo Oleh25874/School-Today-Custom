@@ -30,7 +30,8 @@ class AuthRepository(
     context: Context,
     val api: SchoolApi,
     private val store: SessionStore,
-    private val onSessionCleared: () -> Unit = {},
+    /** (userId, explicitLogout): кеш видаляємо лише при явному виході. */
+    private val onSessionCleared: (userId: String?, explicit: Boolean) -> Unit = { _, _ -> },
 ) {
 
     private val prefs: SharedPreferences =
@@ -176,7 +177,7 @@ class AuthRepository(
     suspend fun signOut() {
         api.signOut()
         clearCredentials()
-        clear()
+        clear(explicit = true)
     }
 
     private fun persist(session: Session): Session {
@@ -185,9 +186,10 @@ class AuthRepository(
         return session
     }
 
-    private fun clear() {
+    private fun clear(explicit: Boolean = false) {
+        val userId = _session.value?.userId
         store.clear()
         _session.value = null
-        onSessionCleared()
+        onSessionCleared(userId, explicit)
     }
 }

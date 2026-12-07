@@ -7,6 +7,7 @@ import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.ClassMessage
+import com.schooltoday.app.model.EvaluationSnapshot
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.ReportsSnapshot
@@ -84,6 +85,9 @@ interface SchoolRepository {
 
     /** Табелі, довідки й зауваження школи. */
     suspend fun reports(): ReportsSnapshot
+
+    /** Архів табелів і свідоцтв за поточний і минулі навчальні роки. */
+    suspend fun evaluations(): EvaluationSnapshot
 
     /** Позначка «виконано» (поки що локальна — запису на сервер ще немає). */
     suspend fun setHomeworkCompleted(id: String, completed: Boolean)

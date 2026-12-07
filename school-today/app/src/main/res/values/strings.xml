@@ -17,6 +17,7 @@
     <string name="label_me">Я</string>
     <string name="subject_topic">Тема: %1$s</string>
     <string name="section_soon">«%1$s» — скоро</string>
+    <string name="offline_banner">Офлайн-режим • Дані з кешу</string>
 
     <!-- Помилки завантаження -->
     <string name="error_network_title">Немає зв’язку</string>
@@ -166,6 +167,15 @@
 
     <!-- Домашні завдання -->
     <string name="filter_all">Усі</string>
+    <string name="grades_filter_type">Тип оцінки</string>
+    <string name="evals_sorting">Сортування</string>
+    <string name="evals_sort_descending">За спаданням року</string>
+    <string name="evals_sort_ascending">За зростанням року</string>
+    <string name="evals_signed">Підписано</string>
+    <string name="evals_preview_mark">Оцінка: %1$s</string>
+    <string name="evals_unknown_subject">Предмет</string>
+    <string name="evals_empty_title">Табелів ще немає</string>
+    <string name="evals_empty_body">Семестрові й річні табелі, свідоцтва та відомості досягнень з’являться тут.</string>
     <string name="filter_active">Активні</string>
     <string name="filter_done">Виконані</string>
     <string name="homework_done_of">Виконано %1$d з %2$d</string>

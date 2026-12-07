@@ -9,6 +9,11 @@ import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.ChildInfo
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DisciplineDiary
+import com.schooltoday.app.model.EvaluationColumn
+import com.schooltoday.app.model.EvaluationDocument
+import com.schooltoday.app.model.EvaluationKind
+import com.schooltoday.app.model.EvaluationRow
+import com.schooltoday.app.model.EvaluationSnapshot
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
@@ -286,9 +291,9 @@ class DemoData {
             presenceProgress = 1.0,
             presence = "100%",
             marks = listOf(
-                MarkEntry("m1", "11", "Поточна", "Квадратичні функції"),
-                MarkEntry("m2", "10", "Самостійна", "Самостійна робота №2"),
-                MarkEntry("m3", "11", "Контрольна", "Тематична контрольна"),
+                MarkEntry("m1", "11", "Поточна", "Квадратичні функції", date = baseDate.minusDays(2)),
+                MarkEntry("m2", "10", "Самостійна робота", "Самостійна робота №2", date = baseDate.minusDays(25)),
+                MarkEntry("m3", "11", "Контрольна робота", "Тематична контрольна", date = baseDate.minusDays(40)),
                 MarkEntry("m4", "10", "Поточна", "Квадратні рівняння"),
             ),
         ),
@@ -302,7 +307,7 @@ class DemoData {
             presenceProgress = 0.94,
             presence = "94%",
             marks = listOf(
-                MarkEntry("m5", "12", "Поточна", "Твір-роздум"),
+                MarkEntry("m5", "12", "Тематична", "Твір-роздум", date = baseDate.minusDays(3)),
                 MarkEntry("m6", "10", "Поточна", "Складні речення"),
                 MarkEntry("m7", "11", "Контрольна", "Контрольний диктант"),
             ),
@@ -548,6 +553,49 @@ class DemoData {
                 additionalData = "I семестр",
                 author = "Секретар школи",
                 message = "Проміжний табель за I семестр.",
+            ),
+        ),
+    )
+
+    val evaluations = EvaluationSnapshot(
+        documents = listOf(
+            EvaluationDocument(
+                id = 1,
+                name = "II семестр / " + baseDate.year.toString() + "/" + (baseDate.year + 1),
+                kind = EvaluationKind.Timesheet,
+                isSigned = true,
+                date = baseDate.minusDays(3),
+                columns = listOf(EvaluationColumn(0, "Оцінка")),
+                rows = listOf(
+                    EvaluationRow(1, "Алгебра", values = mapOf(0 to "11")),
+                    EvaluationRow(2, "Українська мова", values = mapOf(0 to "10")),
+                    EvaluationRow(3, "Фізика", values = mapOf(0 to "9")),
+                ),
+            ),
+            EvaluationDocument(
+                id = 2,
+                name = "I семестр / " + baseDate.year.toString() + "/" + (baseDate.year + 1),
+                kind = EvaluationKind.Timesheet,
+                isSigned = true,
+                date = baseDate.minusDays(90),
+                columns = listOf(EvaluationColumn(0, "Оцінка")),
+                rows = listOf(
+                    EvaluationRow(1, "Алгебра", values = mapOf(0 to "10")),
+                    EvaluationRow(2, "Українська мова", values = mapOf(0 to "11")),
+                    EvaluationRow(3, "Фізика", values = mapOf(0 to "8")),
+                ),
+            ),
+            EvaluationDocument(
+                id = 3,
+                name = "Навчальний рік " + (baseDate.year - 1).toString() + "/" + baseDate.year,
+                kind = EvaluationKind.TimesheetYear,
+                isSigned = true,
+                date = baseDate.minusYears(1).minusDays(10),
+                columns = listOf(EvaluationColumn(0, "Оцінка")),
+                rows = listOf(
+                    EvaluationRow(1, "Алгебра", values = mapOf(0 to "10")),
+                    EvaluationRow(2, "Українська мова", values = mapOf(0 to "10")),
+                ),
             ),
         ),
     )

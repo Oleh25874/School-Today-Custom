@@ -11,6 +11,11 @@ import com.schooltoday.app.model.Classmate
 import com.schooltoday.app.model.AttendanceDay
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.DisciplineDiary
+import com.schooltoday.app.model.EvaluationColumn
+import com.schooltoday.app.model.EvaluationDocument
+import com.schooltoday.app.model.EvaluationKind
+import com.schooltoday.app.model.EvaluationRow
+import com.schooltoday.app.model.EvaluationSnapshot
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
@@ -222,7 +227,6 @@ class SchoolApi(
                 "includeAllPupil" to includeAllPupils.toString(),
                 "type" to "0",
             ),
-            ttlMs = CACHE_TTL_MS,
         ).orEmpty()
 
         val groups = parseObjectList(body)
@@ -255,7 +259,6 @@ class SchoolApi(
         val body = client.get(
             "api/PupilPoint/GetPupilPointList",
             mapOf("pupilID" to pupilId.toString()),
-            ttlMs = CACHE_TTL_MS,
         ).orEmpty()
 
         val root = runCatching { JSONObject(body).unwrap() }.getOrNull()
@@ -302,7 +305,6 @@ class SchoolApi(
         val body = client.get(
             "api/ClassMessage/GetClassMessages",
             mapOf("classID" to classId.toString()),
-            ttlMs = CACHE_TTL_MS,
         ).orEmpty()
 
         val root = runCatching { JSONObject(body).unwrap() }.getOrNull() ?: return emptyList()
@@ -337,7 +339,6 @@ class SchoolApi(
         val body = client.get(
             "api/News/GetNewsList",
             mapOf("getLast" to limit.toString()),
-            ttlMs = CACHE_TTL_MS,
         ).orEmpty()
 
         return parseObjectList(body).mapNotNull { item ->
@@ -366,7 +367,6 @@ class SchoolApi(
                 "pupilID" to pupilId.toString(),
                 "dateString" to date.format(ApiDateFormat),
             ),
-            ttlMs = CACHE_TTL_MS,
         ).orEmpty()
 
         return withContext(Dispatchers.Default) {
@@ -483,7 +483,6 @@ class SchoolApi(
         val body = client.get(
             "api/Diary/GetPupilProgress",
             mapOf("pupilID" to pupilId.toString()),
-            ttlMs = CACHE_TTL_MS,
         ).orEmpty()
 
         return withContext(Dispatchers.Default) {
@@ -506,7 +505,9 @@ class SchoolApi(
                     MarkEntry(
                         id = "$disciplineId-$periodId-$index",
                         value = mark.string("Mark").orEmpty(),
-                        type = mark.int("MarkTypeID")?.let { markTypeNames[it] },
+                        // Тип приходить або ID-мапою (MarkTypes), або назвою в самому записі.
+                        type = mark.string("MarkTypeName")?.takeIf { it.isNotBlank() }
+                            ?: mark.int("MarkTypeID")?.let { markTypeNames[it] },
                         topic = mark.string("Topic"),
                         comment = mark.string("Comment"),
                         date = markDateStr?.toLocalDateOrNull(),
@@ -547,7 +548,6 @@ class SchoolApi(
         val body = client.get(
             "api/PupilPresence2/GetPupilPresenceView",
             mapOf("pupilID" to pupilId.toString()),
-            ttlMs = CACHE_TTL_MS,
         ).orEmpty()
 
         val data = runCatching { JSONObject(body).unwrap() }.getOrNull()
@@ -586,7 +586,6 @@ class SchoolApi(
         val body = client.postParams(
             "api/PupilReport/GetPupilReportList",
             mapOf("pupilID" to pupilId.toString()),
-            ttlMs = CACHE_TTL_MS,
         ).orEmpty()
 
         val data = runCatching { JSONObject(body).unwrap() }.getOrNull()
@@ -630,6 +629,169 @@ class SchoolApi(
     }
 
     /**
+     * Архів табелів і свідоцтв: `api/PupilReport/GetPupilEvaluationList`.
+     * Один запит повертає табелі за семестри й роки (TimesheetList /
+     * TimesheetYearList), свідоцтва (ProgressCertificateList) і відомості
+     * досягнень (ReportList / ReportYearList, з оцінками за кожен тип —
+     * I семестр, II семестр, річна).
+     */
+    suspend fun evaluations(pupilId: Int): EvaluationSnapshot {
+        val body = client.postParams(
+            "api/PupilReport/GetPupilEvaluationList",
+            mapOf("pupilID" to pupilId.toString()),
+        ).orEmpty()
+
+        return withContext(Dispatchers.Default) {
+            val data = runCatching { JSONObject(body).unwrap() }.getOrNull()
+                ?: return@withContext EvaluationSnapshot()
+
+            val documents = buildList<EvaluationDocument?> {
+                // Табелі за семестри: одна колонка оцінок на предмет.
+                data.array("TimesheetList").objects().forEach { item ->
+                    val id = item.int("ReportID") ?: return@forEach
+                    add(
+                        EvaluationDocument(
+                            id = id,
+                            name = item.string("Name").orEmpty(),
+                            kind = EvaluationKind.Timesheet,
+                            isSigned = item.bool("IsSigned") == true,
+                            date = item.string("Date").toLocalDateOrNull(),
+                            columns = listOf(EvaluationColumn(typeId = 0, name = "Оцінка")),
+                            rows = item.array("PupilTimesheetList").objects().mapNotNull { row ->
+                                val disciplineId = row.int("DisciplineID") ?: return@mapNotNull null
+                                EvaluationRow(
+                                    disciplineId = disciplineId,
+                                    subject = row.string("DisciplineName").orEmpty(),
+                                    values = mapOf(
+                                        0 to (row.string("MarkString")?.takeIf { it.isNotBlank() }
+                                            ?: row.double("Mark")?.let { formatEvaluationMark(it) }
+                                            ?: ""),
+                                    ),
+                                )
+                            }.sortedBy { it.subject.lowercase() },
+                        ),
+                    )
+                }
+
+                // Річні табелі: та сама структура, один підсумковий бал на предмет.
+                data.array("TimesheetYearList").objects().forEach { item ->
+                    val id = item.int("ReportID") ?: return@forEach
+                    add(
+                        EvaluationDocument(
+                            id = id,
+                            name = item.string("Name").orEmpty(),
+                            kind = EvaluationKind.TimesheetYear,
+                            isSigned = item.bool("IsSigned") == true,
+                            date = item.string("Date").toLocalDateOrNull(),
+                            columns = listOf(EvaluationColumn(typeId = 0, name = "Оцінка")),
+                            rows = item.array("PupilTimesheetList").objects().mapNotNull { row ->
+                                val disciplineId = row.int("DisciplineID") ?: return@mapNotNull null
+                                EvaluationRow(
+                                    disciplineId = disciplineId,
+                                    subject = row.string("DisciplineName").orEmpty(),
+                                    values = mapOf(
+                                        0 to (row.string("MarkString")?.takeIf { it.isNotBlank() }
+                                            ?: row.double("Mark")?.let { formatEvaluationMark(it) }
+                                            ?: ""),
+                                    ),
+                                )
+                            }.sortedBy { it.subject.lowercase() },
+                        ),
+                    )
+                }
+
+                // Відомості досягнень: оцінки на предмет за кожен тип (I сем, II сем, річна).
+                val typeNames = data.array("EvaluationTypeList").objects()
+                    .mapNotNull { type -> type.int("ID")?.let { it to type.string("Name").orEmpty() } }
+                    .toMap()
+                val disciplineNames = data.array("DisciplineList").objects()
+                    .mapNotNull { row -> row.int("ID")?.let { it to row.string("Name").orEmpty() } }
+                    .toMap()
+
+                data.array("ReportList").objects().forEach { item ->
+                    evaluationReport(item, EvaluationKind.Evaluation, typeNames, disciplineNames)
+                }
+                data.array("ReportYearList").objects().forEach { item ->
+                    evaluationReport(item, EvaluationKind.EvaluationYear, typeNames, disciplineNames)
+                }
+
+                // Свідоцтва: лише назва й статус підпису, оцінок у записі немає.
+                data.array("ProgressCertificateList").objects().forEach { item ->
+                    val id = item.int("ID") ?: return@forEach
+                    add(
+                        EvaluationDocument(
+                            id = id,
+                            name = item.string("Name").orEmpty(),
+                            kind = EvaluationKind.Certificate,
+                            isSigned = item.bool("IsSigned") == true,
+                        ),
+                    )
+                }
+            }.filterNotNull()
+
+            EvaluationSnapshot(documents = documents)
+        }
+    }
+
+    /** Відомість досягнень: групуємо оцінки учня за предметом і типом. */
+    private fun evaluationReport(
+        item: JSONObject,
+        kind: EvaluationKind,
+        typeNames: Map<Int, String>,
+        disciplineNames: Map<Int, String>,
+    ): EvaluationDocument? {
+        val id = item.int("ReportID") ?: return null
+
+        val usedTypes = item.array("PupilEvaluationList").objects()
+            .mapNotNull { it.int("EvaluationTypeID") }
+            .toSortedSet()
+        val columns = usedTypes.map { typeId ->
+            EvaluationColumn(typeId = typeId, name = typeNames[typeId] ?: "Оцінка")
+        }
+
+        val comments = item.array("ReportDisciplineList").objects()
+            .mapNotNull { row -> row.int("DisciplineID")?.let { it to row.string("Comment").orEmpty() } }
+            .toMap()
+
+        val rows = item.array("PupilEvaluationList").objects()
+            .mapNotNull { mark ->
+                val disciplineId = mark.int("DisciplineID") ?: return@mapNotNull null
+                Triple(
+                    disciplineId,
+                    mark.int("EvaluationTypeID") ?: 0,
+                    mark.string("Name").orEmpty(),
+                )
+            }
+            .groupBy { it.first }
+            .map { (disciplineId, entries) ->
+                EvaluationRow(
+                    disciplineId = disciplineId,
+                    subject = disciplineNames[disciplineId].orEmpty(),
+                    values = entries.associate { it.second to it.third },
+                    comment = comments[disciplineId]?.takeIf { it.isNotBlank() },
+                )
+            }
+            .sortedBy { it.subject.lowercase() }
+
+        return EvaluationDocument(
+            id = id,
+            name = item.string("Name").orEmpty(),
+            kind = kind,
+            isSigned = item.bool("IsSigned") == true,
+            columns = columns,
+            rows = rows,
+        )
+    }
+
+    /** «8,0» → «8», «10,5» лишається «10,5» — так оцінки виглядають у табелі. */
+    private fun formatEvaluationMark(mark: Double): String {
+        val rounded = kotlin.math.round(mark).toInt()
+        return if (kotlin.math.abs(mark - rounded) < 0.05) rounded.toString() else {
+            String.format(java.util.Locale.forLanguageTag("uk"), "%.1f", mark)
+        }
+    }
+
+    /**
      * Події календаря: `api/Calendar/GetPupilCalendarList`.
      * Повертає зустрічі, новини й дні народження в календарі дитини.
      */
@@ -637,7 +799,6 @@ class SchoolApi(
         val body = client.postParams(
             "api/Calendar/GetPupilCalendarList",
             mapOf("pupilID" to pupilId.toString()),
-            ttlMs = CACHE_TTL_MS,
         ).orEmpty()
 
         val data = runCatching { JSONObject(body).unwrap() }.getOrNull()
@@ -667,7 +828,7 @@ class SchoolApi(
      * діалог: назва, останнє повідомлення, час і кількість непрочитаних.
      */
     suspend fun chatList(): List<ChatSummary> {
-        val body = client.get("api/ChatMessage/GetChatList", ttlMs = CACHE_TTL_MS).orEmpty()
+        val body = client.get("api/ChatMessage/GetChatList").orEmpty()
         val data = runCatching { JSONObject(body).unwrap() }.getOrNull() ?: return emptyList()
 
         return data.array("ChatModels").objects().mapNotNull { item ->
@@ -694,7 +855,6 @@ class SchoolApi(
         val body = client.get(
             "api/ChatMessage/GetChatMessages",
             mapOf("selectedChatID" to chatId.toString()),
-            ttlMs = CACHE_TTL_MS,
         ).orEmpty()
 
         return parseObjectList(body).mapNotNull { item ->
@@ -768,7 +928,7 @@ class SchoolApi(
      * Підключені користувачі (дитини): `api/User/GetConnectUsers`.
      */
     suspend fun connectUsers(): List<RemotePupil> {
-        val body = client.get("api/User/GetConnectUsers", ttlMs = CACHE_TTL_MS).orEmpty()
+        val body = client.get("api/User/GetConnectUsers").orEmpty()
         val data = runCatching { JSONObject(body).unwrap() }.getOrNull() ?: return emptyList()
         return data.array("ConnectUsers").objects().mapNotNull { item ->
             val id = item.int("UserID") ?: return@mapNotNull null
@@ -784,7 +944,7 @@ class SchoolApi(
      * Сповіщення батьків: `api/Parent/GetParentNotifications`.
      */
     suspend fun parentNotifications(): List<String> {
-        val body = client.get("api/Parent/GetParentNotifications", ttlMs = CACHE_TTL_MS).orEmpty()
+        val body = client.get("api/Parent/GetParentNotifications").orEmpty()
         val data = runCatching { JSONObject(body).unwrap() }.getOrNull() ?: return emptyList()
         return data.array("Notifications").objects().mapNotNull { item ->
             item.string("Message")?.takeIf { it.isNotBlank() }
@@ -820,7 +980,6 @@ class SchoolApi(
 
     companion object {
         private const val APP_ID = 1
-        private const val CACHE_TTL_MS = 10 * 60 * 1000L
         private val ApiDateFormat = DateTimeFormatter.ofPattern("MM/dd/yyyy", Locale.US)
     }
 }

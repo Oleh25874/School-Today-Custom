@@ -9,6 +9,7 @@ import com.schooltoday.app.model.CalendarEvent
 import com.schooltoday.app.model.ChatMessage
 import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.ClassMessage
+import com.schooltoday.app.model.EvaluationSnapshot
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.RemotePupil
@@ -151,6 +152,10 @@ class NastyaRemoteSchoolRepository(
 
     override suspend fun reports(): ReportsSnapshot {
         throw UnsupportedOperationException("Nastya: reports не підтримується")
+    }
+
+    override suspend fun evaluations(): EvaluationSnapshot {
+        throw UnsupportedOperationException("Nastya: evaluations не підтримується")
     }
 
     override suspend fun setHomeworkCompleted(id: String, completed: Boolean) {

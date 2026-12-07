@@ -7,6 +7,7 @@ import com.schooltoday.app.model.ChatMessage
 import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
+import com.schooltoday.app.model.EvaluationSnapshot
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.model.Lesson
@@ -144,6 +145,11 @@ class DemoSchoolRepository(
     override suspend fun reports(): ReportsSnapshot {
         delay(latencyMs)
         return data.reports
+    }
+
+    override suspend fun evaluations(): EvaluationSnapshot {
+        delay(latencyMs)
+        return data.evaluations
     }
 
     override suspend fun news(limit: Int): List<NewsItem> {

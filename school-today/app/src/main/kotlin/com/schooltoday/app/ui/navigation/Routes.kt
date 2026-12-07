@@ -11,6 +11,8 @@ object Routes {
     const val Progress = "progress"
     const val Attendance = "attendance"
     const val Reports = "reports"
+    const val Evaluations = "evaluations"
+    const val EvaluationDetail = "evaluation-detail/{documentId}"
     const val ChatList = "chat"
     const val ChatThread = "chat/{chatId}?chatName={chatName}"
     const val News = "news"
@@ -26,5 +28,8 @@ object Routes {
     
     /** Маршрут оцінок предмета з ID предмета в аргументі. */
     fun subjectGrades(subjectId: Int): String = "subject-grades/$subjectId"
+
+    /** Маршрут перегляду табеля з ID документа в аргументі. */
+    fun evaluationDetail(documentId: Int): String = "evaluation-detail/$documentId"
     const val Login = "login"
 }

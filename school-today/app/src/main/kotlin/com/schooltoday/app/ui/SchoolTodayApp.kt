@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -35,6 +36,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.schooltoday.app.R
 import com.schooltoday.app.data.settings.ThemeStore
+import com.schooltoday.app.ui.components.OfflineBanner
 import com.schooltoday.app.ui.navigation.Destination
 import com.schooltoday.app.ui.navigation.Routes
 import com.schooltoday.app.ui.screens.AttendanceScreen
@@ -43,6 +45,8 @@ import com.schooltoday.app.ui.screens.ChatListScreen
 import com.schooltoday.app.ui.screens.ChatThreadScreen
 import com.schooltoday.app.ui.screens.ClassScreen
 import com.schooltoday.app.ui.screens.DiaryScreen
+import com.schooltoday.app.ui.screens.EvaluationDetailScreen
+import com.schooltoday.app.ui.screens.EvaluationsScreen
 import com.schooltoday.app.ui.screens.HomeScreen
 import com.schooltoday.app.ui.screens.HomeworkScreen
 import com.schooltoday.app.ui.screens.LoginScreen
@@ -68,12 +72,10 @@ fun SchoolTodayApp() {
     var themeMode by rememberSaveable { mutableStateOf(themeStore.load()) }
 
     val session by container.auth.session.collectAsStateWithLifecycle()
-
-    // Сесію треба перевірити один раз: cookie могла лишитись з минулого запуску.
-    LaunchedEffect(Unit) {
-        container.auth.restore()
-        container.refreshRepository()
-    }
+    val mainCache by container.mainSnapshotStatus.collectAsStateWithLifecycle()
+    val nastyaCache by container.nastyaSnapshotStatus.collectAsStateWithLifecycle()
+    val isOffline = (mainCache.isOffline && mainCache.hasData) ||
+        (nastyaCache.isOffline && nastyaCache.hasData)
 
     SchoolTodayTheme(themeMode = themeMode) {
         val navController = rememberNavController()
@@ -156,25 +158,29 @@ fun SchoolTodayApp() {
                 }
             },
         ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = Destination.startRoute,
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                enterTransition = {
-                    if (isTabSwitch()) {
-                        fadeIn(tween(durationMillis = 120))
-                    } else {
-                        fadeIn(tween(durationMillis = 180))
-                    }
-                },
-                exitTransition = {
-                    fadeOut(tween(durationMillis = 120))
-                },
-                popEnterTransition = { fadeIn(tween(durationMillis = 150)) },
-                popExitTransition = { fadeOut(tween(durationMillis = 120)) },
             ) {
+                OfflineBanner(visible = isOffline)
+                NavHost(
+                    navController = navController,
+                    startDestination = Destination.startRoute,
+                    modifier = Modifier.fillMaxSize(),
+                    enterTransition = {
+                        if (isTabSwitch()) {
+                            fadeIn(tween(durationMillis = 120))
+                        } else {
+                            fadeIn(tween(durationMillis = 180))
+                        }
+                    },
+                    exitTransition = {
+                        fadeOut(tween(durationMillis = 120))
+                    },
+                    popEnterTransition = { fadeIn(tween(durationMillis = 150)) },
+                    popExitTransition = { fadeOut(tween(durationMillis = 120)) },
+                ) {
                 composable(Destination.Home.route) {
                     HomeScreen(
                         onOpenNews = { navController.navigate(Routes.News) },
@@ -182,7 +188,7 @@ fun SchoolTodayApp() {
                         onOpenDiary = { navController.navigate(Routes.Diary) },
                         onOpenProgress = { navController.navigate(Routes.Progress) },
                         onOpenHomework = { navController.navigate(Routes.Homework) },
-                        onOpenReports = { navController.navigate(Routes.Reports) },
+                        onOpenReports = { navController.navigate(Routes.Evaluations) },
                         onOpenNastyaSchedule = { navController.navigate(Routes.StudySchedule) },
                         onOpenChat = { navController.navigate(Routes.ChatList) },
                         onSignIn = { navController.navigate(Routes.Login) },
@@ -254,6 +260,25 @@ fun SchoolTodayApp() {
                         onSignIn = { navController.navigate(Routes.Login) },
                     )
                 }
+                composable(Routes.Evaluations) {
+                    EvaluationsScreen(
+                        onBack = { navController.popBackStack() },
+                        onSignIn = { navController.navigate(Routes.Login) },
+                        onOpenDocument = { documentId ->
+                            navController.navigate(Routes.evaluationDetail(documentId))
+                        },
+                    )
+                }
+                composable(
+                    route = Routes.EvaluationDetail,
+                    arguments = listOf(navArgument("documentId") { type = NavType.IntType }),
+                ) { entry ->
+                    EvaluationDetailScreen(
+                        documentId = entry.arguments?.getInt("documentId") ?: 0,
+                        onBack = { navController.popBackStack() },
+                        onSignIn = { navController.navigate(Routes.Login) },
+                    )
+                }
                 composable(Routes.Reports) {
                     ReportsScreen(
                         onBack = { navController.popBackStack() },
@@ -313,6 +338,7 @@ fun SchoolTodayApp() {
                             showMessage(signedInMessage)
                         },
                     )
+                }
                 }
             }
         }

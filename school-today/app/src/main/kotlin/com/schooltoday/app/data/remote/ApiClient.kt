@@ -6,7 +6,6 @@ import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.DataException
 import com.schooltoday.app.data.local.CookieStore
 import com.schooltoday.app.data.local.DeviceIdProvider
-import com.schooltoday.app.data.local.JsonCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -26,7 +25,6 @@ import java.util.zip.GZIPInputStream
  */
 class ApiClient(
     private val baseUrl: String = BASE_URL,
-    private val cache: JsonCache? = null,
     private val cookies: CookieStore? = null,
 ) {
 
@@ -36,28 +34,25 @@ class ApiClient(
     /**
      * Виконує запит і повертає тіло відповіді.
      *
-     * @param ttlMs якщо > 0, свіжа відповідь береться з диска, а при мережевій
-     *   помилці повертається застаріла копія — екран не стає порожнім без інтернету.
+     * Дисковий кеш тут свідомо відсутній: єдиний офлайн-знімок зберігає
+     * [com.schooltoday.app.data.repository.SnapshotSchoolRepository].
      */
     suspend fun get(
         path: String,
         params: Map<String, String?> = emptyMap(),
-        ttlMs: Long = 0L,
-    ): String? = execute("GET", path, params, null, ttlMs)
+    ): String? = execute("GET", path, params, null)
 
     suspend fun post(
         path: String,
         body: JSONObject,
         params: Map<String, String?> = emptyMap(),
-        ttlMs: Long = 0L,
-    ): String? = execute("POST", path, params, body.toString(), ttlMs)
+    ): String? = execute("POST", path, params, body.toString())
 
     /** POST, де параметри летять у query string, а тіла немає (так робить .NET-клієнт). */
     suspend fun postParams(
         path: String,
         params: Map<String, String?>,
-        ttlMs: Long = 0L,
-    ): String? = execute("POST", path, params, null, ttlMs)
+    ): String? = execute("POST", path, params, null)
 
     /**
      * Легаси встановлює cookie `school=<id>` через `IRestServiceClient.SetSchoolID` ще до `SignIn`
@@ -73,30 +68,18 @@ class ApiClient(
         path: String,
         params: Map<String, String?>,
         body: String?,
-        ttlMs: Long,
     ): String? = withContext(Dispatchers.IO) {
         val url = buildUrl(path, params)
-        val cacheKey = "$method $url $body"
-        val cached = cache?.read(cacheKey)
-
-        if (ttlMs > 0 && cached != null && cached.ageMs < ttlMs) {
-            return@withContext cached.body
-        }
 
         try {
-            val fresh = request(method, url, body)
-            // Кешуємо лише те, що явно попросили (GET-подібні знімки).
-            // Відповіді входу містять дані акаунта і на диску не потрібні.
-            if (ttlMs > 0) cache?.write(cacheKey, fresh)
-            fresh
+            request(method, url, body)
         } catch (error: DataException) {
             // Якщо 401 — пробуємо автоматичний повторний вхід і повторюємо запит один раз.
             if (error.error == DataError.Unauthorized) {
                 onUnauthorized?.invoke()
-                return@withContext execute(method, path, params, body, ttlMs)
+                return@withContext execute(method, path, params, body)
             }
-            // Мережа впала — віддаємо те, що вже маємо, замість порожнього екрана.
-            if (cached != null && error.error == DataError.Network) cached.body else throw error
+            throw error
         }
     }
 
