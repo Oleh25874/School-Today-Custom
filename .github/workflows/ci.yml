@@ -35,10 +35,8 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          api-level: 35
-          ndk-version: r27c
-          build-tools-version: 35.0.0
           cmdline-tools-version: 'latest'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -84,10 +82,8 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          api-level: 35
-          ndk-version: r27c
-          build-tools-version: 35.0.0
           cmdline-tools-version: 'latest'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
       - name: Grant gradlew execute
         run: chmod +x ./school-today/gradlew
@@ -124,19 +120,15 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          api-level: 35
-          ndk-version: r27c
-          build-tools-version: 35.0.0
           cmdline-tools-version: 'latest'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
       - name: Decode Keystore
-        if: env.STORE_FILE != ''
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > ${{ runner.temp }}/schooltoday-release.keystore
           echo "STORE_FILE=${{ runner.temp }}/schooltoday-release.keystore" >> $GITHUB_ENV
 
       - name: Create keystore.properties
-        if: env.STORE_FILE != ''
         run: |
           cat > ./school-today/keystore.properties <<EOF
           storeFile=${{ env.STORE_FILE }}
@@ -153,9 +145,9 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon
 
       - name: Verify APK Signature
-        if: env.STORE_FILE != ''
         run: |
-          /opt/android-sdk/build-tools/35.0.0/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify --print-certs \
+            school-today/app/build/outputs/apk/release/app-release.apk
 
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
@@ -172,6 +164,11 @@ jobs:
     needs: build-release
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Download Release APK
         uses: actions/download-artifact@v4
         with:
@@ -180,15 +177,22 @@ jobs:
 
       - name: Rename APK with version
         run: |
-          VERSION=${GITHUB_REF_NAME#v}
-          mv ./release/app-release.apk ./release/SchoolToday_${VERSION}_release.apk
+          mv ./release/app-release.apk "./release/SchoolToday_${GITHUB_REF_NAME}_release.apk"
+          ls -la ./release
 
       - name: Generate Changelog
         id: changelog
         run: |
-          echo "changelog<<EOF" >> $GITHUB_OUTPUT
-          git log --oneline --format='- %s' $(git describe --tags --abbrev=0 HEAD^)..HEAD || echo "- Release ${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          {
+            echo "changelog<<EOF"
+            PREV=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+            if [ -n "$PREV" ]; then
+              git log --oneline --format='- %s' "$PREV"..HEAD
+            else
+              echo "- Release ${GITHUB_REF_NAME}"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
@@ -214,7 +218,7 @@ jobs:
     name: Notify
     runs-on: ubuntu-latest
     if: always()
-    needs: [lint, build-debug, build-release]
+    needs: [lint, build-debug, build-release, create-release]
     steps:
       - name: Status Summary
         run: |
@@ -225,11 +229,13 @@ jobs:
           echo "| Lint | ${{ needs.lint.result }} |"
           echo "| Build Debug | ${{ needs.build-debug.result }} |"
           echo "| Build Release | ${{ needs.build-release.result }} |"
+          echo "| Create Release | ${{ needs.create-release.result }} |"
           echo ""
-          if [ "${{ needs.create-release.result }}" == "success" ]; then
+          if [ "${{ needs.create-release.result }}" = "success" ]; then
             echo "✅ GitHub Release created: ${{ github.ref_name }}"
           fi
-          if [ "${{ needs.lint.result }}" != "success" ] || [ "${{ needs.build-debug.result }}" != "success" ] || [ "${{ needs.build-release.result }}" != "success" ]; then
+          # «skipped» — нормальна ситуація (PR або push без тега), падаємо лише на failure
+          if [ "${{ needs.lint.result }}" = "failure" ] || [ "${{ needs.build-debug.result }}" = "failure" ] || [ "${{ needs.build-release.result }}" = "failure" ]; then
             echo "❌ Some jobs failed"
             exit 1
           fi
