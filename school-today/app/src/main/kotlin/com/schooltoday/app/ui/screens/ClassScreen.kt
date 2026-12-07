@@ -52,6 +52,7 @@ import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.StatusChip
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.util.ukPlural
 import com.schooltoday.app.ui.viewmodel.ClassUiState
@@ -379,7 +380,7 @@ private fun ReactionChip(reaction: ClassReaction) {
                 reaction.name
             },
             style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
         )
     }
 }
@@ -460,7 +461,7 @@ private fun ClassmateRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,

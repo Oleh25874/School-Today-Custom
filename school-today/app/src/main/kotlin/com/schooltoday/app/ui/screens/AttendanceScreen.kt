@@ -38,6 +38,7 @@ import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
 import com.schooltoday.app.ui.components.PeriodSelector
 import com.schooltoday.app.ui.components.StatusChip
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.LocalSuccessColor
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.util.ukPlural
@@ -206,7 +207,7 @@ private fun AttendanceStat(text: String, color: androidx.compose.ui.graphics.Col
             shape = CircleShape,
             color = color.copy(alpha = 0.18f),
             contentColor = color,
-            modifier = Modifier.size(10.dp),
+            modifier = Modifier.size(AppSpacing.sm),
         ) {}
         Text(
             text = text,

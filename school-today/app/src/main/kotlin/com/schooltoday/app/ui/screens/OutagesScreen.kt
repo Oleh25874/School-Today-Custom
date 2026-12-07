@@ -75,6 +75,9 @@ import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
+import com.schooltoday.app.ui.theme.AppRadius
+import com.schooltoday.app.ui.theme.AppSize
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.LocalIsDarkTheme
 import com.schooltoday.app.ui.theme.LocalSuccessColor
 import com.schooltoday.app.ui.theme.LocalWarningColor
@@ -142,14 +145,14 @@ fun OutagesScreen(
                         .format(CacheTimeFormatter)
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(AppRadius.control),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             text = stringResource(R.string.outages_cached_banner, timeStr),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm),
                         )
                     }
                 }
@@ -164,7 +167,7 @@ fun OutagesScreen(
                 // Дві картки поруч: Дім і Школа
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
                 ) {
                     LocationSummaryCard(
                         locationState = state.homeState,
@@ -193,7 +196,7 @@ fun OutagesScreen(
                     onConfigure = { viewModel.openLocationPicker(activeState.config.type) },
                 )
 
-                Spacer(modifier = Modifier.height(Spacing.lg))
+                Spacer(modifier = Modifier.height(AppSpacing.xl))
             }
         }
     }
@@ -256,14 +259,14 @@ private fun LocationSummaryCard(
         border = if (selected) {
             BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
         } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            BorderStroke(AppSize.borderWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(AppSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -272,7 +275,7 @@ private fun LocationSummaryCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
                 ) {
                     Icon(
                         imageVector = icon,
@@ -311,7 +314,7 @@ private fun LocationSummaryCard(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
             ) {
                 Box(
                     modifier = Modifier
@@ -440,15 +443,15 @@ private fun StatusBannerCard(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = baseColor.copy(alpha = bgAlpha)),
-        border = BorderStroke(1.dp, baseColor.copy(alpha = 0.35f)),
+        border = BorderStroke(AppSize.borderWidth, baseColor.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(AppSpacing.lg),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
         ) {
             Icon(
                 imageVector = if (locationState.currentState == OutageSlotState.ON) {
@@ -500,8 +503,8 @@ private fun DayScheduleCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(AppSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -548,7 +551,7 @@ private fun DayScheduleCard(
                 )
             } else {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                     offIntervals.forEach { ev ->
                         val color = slotStateColor(ev.state)
                         val label = if (ev.state == OutageSlotState.MAYBE) {
@@ -614,12 +617,12 @@ private fun HourlyTimelineBar(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(22.dp)
-                .clip(RoundedCornerShape(6.dp)),
+                .height(24.dp)
+                .clip(RoundedCornerShape(AppRadius.badge)),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             slots.forEachIndexed { idx, slotState ->
@@ -628,7 +631,7 @@ private fun HourlyTimelineBar(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(22.dp)
+                        .height(24.dp)
                         .background(color.copy(alpha = alpha)),
                 ) {
                     if (idx == currentSlot) {

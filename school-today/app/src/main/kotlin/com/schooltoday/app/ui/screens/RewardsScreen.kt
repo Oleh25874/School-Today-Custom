@@ -43,6 +43,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.model.RewardEntry
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.model.RewardGroup
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.DetailTopBar
@@ -291,7 +292,7 @@ private fun PointsBadge(points: Double) {
         Text(
             text = formatPoints(points),
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
         )
     }
 }

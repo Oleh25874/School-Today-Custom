@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.schooltoday.app.ui.theme.AppSpacing
 
 /**
  * Рядок налаштувань: іконка в колі, заголовок, пояснення і стрілка.
@@ -40,13 +41,13 @@ fun SettingsRow(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.md)
             .background(
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f) else Color.Unspecified,
                 shape = MaterialTheme.shapes.medium,
             ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.lg),
     ) {
         Surface(
             shape = CircleShape,
@@ -57,8 +58,8 @@ fun SettingsRow(
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier
-                    .padding(9.dp)
-                    .size(22.dp),
+                    .padding(AppSpacing.sm)
+                    .size(20.dp),
             )
         }
         Column(modifier = Modifier.weight(1f)) {

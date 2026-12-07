@@ -8,7 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.LocalSuccessColor
 import com.schooltoday.app.ui.theme.LocalWarningColor
 
@@ -34,7 +34,7 @@ fun StatusChip(
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
         )
     }
 }

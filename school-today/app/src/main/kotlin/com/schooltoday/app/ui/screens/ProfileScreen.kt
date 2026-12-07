@@ -63,6 +63,7 @@ import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.SectionHeader
 import com.schooltoday.app.ui.components.SettingsRow
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.theme.ThemeMode
 import com.schooltoday.app.ui.viewmodel.GradeNotificationsUiState
@@ -453,8 +454,8 @@ private fun ProfileCard(name: String, subtitle: String) {
                     imageVector = Icons.Filled.Person,
                     contentDescription = null,
                     modifier = Modifier
-                        .padding(14.dp)
-                        .size(28.dp),
+                        .padding(AppSpacing.lg)
+                        .size(24.dp),
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

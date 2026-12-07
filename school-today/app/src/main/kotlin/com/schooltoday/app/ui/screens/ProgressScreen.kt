@@ -43,6 +43,7 @@ import com.schooltoday.app.model.MarkBucketCount
 import com.schooltoday.app.model.SubjectProgress
 import com.schooltoday.app.model.bucketOfAverage
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
@@ -191,7 +192,7 @@ private fun SummaryCard(
                     Text(
                         text = stringResource(R.string.progress_average_hidden),
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = Spacing.sm, bottom = 6.dp),
+                        modifier = Modifier.padding(start = Spacing.sm, bottom = AppSpacing.xs),
                     )
                 }
             }
@@ -268,7 +269,7 @@ private fun DistributionCard(buckets: List<MarkBucketCount>) {
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(10.dp)
+                            .size(AppSpacing.sm)
                             .clip(CircleShape)
                             .background(bucketColor(item.bucket)),
                     )
@@ -323,7 +324,7 @@ private fun SubjectProgressCard(subject: SubjectProgress, onClick: () -> Unit) {
                     Text(
                         text = subject.averageLabel.ifBlank { "—" },
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
                     )
                 }
                 Text(

@@ -44,6 +44,8 @@ import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.StatusChip
+import com.schooltoday.app.ui.theme.AppRadius
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.CalendarViewModel
 import java.time.LocalDate
@@ -157,7 +159,7 @@ internal fun WeekStrip(
             val selected = index == selectedIndex
             val isToday = day.date == LocalDate.now()
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(AppRadius.card),
                 color = if (selected) {
                     MaterialTheme.colorScheme.primary
                 } else {
@@ -173,7 +175,7 @@ internal fun WeekStrip(
                     .clickable { onSelect(index) },
             ) {
                 Column(
-                    modifier = Modifier.padding(vertical = 10.dp),
+                    modifier = Modifier.padding(vertical = AppSpacing.sm),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
@@ -189,7 +191,7 @@ internal fun WeekStrip(
                         Box(
                             modifier = Modifier
                                 .padding(top = 2.dp)
-                                .size(5.dp)
+                                .size(AppSpacing.xs)
                                 .background(
                                     color = if (selected) {
                                         MaterialTheme.colorScheme.onPrimary
@@ -200,7 +202,7 @@ internal fun WeekStrip(
                                 ),
                         )
                     } else {
-                        Spacer(Modifier.height(7.dp))
+                        Spacer(Modifier.height(AppSpacing.sm))
                     }
                 }
             }

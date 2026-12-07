@@ -45,6 +45,7 @@ import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.SectionHeader
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.HomeViewModel
 import java.time.LocalDate
@@ -74,6 +75,8 @@ fun HomeScreen(
         // Картка привітання закріплена зверху екрана.
         CompactInfoCard(state = state)
 
+        Spacer(modifier = Modifier.height(AppSpacing.md))
+
         // Основний контент: скроллюваний блок, що займає весь вільний простір
         // між карткою привітання й нижнім NavigationBar.
         Column(
@@ -94,7 +97,7 @@ fun HomeScreen(
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
             ) {
                 // Рядок 1: Новини, Розклад
                 HomeTileRow(
@@ -160,6 +163,8 @@ fun HomeScreen(
                     ),
                 )
             }
+
+            Spacer(modifier = Modifier.height(AppSpacing.xl))
         }
     }
 }
@@ -178,7 +183,7 @@ private fun HomeTileRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
     ) {
         HomeTile(tile = leftTile, modifier = Modifier.weight(1f))
         HomeTile(tile = rightTile, modifier = Modifier.weight(1f))
@@ -194,7 +199,7 @@ private fun HomeTile(
         onClick = tile.onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(132.dp),
+            .height(120.dp),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -204,8 +209,8 @@ private fun HomeTile(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(AppSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
         ) {
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier.size(24.dp),
@@ -253,11 +258,11 @@ private fun CompactInfoCard(state: com.schooltoday.app.ui.viewmodel.HomeUiState)
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.screenHorizontal)
-            .height(100.dp),
+            .padding(top = AppSpacing.xs),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            modifier = Modifier.padding(horizontal = AppSpacing.lg, vertical = AppSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
         ) {
             Text(
                 text = greeting,
@@ -300,8 +305,8 @@ private fun ConnectAccountCard(onSignIn: () -> Unit) {
                     imageVector = Icons.Outlined.School,
                     contentDescription = null,
                     modifier = Modifier
-                        .padding(10.dp)
-                        .size(26.dp),
+                        .padding(AppSpacing.sm)
+                        .size(24.dp),
                 )
             }
             Text(

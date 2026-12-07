@@ -49,6 +49,9 @@ import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
+import com.schooltoday.app.ui.theme.AppRadius
+import com.schooltoday.app.ui.theme.AppSize
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.ProgressViewModel
 import java.time.format.DateTimeFormatter
@@ -231,16 +234,16 @@ private fun GradeCard(mark: MarkEntry) {
             ) {
                 // Бейдж оцінки в заокругленому контурі кольору типу роботи.
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(AppRadius.control),
                     color = accent.copy(alpha = 0.12f),
                     contentColor = accent,
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
+                    border = BorderStroke(AppSize.borderWidth, accent.copy(alpha = 0.5f)),
                 ) {
                     Text(
                         text = mark.value.ifBlank { "—" },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = AppSpacing.lg, vertical = AppSpacing.sm),
                     )
                 }
 
