@@ -2,6 +2,7 @@ package com.schooltoday.app.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -26,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,6 +45,9 @@ import com.schooltoday.app.ui.components.MarkBadge
 import com.schooltoday.app.ui.components.MarkTone
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.StatusChip
+import com.schooltoday.app.ui.theme.LocalIsDarkTheme
+import com.schooltoday.app.ui.theme.LocalSuccessColor
+import com.schooltoday.app.ui.theme.LocalWarningColor
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.DiaryViewModel
 import java.time.LocalDate
@@ -250,27 +256,54 @@ private fun DiaryLessonCard(lesson: Lesson) {
             // Домашнє завдання. `homeworkDue` — це завдання попереднього уроку
             // цього предмета (здати сьогодні), `homework` — те, що задали сьогодні.
             lesson.homeworkDue?.takeIf { it.isNotBlank() }?.let { due ->
-                Text(
-                    text = stringResource(R.string.homework_due_today, due),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = Spacing.xs),
-                )
+                val isDark = LocalIsDarkTheme.current
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = LocalSuccessColor.current.copy(
+                            alpha = if (isDark) 0.18f else 0.10f,
+                        ),
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = Spacing.xs),
+                ) {
+                    Text(
+                        text = stringResource(R.string.homework_due_today, due),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LocalSuccessColor.current,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(Spacing.sm),
+                    )
+                }
             }
             lesson.homework?.takeIf { it.isNotBlank() }?.let { assigned ->
                 var expanded by remember(lesson.id) { mutableStateOf(false) }
-                Text(
-                    text = stringResource(R.string.homework_assigned_next, assigned),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = if (expanded) Int.MAX_VALUE else 1,
-                    overflow = TextOverflow.Ellipsis,
+                val isDark = LocalIsDarkTheme.current
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = LocalWarningColor.current.copy(
+                            alpha = if (isDark) 0.18f else 0.10f,
+                        ),
+                    ),
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
-                        .padding(top = 2.dp)
-                        .clickable { expanded = !expanded },
-                )
+                        .fillMaxWidth()
+                        .padding(top = Spacing.xs),
+                ) {
+                    Text(
+                        text = stringResource(R.string.homework_assigned_next, assigned),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LocalWarningColor.current,
+                        maxLines = if (expanded) Int.MAX_VALUE else 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(Spacing.sm)
+                            .fillMaxWidth()
+                            .clickable { expanded = !expanded },
+                    )
+                }
             }
 
             // Оцінка та відвідування в одному рядку
