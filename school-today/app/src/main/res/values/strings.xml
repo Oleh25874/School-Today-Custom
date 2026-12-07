@@ -362,6 +362,22 @@
     <string name="profile_section_classroom">Google Classroom</string>
     <string name="profile_classroom_toggle">Показувати вкладку Класрум</string>
     <string name="profile_classroom_toggle_sub">Якщо вимкнено, вкладка приховується, вхід не потрібен і фонові дані не завантажуються</string>
+
+    <!-- Симулятор, динаміка та експорт -->
+    <string name="progress_filter_borderline">Прикордонні (%1$d)</string>
+    <string name="progress_borderline_badge">До %1$d: %2$d×«%3$d»</string>
+    <string name="progress_export">Експорт</string>
+    <string name="export_format_title">Експорт результатів</string>
+    <string name="export_format_png">Картка-зображення (PNG)</string>
+    <string name="export_format_pdf">Документ (PDF)</string>
+    <string name="simulator_open">Симулятор</string>
+    <string name="simulator_title">Симулятор оцінок</string>
+    <string name="simulator_current_avg">Поточний: %1$s</string>
+    <string name="simulator_predicted_avg">Прогноз: %1$s</string>
+    <string name="simulator_add_marks">Додайте уявні оцінки (до 3):</string>
+    <string name="simulator_reset">Скинути</string>
+    <string name="simulator_push_hint">Щоб вийти на %1$d, потрібно ще %2$d оцін. «%3$d»</string>
+    <string name="simulator_already_max">Середній бал уже на максимальному рівні</string>
     <string name="classroom_login_title">Підключіть Google Classroom</string>
     <string name="classroom_login_body">Увійдіть у шкільний Google-акаунт один раз — додаток показуватиме завдання в нашому інтерфейсі, а презентації та файли відкриватимуться всередині.</string>
     <string name="classroom_login_btn">Увійти в Google Classroom</string>

@@ -1,5 +1,6 @@
 package com.schooltoday.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,11 +16,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,10 +32,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,13 +47,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
 import com.schooltoday.app.data.DataError
+import com.schooltoday.app.data.export.ExportRow
+import com.schooltoday.app.data.export.ReportExporter
 import com.schooltoday.app.model.MarkBucket
 import com.schooltoday.app.model.MarkBucketCount
 import com.schooltoday.app.model.SubjectProgress
 import com.schooltoday.app.model.bucketOfAverage
 import com.schooltoday.app.ui.AppViewModelProvider
-import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.components.DetailTopBar
+import com.schooltoday.app.ui.components.ExportFormatDialog
+import com.schooltoday.app.ui.theme.AppRadius
+import com.schooltoday.app.ui.theme.AppSize
+import com.schooltoday.app.ui.theme.AppSpacing
+import com.schooltoday.app.ui.theme.LocalSuccessColor
+import com.schooltoday.app.ui.theme.LocalWarningColor
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
 import com.schooltoday.app.ui.components.MarkTone
@@ -72,12 +88,66 @@ fun ProgressScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val error = state.error
+    val context = LocalContext.current
+    var showExportDialog by remember { mutableStateOf(false) }
+    var onlyBorderline by remember { mutableStateOf(false) }
+
+    val borderlineCount = remember(state.subjects) {
+        state.subjects.count { it.borderline != null }
+    }
+    val visibleSubjects = remember(state.subjects, onlyBorderline) {
+        if (onlyBorderline) state.subjects.filter { it.borderline != null } else state.subjects
+    }
+
+    if (showExportDialog) {
+        val periodName = state.periods.firstOrNull { it.id == state.selectedPeriodId }?.name.orEmpty()
+        ExportFormatDialog(
+            onSelect = { format ->
+                showExportDialog = false
+                ReportExporter.exportAndShare(
+                    context = context,
+                    format = format,
+                    title = context.getString(R.string.study_progress),
+                    subtitle = periodName,
+                    summaryLabel = if (state.hideAverage) {
+                        ""
+                    } else {
+                        "${context.getString(R.string.progress_average_weighted)}: ${state.averageLabel}"
+                    },
+                    rows = state.subjects.map { s ->
+                        ExportRow(
+                            subject = s.subject,
+                            value = s.averageLabel.ifBlank { "—" },
+                            secondary = s.attendanceLabel.takeIf { it.isNotBlank() }
+                                ?.let { context.getString(R.string.progress_attendance_value, it) }
+                                .orEmpty(),
+                        )
+                    },
+                )
+            },
+            onDismiss = { showExportDialog = false },
+        )
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
-        DetailTopBar(
-            title = stringResource(R.string.study_progress),
-            onBack = onBack,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DetailTopBar(
+                title = stringResource(R.string.study_progress),
+                onBack = onBack,
+                modifier = Modifier.weight(1f),
+            )
+            if (state.subjects.isNotEmpty()) {
+                IconButton(onClick = { showExportDialog = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.IosShare,
+                        contentDescription = stringResource(R.string.progress_export),
+                    )
+                }
+            }
+        }
 
         when {
             state.isInitialLoading -> LoadingState()
@@ -141,7 +211,18 @@ fun ProgressScreen(
                         EmptyProgress()
                     }
                 } else {
-                    items(state.subjects, key = { it.id }) { subject ->
+                    if (borderlineCount > 0) {
+                        item(key = "progress-borderline-filter", contentType = "filter") {
+                            FilterChip(
+                                selected = onlyBorderline,
+                                onClick = { onlyBorderline = !onlyBorderline },
+                                label = {
+                                    Text(stringResource(R.string.progress_filter_borderline, borderlineCount))
+                                },
+                            )
+                        }
+                    }
+                    items(visibleSubjects, key = { it.id }) { subject ->
                         SubjectProgressCard(subject) {
                             onSubjectClick(subject.id)
                         }
@@ -291,10 +372,16 @@ private fun DistributionCard(buckets: List<MarkBucketCount>) {
 
 @Composable
 private fun SubjectProgressCard(subject: SubjectProgress, onClick: () -> Unit) {
+    val isBorderline = subject.borderline != null
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
+        border = if (isBorderline) {
+            BorderStroke(AppSize.borderWidth, LocalWarningColor.current.copy(alpha = 0.55f))
+        } else {
+            null
+        },
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier
@@ -316,6 +403,17 @@ private fun SubjectProgressCard(subject: SubjectProgress, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                subject.trend14d?.let { delta ->
+                    val isUp = delta > 0
+                    val arrow = if (isUp) "↑" else "↓"
+                    val sign = if (isUp) "+" else ""
+                    val color = if (isUp) LocalSuccessColor.current else MaterialTheme.colorScheme.error
+                    Text(
+                        text = "$arrow $sign${String.format(Locale.forLanguageTag("uk"), "%.1f", delta)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = color,
+                    )
+                }
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.secondaryContainer,
@@ -332,6 +430,25 @@ private fun SubjectProgressCard(subject: SubjectProgress, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+
+            subject.borderline?.let { hint ->
+                Surface(
+                    shape = RoundedCornerShape(AppRadius.badge),
+                    color = LocalWarningColor.current.copy(alpha = 0.14f),
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.progress_borderline_badge,
+                            hint.targetGrade,
+                            hint.neededCount,
+                            hint.neededMark,
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LocalWarningColor.current,
+                        modifier = Modifier.padding(horizontal = AppSpacing.sm, vertical = AppSpacing.xs),
+                    )
+                }
             }
 
             val average = subject.average

@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -20,6 +21,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -31,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,12 +42,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
 import com.schooltoday.app.data.DataError
+import com.schooltoday.app.data.export.ExportRow
+import com.schooltoday.app.data.export.ReportExporter
 import com.schooltoday.app.model.EvaluationColumn
 import com.schooltoday.app.model.EvaluationDocument
 import com.schooltoday.app.model.EvaluationRow
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.DetailTopBar
+import com.schooltoday.app.ui.components.ExportFormatDialog
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
 import com.schooltoday.app.ui.components.MarkBadge
@@ -301,6 +307,8 @@ fun EvaluationDetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val error = state.error
+    val context = LocalContext.current
+    var showExportDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { viewModel.load() }
 
@@ -308,11 +316,57 @@ fun EvaluationDetailScreen(
         state.documents.firstOrNull { it.id == documentId }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        DetailTopBar(
-            title = document?.name ?: stringResource(R.string.study_certificates),
-            onBack = onBack,
+    if (showExportDialog && document != null) {
+        ExportFormatDialog(
+            onSelect = { format ->
+                showExportDialog = false
+                ReportExporter.exportAndShare(
+                    context = context,
+                    format = format,
+                    title = document.name,
+                    subtitle = document.date?.format(EvaluationDateFormat).orEmpty(),
+                    summaryLabel = document.previewMark?.let {
+                        context.getString(R.string.evals_preview_mark, it)
+                    }.orEmpty(),
+                    rows = document.rows.map { row ->
+                        val colNames = document.columns.associate { it.typeId to it.name }
+                        val summaryCols = row.values.entries
+                            .joinToString(" · ") { (typeId, mark) ->
+                                val name = colNames[typeId]
+                                if (name != null) "$name: $mark" else mark
+                            }
+                        val mainMark = row.values.values.lastOrNull().orEmpty()
+                        ExportRow(
+                            subject = row.subject,
+                            value = mainMark,
+                            secondary = summaryCols,
+                        )
+                    },
+                )
+            },
+            onDismiss = { showExportDialog = false },
         )
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DetailTopBar(
+                title = document?.name ?: stringResource(R.string.study_certificates),
+                onBack = onBack,
+                modifier = Modifier.weight(1f),
+            )
+            if (document != null && document.rows.isNotEmpty()) {
+                IconButton(onClick = { showExportDialog = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.IosShare,
+                        contentDescription = stringResource(R.string.progress_export),
+                    )
+                }
+            }
+        }
 
         when {
             state.isInitialLoading -> LoadingState()

@@ -3,27 +3,39 @@ package com.schooltoday.app.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,19 +45,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.schooltoday.app.ui.theme.LocalSuccessColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import com.schooltoday.app.ui.theme.LocalSuccessColor
-import com.schooltoday.app.ui.theme.LocalWarningColor
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
 import com.schooltoday.app.model.MarkEntry
+import com.schooltoday.app.model.calculateGradePushHint
+import com.schooltoday.app.model.simulateAverage
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.theme.LocalSuccessColor
+import com.schooltoday.app.ui.theme.LocalWarningColor
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
@@ -89,6 +101,7 @@ fun SubjectGradesScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val error = state.error
+    var showSimulator by remember { mutableStateOf(false) }
 
     // При вході на екран (або зміні предмета) оновлюємо вибраний предмет у ViewModel.
     LaunchedEffect(subjectId) {
@@ -100,12 +113,31 @@ fun SubjectGradesScreen(
         if (selected == null) state.selectedSubjectMarks
         else state.selectedSubjectMarks.filter { it.type == selected }
     }
+    val numericMarks = remember(state.selectedSubjectMarks) {
+        state.selectedSubjectMarks.mapNotNull { it.value.trim().toIntOrNull() }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
-        DetailTopBar(
-            title = stringResource(R.string.study_progress),
-            onBack = onBack,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DetailTopBar(
+                title = stringResource(R.string.study_progress),
+                onBack = onBack,
+                modifier = Modifier.weight(1f),
+            )
+            if (numericMarks.isNotEmpty()) {
+                TextButton(onClick = { showSimulator = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Calculate,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = AppSpacing.xs),
+                    )
+                    Text(stringResource(R.string.simulator_open))
+                }
+            }
+        }
 
         when {
             state.isInitialLoading -> LoadingState()
@@ -152,6 +184,168 @@ fun SubjectGradesScreen(
                     }
                 }
             }
+        }
+    }
+
+    if (showSimulator) {
+        GradeSimulatorSheet(
+            numericMarks = numericMarks,
+            onDismiss = { showSimulator = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun GradeSimulatorSheet(
+    numericMarks: List<Int>,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var addedMarks by remember { mutableStateOf<List<Int>>(emptyList()) }
+
+    val currentAvg = remember(numericMarks) { numericMarks.average() }
+    val simulatedAvg = remember(numericMarks, addedMarks) {
+        simulateAverage(numericMarks, addedMarks) ?: currentAvg
+    }
+    val pushHint = remember(numericMarks, addedMarks) {
+        calculateGradePushHint(numericMarks + addedMarks)
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.screenHorizontal)
+                .padding(bottom = AppSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
+        ) {
+            Text(
+                text = stringResource(R.string.simulator_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+                shape = RoundedCornerShape(AppRadius.card),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(AppSpacing.lg),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.simulator_current_avg,
+                            String.format(Locale.forLanguageTag("uk"), "%.2f", currentAvg),
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val delta = simulatedAvg - currentAvg
+                    val deltaStr = if (addedMarks.isEmpty()) {
+                        ""
+                    } else {
+                        val sign = if (delta >= 0) "+" else ""
+                        " ($sign${String.format(Locale.forLanguageTag("uk"), "%.2f", delta)})"
+                    }
+                    Text(
+                        text = stringResource(
+                            R.string.simulator_predicted_avg,
+                            String.format(Locale.forLanguageTag("uk"), "%.2f", simulatedAvg) + deltaStr,
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (delta > 0.005) LocalSuccessColor.current else MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(AppRadius.control),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = if (pushHint != null) {
+                        stringResource(
+                            R.string.simulator_push_hint,
+                            pushHint.targetGrade,
+                            pushHint.neededCount,
+                            pushHint.neededMark,
+                        )
+                    } else {
+                        stringResource(R.string.simulator_already_max)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(AppSpacing.md),
+                )
+            }
+
+            Text(
+                text = stringResource(R.string.simulator_add_marks),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+            ) {
+                (12 downTo 1).forEach { mark ->
+                    FilterChip(
+                        selected = false,
+                        enabled = addedMarks.size < 3,
+                        onClick = {
+                            if (addedMarks.size < 3) {
+                                addedMarks = addedMarks + mark
+                            }
+                        },
+                        label = { Text("+$mark") },
+                    )
+                }
+            }
+
+            if (addedMarks.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                        addedMarks.forEachIndexed { idx, mark ->
+                            InputChip(
+                                selected = true,
+                                onClick = {
+                                    addedMarks = addedMarks.filterIndexed { i, _ -> i != idx }
+                                },
+                                label = { Text(mark.toString()) },
+                                trailingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = null,
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    OutlinedButton(onClick = { addedMarks = emptyList() }) {
+                        Text(stringResource(R.string.simulator_reset))
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(AppSpacing.sm))
         }
     }
 }
@@ -209,9 +403,9 @@ private fun MarkTypeFilter(
             }
         }
     }
+
 }
 
-/** Картка однієї оцінки: бейдж зліва, тип і дата праворуч, тема під ними. */
 @Composable
 private fun GradeCard(mark: MarkEntry) {
     val accent = markTypeAccent(mark.type)
@@ -286,4 +480,5 @@ private fun GradeCard(mark: MarkEntry) {
             }
         }
     }
+
 }
