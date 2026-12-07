@@ -62,9 +62,10 @@ class ClassroomViewModel(
         viewModelScope.launch {
             val cached = cache.load()
             if (cached != null) {
+                val cleanedAssignments = cached.assignments.map { it.copy(title = cleanTitle(it.title)) }
                 _state.update {
                     it.copy(
-                        assignments = cached.assignments,
+                        assignments = cleanedAssignments,
                         announcements = cached.announcements,
                         lastSyncedAtMs = cached.savedAtMs,
                     )
@@ -131,6 +132,29 @@ class ClassroomViewModel(
         _state.update { it.copy(selectedAnnCourse = course) }
     }
 
+    fun onCourseAnnouncementsExtracted(courseName: String, rawJson: String, isLastCourse: Boolean) {
+        viewModelScope.launch {
+            val parsed = parseAnnouncementsJson(rawJson, fallbackCourse = courseName)
+            val updated = (_state.value.announcements.filter { it.courseName != courseName } + parsed)
+                .sortedBy {
+                    when (it.category) {
+                        AnnouncementCategory.SCHEDULE_CHANGE -> 0
+                        AnnouncementCategory.HOMEWORK -> 1
+                        AnnouncementCategory.GENERAL -> 2
+                    }
+                }
+            cache.save(_state.value.assignments, updated)
+            _state.update {
+                it.copy(
+                    announcements = updated,
+                    isSyncing = !isLastCourse,
+                    needsLogin = false,
+                    lastSyncedAtMs = System.currentTimeMillis(),
+                )
+            }
+        }
+    }
+
     fun onAnnouncementsExtracted(rawJson: String) {
         viewModelScope.launch {
             val parsed = parseAnnouncementsJson(rawJson)
@@ -190,7 +214,7 @@ class ClassroomViewModel(
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val url = o.optString("url").trim()
-                val title = o.optString("title").trim()
+                val title = cleanTitle(o.optString("title"))
                 if (url.isEmpty() || title.isEmpty()) continue
                 val id = "${tab.name}_${url.hashCode()}"
                 if (!seen.add(id)) continue
@@ -235,7 +259,10 @@ class ClassroomViewModel(
         }.getOrDefault("" to emptyList())
     }
 
-    private fun parseAnnouncementsJson(rawJson: String): List<ClassroomAnnouncement> {
+    private fun parseAnnouncementsJson(
+        rawJson: String,
+        fallbackCourse: String = "",
+    ): List<ClassroomAnnouncement> {
         val clean = unwrapJsString(rawJson)
         if (clean.isBlank() || clean == "null") return emptyList()
         return runCatching {
@@ -244,7 +271,7 @@ class ClassroomViewModel(
             val seen = HashSet<String>()
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                val courseName = o.optString("courseName").trim()
+                val courseName = o.optString("courseName").trim().ifEmpty { fallbackCourse }
                 val text = o.optString("text").trim()
                 val courseUrl = o.optString("courseUrl").trim()
                 val author = o.optString("author").trim()
@@ -309,6 +336,15 @@ class ClassroomViewModel(
 
         return AnnouncementCategory.GENERAL
     }
+
+    private fun cleanTitle(raw: String): String =
+        raw.trim()
+            .replace(
+                Regex("^(assignment(?:_turned_in|_late)?|quiz|description|menu_book|book|folder)\\s*", RegexOption.IGNORE_CASE),
+                "",
+            )
+            .replace(Regex("(Estigfend|Завантаження відомостей).*$", RegexOption.IGNORE_CASE), "")
+            .trim()
 
     private fun unwrapJsString(raw: String): String {
         val trimmed = raw.trim()

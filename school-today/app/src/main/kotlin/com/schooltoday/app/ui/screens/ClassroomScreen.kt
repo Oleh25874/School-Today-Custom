@@ -253,6 +253,9 @@ fun ClassroomScreen(
                     else -> viewModel.onAssignmentsExtracted(state.selectedTab, json)
                 }
             },
+            onCourseAnnouncements = { courseName, json, isLast ->
+                viewModel.onCourseAnnouncementsExtracted(courseName, json, isLast)
+            },
             onTimeout = { viewModel.onExtractionTimeout() },
         )
     }
@@ -622,11 +625,14 @@ private fun HiddenClassroomScraper(
     syncTrigger: Int,
     onLoginRequired: () -> Unit,
     onExtracted: (String) -> Unit,
+    onCourseAnnouncements: (courseName: String, json: String, isLast: Boolean) -> Unit,
     onTimeout: () -> Unit,
 ) {
     val context = LocalContext.current
     val handler = remember { Handler(Looper.getMainLooper()) }
     val lastTrigger = remember { intArrayOf(-1) }
+    val pendingCourses = remember { ArrayList<Pair<String, String>>() }
+    val currentCourseIndex = remember { intArrayOf(-1) }
 
     val webView = remember {
         WebView(context).apply {
@@ -653,6 +659,8 @@ private fun HiddenClassroomScraper(
             if (lastTrigger[0] == syncTrigger) return@AndroidView
             lastTrigger[0] = syncTrigger
             handler.removeCallbacksAndMessages(null)
+            pendingCourses.clear()
+            currentCourseIndex[0] = -1
 
             view.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
@@ -677,22 +685,53 @@ private fun HiddenClassroomScraper(
 
                     when (tab) {
                         ClassroomTab.ANNOUNCEMENTS -> {
-                            v?.evaluateJavascript(ANNOUNCEMENTS_START_JS, null)
-                            fun pollAnn(attempt: Int) {
-                                v?.evaluateJavascript(ANNOUNCEMENTS_POLL_JS) { result ->
-                                    val clean = result?.trim().orEmpty()
-                                    val done = clean.startsWith("\"DONE:")
-                                    if (done) {
-                                        val json = "\"" + clean.removePrefix("\"DONE:")
-                                        onExtracted(json)
-                                    } else if (attempt >= 8) {
-                                        onTimeout()
-                                    } else {
-                                        handler.postDelayed({ pollAnn(attempt + 1) }, 900L)
+                            val idx = currentCourseIndex[0]
+                            if (idx < 0) {
+                                // Крок 1: збираємо список курсів на головній Classroom
+                                fun tryGetCourses(attempt: Int) {
+                                    v?.evaluateJavascript(COURSES_LIST_JS) { raw ->
+                                        val clean = raw?.trim().orEmpty()
+                                        val parsed = parseCoursePairs(clean)
+                                        if (parsed.isNotEmpty()) {
+                                            pendingCourses.clear()
+                                            pendingCourses.addAll(parsed.take(10))
+                                            currentCourseIndex[0] = 0
+                                            v.loadUrl(pendingCourses[0].second)
+                                        } else if (attempt >= 3) {
+                                            onTimeout()
+                                        } else {
+                                            handler.postDelayed({ tryGetCourses(attempt + 1) }, 1400L)
+                                        }
                                     }
                                 }
+                                handler.postDelayed({ tryGetCourses(1) }, 1500L)
+                            } else if (idx < pendingCourses.size) {
+                                // Крок 2: витягуємо вже відрендерені пости з живого DOM курсу
+                                val (courseName, courseUrl) = pendingCourses[idx]
+                                fun tryGetPosts(attempt: Int) {
+                                    v?.evaluateJavascript(
+                                        buildCoursePostsJs(courseName, courseUrl),
+                                    ) { json ->
+                                        val hasPosts = json != null && json != "null" && json.length > 6
+                                        if (hasPosts || attempt >= 2) {
+                                            val nextIdx = idx + 1
+                                            val isLast = nextIdx >= pendingCourses.size
+                                            if (hasPosts) {
+                                                onCourseAnnouncements(courseName, json, isLast)
+                                            } else if (isLast) {
+                                                onTimeout()
+                                            }
+                                            if (!isLast) {
+                                                currentCourseIndex[0] = nextIdx
+                                                v.loadUrl(pendingCourses[nextIdx].second)
+                                            }
+                                        } else {
+                                            handler.postDelayed({ tryGetPosts(attempt + 1) }, 1200L)
+                                        }
+                                    }
+                                }
+                                handler.postDelayed({ tryGetPosts(1) }, 1500L)
                             }
-                            handler.postDelayed({ pollAnn(1) }, 1600L)
                         }
                         else -> {
                             fun attemptExtract(attempt: Int) {
@@ -719,10 +758,76 @@ private fun HiddenClassroomScraper(
     )
 }
 
+private fun parseCoursePairs(raw: String): List<Pair<String, String>> {
+    if (raw.isBlank() || raw == "null") return emptyList()
+    val clean = if (raw.startsWith("\"") && raw.endsWith("\"")) {
+        runCatching { org.json.JSONObject("{\"v\":$raw}").getString("v") }.getOrDefault(raw)
+    } else {
+        raw
+    }
+    return runCatching {
+        val arr = org.json.JSONArray(clean)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val name = o.optString("courseName").trim()
+                val url = o.optString("courseUrl").trim()
+                if (name.isNotEmpty() && url.isNotEmpty()) add(name to url)
+            }
+        }
+    }.getOrDefault(emptyList())
+}
+
+private fun buildCoursePostsJs(courseName: String, courseUrl: String): String {
+    val safeName = org.json.JSONObject.quote(courseName)
+    val safeUrl = org.json.JSONObject.quote(courseUrl)
+    return """
+(function() {
+  try {
+    var blockedHosts = ['accounts.google.com', 'workspace.google.com', 'myaccount.google.com', 'support.google.com', 'policies.google.com', 'about.google', 'play.google.com'];
+    var posts = document.querySelectorAll('[data-stream-item-id], [role="article"]');
+    var out = [];
+    for (var p = 0; p < Math.min(posts.length, 8); p++) {
+      var post = posts[p];
+      var lines = (post.innerText || '').split('\n').map(function(s) { return s.trim(); }).filter(function(s) {
+        return s.length > 0 && s !== 'Add class comment' && s !== 'Додати коментар';
+      });
+      if (lines.length < 2) continue;
+      var author = lines[0];
+      var date = lines.length > 1 ? lines[1] : '';
+      var body = lines.slice(2).join('\n');
+      if (!body) continue;
+      var atts = [];
+      var seenAtt = {};
+      var aTags = post.querySelectorAll('a[href]');
+      for (var k = 0; k < aTags.length; k++) {
+        var ah = aTags[k].href || '';
+        if (!ah || seenAtt[ah] || ah.indexOf('http') !== 0) continue;
+        if (ah.indexOf('classroom.google.com') !== -1 && ah.indexOf('/drive') === -1) continue;
+        var skip = false;
+        for (var b = 0; b < blockedHosts.length; b++) {
+          if (ah.indexOf(blockedHosts[b]) !== -1) { skip = true; break; }
+        }
+        if (skip) continue;
+        seenAtt[ah] = true;
+        var at = (aTags[k].getAttribute('aria-label') || aTags[k].innerText || '').trim().split('\n')[0];
+        atts.push({ title: at, url: ah });
+      }
+      out.push({ courseName: $safeName, courseUrl: $safeUrl, author: author, date: date, text: body, attachments: atts });
+    }
+    return JSON.stringify(out);
+  } catch (e) {
+    return '[]';
+  }
+})();
+"""
+}
+
 private const val ASSIGNMENTS_EXTRACTOR_JS = """
 (function() {
   try {
-    var iconWords = /^(assignment|assignment_turned_in|assignment_late|quiz|description|more_vert|videocam|attachment|menu_book|book|folder|help_outline|info)$/i;
+    var iconPrefix = /^(assignment(?:_turned_in|_late)?|quiz|description|menu_book|book|folder|help_outline|info)\s*/i;
+    var junkTail = /(Estigfend|Завантаження відомостей).*$/i;
     var dateRegex = /(\d{1,2}:\d{2}|завтра|сьогодні|строк|термін|due|опубліковано|posted|січ|лют|бер|квіт|трав|черв|лип|серп|вер|жовт|лист|груд)/i;
     var items = [];
     var seen = {};
@@ -734,13 +839,13 @@ private const val ASSIGNMENTS_EXTRACTOR_JS = """
       seen[href] = true;
       var card = a.closest('[role="listitem"]') || a.closest('li') || a.parentElement;
       var rawText = (card ? card.innerText : a.innerText) || '';
-      var lines = rawText.split('\n').map(function(s) { return s.trim(); }).filter(function(s) {
-        return s.length > 0 && !iconWords.test(s);
-      });
+      var lines = rawText.split('\n').map(function(s) {
+        return s.trim().replace(iconPrefix, '').replace(junkTail, '').trim();
+      }).filter(function(s) { return s.length > 0; });
       if (lines.length === 0) continue;
-      var aLines = (a.innerText || '').split('\n').map(function(s) { return s.trim(); }).filter(function(s) {
-        return s.length > 0 && !iconWords.test(s);
-      });
+      var aLines = (a.innerText || '').split('\n').map(function(s) {
+        return s.trim().replace(iconPrefix, '').replace(junkTail, '').trim();
+      }).filter(function(s) { return s.length > 0; });
       var title = aLines[0] || lines[0];
       var due = '';
       var course = 'Google Classroom';
@@ -761,10 +866,8 @@ private const val ASSIGNMENTS_EXTRACTOR_JS = """
 })();
 """
 
-private const val ANNOUNCEMENTS_START_JS = """
+private const val COURSES_LIST_JS = """
 (function() {
-  window.__annDone = false;
-  window.__annData = '[]';
   try {
     var links = document.querySelectorAll('a[href*="/c/"]');
     var courses = [];
@@ -781,62 +884,9 @@ private const val ANNOUNCEMENTS_START_JS = """
       if (!name) continue;
       courses.push({ courseName: name, courseUrl: courseUrl });
     }
-    var blockedHosts = ['accounts.google.com', 'workspace.google.com', 'myaccount.google.com', 'support.google.com', 'policies.google.com', 'about.google', 'play.google.com'];
-    Promise.all(courses.slice(0, 12).map(function(c) {
-      return fetch(c.courseUrl, { credentials: 'include' })
-        .then(function(r) { return r.text(); })
-        .then(function(html) {
-          var doc = new DOMParser().parseFromString(html, 'text/html');
-          var posts = doc.querySelectorAll('[data-stream-item-id], [role="article"]');
-          var out = [];
-          for (var p = 0; p < Math.min(posts.length, 6); p++) {
-            var post = posts[p];
-            var lines = (post.innerText || '').split('\n').map(function(s) { return s.trim(); }).filter(function(s) {
-              return s.length > 0 && s !== 'Add class comment' && s !== 'Додати коментар';
-            });
-            if (lines.length < 2) continue;
-            var author = lines[0];
-            var date = lines.length > 1 ? lines[1] : '';
-            var body = lines.slice(2).join('\n');
-            if (!body) continue;
-            var atts = [];
-            var seenAtt = {};
-            var aTags = post.querySelectorAll('a[href]');
-            for (var k = 0; k < aTags.length; k++) {
-              var ah = aTags[k].href || '';
-              if (!ah || seenAtt[ah] || ah.indexOf('http') !== 0) continue;
-              if (ah.indexOf('classroom.google.com') !== -1 && ah.indexOf('/drive') === -1) continue;
-              var skip = false;
-              for (var b = 0; b < blockedHosts.length; b++) {
-                if (ah.indexOf(blockedHosts[b]) !== -1) { skip = true; break; }
-              }
-              if (skip) continue;
-              seenAtt[ah] = true;
-              var at = (aTags[k].getAttribute('aria-label') || aTags[k].innerText || '').trim().split('\n')[0];
-              atts.push({ title: at, url: ah });
-            }
-            out.push({ courseName: c.courseName, courseUrl: c.courseUrl, author: author, date: date, text: body, attachments: atts });
-          }
-          return out;
-        })
-        .catch(function() { return []; });
-    })).then(function(groups) {
-      var flat = [];
-      for (var g = 0; g < groups.length; g++) {
-        flat = flat.concat(groups[g]);
-      }
-      window.__annData = JSON.stringify(flat);
-      window.__annDone = true;
-    });
+    return JSON.stringify(courses);
   } catch (e) {
-    window.__annDone = true;
+    return '[]';
   }
-})();
-"""
-
-private const val ANNOUNCEMENTS_POLL_JS = """
-(function() {
-  if (!window.__annDone) return 'WAIT';
-  return 'DONE:' + window.__annData;
 })();
 """
