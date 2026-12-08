@@ -54,11 +54,13 @@ import com.schooltoday.app.model.MarkBucketCount
 import com.schooltoday.app.model.SubjectProgress
 import com.schooltoday.app.model.bucketOfAverage
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.ExportFormatDialog
 import com.schooltoday.app.ui.theme.AppRadius
 import com.schooltoday.app.ui.theme.AppSize
 import com.schooltoday.app.ui.theme.AppSpacing
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 import com.schooltoday.app.ui.theme.LocalSuccessColor
 import com.schooltoday.app.ui.theme.LocalWarningColor
 import com.schooltoday.app.ui.components.LoadErrorCard
@@ -242,19 +244,15 @@ private fun SummaryCard(
     hideAverage: Boolean,
     isAccumulating: Boolean,
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.large,
+    val spec = LocalAppDesignSpec.current
+    AppCard(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = Spacing.xs),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             Text(
@@ -263,16 +261,21 @@ private fun SummaryCard(
                     else R.string.progress_average_weighted,
                 ),
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = if (hideAverage) "—" else averageLabel,
-                    style = MaterialTheme.typography.displayMedium,
+                    style = MaterialTheme.typography.displayMedium.copy(
+                        fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                    ),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 if (hideAverage) {
                     Text(
                         text = stringResource(R.string.progress_average_hidden),
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(start = Spacing.sm, bottom = AppSpacing.xs),
                     )
                 }
@@ -298,7 +301,10 @@ private fun SummaryCard(
                         )
                     },
                 ).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                ),
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
     }
@@ -309,16 +315,11 @@ private fun SummaryCard(
 private fun DistributionCard(buckets: List<MarkBucketCount>) {
     val total = buckets.sumOf { it.count }
 
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             Text(
@@ -373,23 +374,18 @@ private fun DistributionCard(buckets: List<MarkBucketCount>) {
 @Composable
 private fun SubjectProgressCard(subject: SubjectProgress, onClick: () -> Unit) {
     val isBorderline = subject.borderline != null
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        border = if (isBorderline) {
+    val spec = LocalAppDesignSpec.current
+    AppCard(
+        onClick = onClick,
+        borderOverride = if (isBorderline) {
             BorderStroke(AppSize.borderWidth, LocalWarningColor.current.copy(alpha = 0.55f))
         } else {
             null
         },
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
+        contentPadding = PaddingValues(AppSpacing.lg),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             Row(
@@ -410,18 +406,22 @@ private fun SubjectProgressCard(subject: SubjectProgress, onClick: () -> Unit) {
                     val color = if (isUp) LocalSuccessColor.current else MaterialTheme.colorScheme.error
                     Text(
                         text = "$arrow $sign${String.format(Locale.forLanguageTag("uk"), "%.1f", delta)}",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                        ),
                         color = color,
                     )
                 }
                 Surface(
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(spec.badgeRadius),
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ) {
                     Text(
                         text = subject.averageLabel.ifBlank { "—" },
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                        ),
                         modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
                     )
                 }
@@ -434,7 +434,7 @@ private fun SubjectProgressCard(subject: SubjectProgress, onClick: () -> Unit) {
 
             subject.borderline?.let { hint ->
                 Surface(
-                    shape = RoundedCornerShape(AppRadius.badge),
+                    shape = RoundedCornerShape(spec.badgeRadius),
                     color = LocalWarningColor.current.copy(alpha = 0.14f),
                 ) {
                     Text(
@@ -489,16 +489,11 @@ private fun SubjectProgressCard(subject: SubjectProgress, onClick: () -> Unit) {
 
 @Composable
 private fun EmptyProgress() {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             Icon(

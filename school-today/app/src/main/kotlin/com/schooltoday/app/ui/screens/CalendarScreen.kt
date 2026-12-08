@@ -39,6 +39,7 @@ import com.schooltoday.app.data.DataError
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
@@ -46,6 +47,7 @@ import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.theme.AppRadius
 import com.schooltoday.app.ui.theme.AppSpacing
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.CalendarViewModel
 import java.time.LocalDate
@@ -149,6 +151,7 @@ internal fun WeekStrip(
     onSelect: (Int) -> Unit,
 ) {
     val shortWeekdays = stringArrayResource(R.array.weekdays_short)
+    val spec = LocalAppDesignSpec.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -159,7 +162,7 @@ internal fun WeekStrip(
             val selected = index == selectedIndex
             val isToday = day.date == LocalDate.now()
             Surface(
-                shape = RoundedCornerShape(AppRadius.card),
+                shape = RoundedCornerShape(spec.controlRadius),
                 color = if (selected) {
                     MaterialTheme.colorScheme.primary
                 } else {
@@ -237,18 +240,14 @@ internal fun CalendarContent(
         }
         if (day.lessons.isEmpty()) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
-                    shape = MaterialTheme.shapes.medium,
+                AppCard(
+                    contentPadding = PaddingValues(AppSpacing.lg),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = stringResource(R.string.calendar_no_lessons_for_day),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(Spacing.lg),
                     )
                 }
             }
@@ -287,16 +286,12 @@ internal fun CalendarContent(
 
 @Composable
 private fun EventCard(event: com.schooltoday.app.model.CalendarEvent) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    val spec = LocalAppDesignSpec.current
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(Spacing.lg),
             verticalAlignment = Alignment.Top,
         ) {
             Column(
@@ -305,7 +300,9 @@ private fun EventCard(event: com.schooltoday.app.model.CalendarEvent) {
             ) {
                 Text(
                     text = event.date?.format(EventDayFormat) ?: "—",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
@@ -384,16 +381,12 @@ private fun eventTypeTone(type: com.schooltoday.app.model.CalendarEventType): Ch
 
 @Composable
 private fun LessonCard(lesson: Lesson) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    val spec = LocalAppDesignSpec.current
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(Spacing.lg),
             verticalAlignment = Alignment.Top,
         ) {
             Column(
@@ -402,12 +395,16 @@ private fun LessonCard(lesson: Lesson) {
             ) {
                 Text(
                     text = lesson.timeStart,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = lesson.timeEnd,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

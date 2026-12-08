@@ -2,7 +2,10 @@ package com.schooltoday.app.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -30,22 +33,24 @@ val LocalAccentPalette = staticCompositionLocalOf { LightAccentPalette }
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
 /**
- * Тема застосунку: світла, темна або системна.
- *
- * @param themeMode ручний вибір користувача; [ThemeMode.System] слухає систему.
+ * Тема застосунку: підтримує 3 дизайн-системи ([AppDesignStyle]) × 2 теми (світла/темна)
+ * із миттєвим перемиканням у реальному часі.
  */
 @Composable
 fun SchoolTodayTheme(
-    themeMode: ThemeMode = ThemeMode.System,
+    themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    designStyle: AppDesignStyle = AppDesignStyle.CLASSIC,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
-        ThemeMode.System -> isSystemInDarkTheme()
-        ThemeMode.Light -> false
-        ThemeMode.Dark -> true
+        AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.DARK -> true
     }
 
-    val colorScheme = if (darkTheme) DarkColors else LightColors
+    val designSpec = designSpecOf(designStyle, darkTheme)
+    val colorScheme = buildColorScheme(designStyle, darkTheme, designSpec)
+    val shapes = buildShapes(designSpec)
     val accents = if (darkTheme) DarkAccentPalette else LightAccentPalette
     val success = if (darkTheme) SuccessDark else SuccessLight
     val warning = if (darkTheme) WarningDark else WarningLight
@@ -54,8 +59,6 @@ fun SchoolTodayTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
-            // Іконки системних панелей мають контрастувати з нашою темою,
-            // а не з системною: інакше в ручній темній темі вони зникають.
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = !darkTheme
                 isAppearanceLightNavigationBars = !darkTheme
@@ -68,12 +71,72 @@ fun SchoolTodayTheme(
         LocalWarningColor provides warning,
         LocalAccentPalette provides accents,
         LocalIsDarkTheme provides darkTheme,
+        LocalAppDesignSpec provides designSpec,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = SchoolTypography,
-            shapes = SchoolShapes,
+            shapes = shapes,
             content = content,
         )
     }
 }
+
+private fun buildColorScheme(
+    style: AppDesignStyle,
+    darkTheme: Boolean,
+    spec: AppDesignSpec,
+): ColorScheme {
+    val base = if (darkTheme) DarkColors else LightColors
+    return when (style) {
+        AppDesignStyle.CLASSIC -> base
+        AppDesignStyle.EDITORIAL -> base.copy(
+            primary = spec.accentColor,
+            onPrimary = Color.White,
+            primaryContainer = spec.accentColor.copy(alpha = if (darkTheme) 0.22f else 0.14f),
+            onPrimaryContainer = if (darkTheme) Color(0xFFFFD8CC) else Color(0xFF6B1E05),
+            secondaryContainer = spec.surfaceNestedColor,
+            onSecondaryContainer = spec.textPrimary,
+            background = spec.backgroundColor,
+            onBackground = spec.textPrimary,
+            surface = spec.surfaceColor,
+            onSurface = spec.textPrimary,
+            surfaceVariant = spec.surfaceNestedColor,
+            onSurfaceVariant = spec.textSecondary,
+            surfaceContainerLowest = spec.surfaceColor,
+            surfaceContainerLow = spec.surfaceColor,
+            surfaceContainer = spec.surfaceNestedColor,
+            surfaceContainerHigh = spec.surfaceNestedColor,
+            outline = spec.borderColor,
+            outlineVariant = spec.borderColor,
+        )
+        AppDesignStyle.LIQUID_GLASS -> base.copy(
+            primary = spec.accentColor,
+            onPrimary = if (darkTheme) Color(0xFF041C2C) else Color.White,
+            primaryContainer = spec.accentColor.copy(alpha = if (darkTheme) 0.24f else 0.16f),
+            onPrimaryContainer = spec.textPrimary,
+            secondaryContainer = spec.surfaceNestedColor,
+            onSecondaryContainer = spec.textPrimary,
+            background = spec.backgroundColor,
+            onBackground = spec.textPrimary,
+            surface = spec.surfaceColor,
+            onSurface = spec.textPrimary,
+            surfaceVariant = spec.surfaceNestedColor,
+            onSurfaceVariant = spec.textSecondary,
+            surfaceContainerLowest = spec.surfaceColor,
+            surfaceContainerLow = spec.surfaceColor,
+            surfaceContainer = spec.surfaceNestedColor,
+            surfaceContainerHigh = spec.surfaceNestedColor,
+            outline = spec.borderColor,
+            outlineVariant = spec.borderColor,
+        )
+    }
+}
+
+private fun buildShapes(spec: AppDesignSpec): Shapes = Shapes(
+    extraSmall = RoundedCornerShape(spec.badgeRadius),
+    small = RoundedCornerShape(spec.badgeRadius),
+    medium = RoundedCornerShape(spec.controlRadius),
+    large = RoundedCornerShape(spec.cardRadius),
+    extraLarge = RoundedCornerShape(spec.cardRadius),
+)

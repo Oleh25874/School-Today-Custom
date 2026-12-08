@@ -2,6 +2,7 @@ package com.schooltoday.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,8 +50,11 @@ import com.schooltoday.app.R
 import com.schooltoday.app.data.remote.TwoFactorMethod
 import com.schooltoday.app.model.School
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.ScreenHeader
+import com.schooltoday.app.ui.theme.AppSpacing
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.LoginStep
 import com.schooltoday.app.ui.viewmodel.LoginViewModel
@@ -181,23 +185,20 @@ internal fun SchoolSelector(
     isOpen: Boolean,
     onClose: () -> Unit,
 ) {
+    val spec = LocalAppDesignSpec.current
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-            shape = MaterialTheme.shapes.medium,
+        AppCard(
+            onClick = onOpen,
+            radius = spec.controlRadius,
+            contentPadding = PaddingValues(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clickable { onOpen() },
+                .heightIn(min = 56.dp),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
@@ -233,14 +234,13 @@ internal fun SchoolDropdown(
     onSelect: (School) -> Unit,
     onClose: () -> Unit,
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-        shape = MaterialTheme.shapes.medium,
+    val spec = LocalAppDesignSpec.current
+    AppCard(
+        radius = spec.controlRadius,
+        contentPadding = PaddingValues(0.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp),
+            .padding(top = AppSpacing.xs),
     ) {
         LazyColumn(modifier = Modifier.fillMaxWidth()) {
             items(schools, key = { it.id }) { school ->
@@ -268,23 +268,20 @@ internal fun RegionSelector(
     isOpen: Boolean,
     onClose: () -> Unit,
 ) {
+    val spec = LocalAppDesignSpec.current
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-            shape = MaterialTheme.shapes.medium,
+        AppCard(
+            onClick = onOpen,
+            radius = spec.controlRadius,
+            contentPadding = PaddingValues(horizontal = AppSpacing.md, vertical = AppSpacing.xs),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clickable { onOpen() },
+                .heightIn(min = 56.dp),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
@@ -320,14 +317,13 @@ internal fun RegionDropdown(
     onSelect: (String) -> Unit,
     onClose: () -> Unit,
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-        shape = MaterialTheme.shapes.medium,
+    val spec = LocalAppDesignSpec.current
+    AppCard(
+        radius = spec.controlRadius,
+        contentPadding = PaddingValues(0.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp),
+            .padding(top = AppSpacing.xs),
     ) {
         LazyColumn(modifier = Modifier.fillMaxWidth()) {
             items(regions, key = { it }) { region ->

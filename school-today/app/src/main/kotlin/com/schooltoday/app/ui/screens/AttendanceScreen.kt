@@ -32,6 +32,7 @@ import com.schooltoday.app.R
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.model.AttendanceDay
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.LoadErrorCard
@@ -39,6 +40,7 @@ import com.schooltoday.app.ui.components.LoadingState
 import com.schooltoday.app.ui.components.PeriodSelector
 import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.theme.AppSpacing
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 import com.schooltoday.app.ui.theme.LocalSuccessColor
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.util.ukPlural
@@ -134,21 +136,16 @@ private fun AttendanceSummary(
     absent: Int,
     percent: Int?,
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.large,
+    val spec = LocalAppDesignSpec.current
+    AppCard(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = Spacing.xs),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Spacing.lg),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
@@ -156,10 +153,14 @@ private fun AttendanceSummary(
                 Text(
                     text = stringResource(R.string.attendance_presence_label),
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Text(
                     text = percent?.let { "$it%" } ?: "—",
-                    style = MaterialTheme.typography.displayMedium,
+                    style = MaterialTheme.typography.displayMedium.copy(
+                        fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                    ),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
             Column(
@@ -218,18 +219,12 @@ private fun AttendanceStat(text: String, color: androidx.compose.ui.graphics.Col
 
 @Composable
 private fun AttendanceDayCard(day: AttendanceDay) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Spacing.lg),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
@@ -270,16 +265,11 @@ private fun AttendanceDayCard(day: AttendanceDay) {
 
 @Composable
 private fun EmptyAttendance() {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             Icon(

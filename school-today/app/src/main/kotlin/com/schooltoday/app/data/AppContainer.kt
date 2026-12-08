@@ -26,6 +26,7 @@ import com.schooltoday.app.data.repository.RemoteSchoolRepository
 import com.schooltoday.app.data.repository.SchoolRepository
 import com.schooltoday.app.data.repository.SnapshotSchoolRepository
 import com.schooltoday.app.data.settings.ClassroomSettingsStore
+import com.schooltoday.app.data.settings.DesignSettingsStore
 import com.schooltoday.app.data.settings.SecondScheduleStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -137,6 +138,7 @@ class AppContainer(context: Context) {
 
     val secondScheduleStore = SecondScheduleStore(appContext)
     val classroomSettingsStore = ClassroomSettingsStore(appContext)
+    val designSettingsStore = DesignSettingsStore(appContext)
 
     /** Стан офлайн-кешу основного акаунта — для банера в UI. */
     val mainSnapshotStatus: StateFlow<SnapshotStatus>

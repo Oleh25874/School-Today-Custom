@@ -36,7 +36,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.schooltoday.app.R
-import com.schooltoday.app.data.settings.ThemeStore
+import com.schooltoday.app.ui.components.AppNavigationBar
+import com.schooltoday.app.ui.components.AppScaffold
 import com.schooltoday.app.ui.components.OfflineBanner
 import com.schooltoday.app.ui.navigation.Destination
 import com.schooltoday.app.ui.navigation.Routes
@@ -77,9 +78,7 @@ fun SchoolTodayApp(
     val application = context.applicationContext as com.schooltoday.app.SchoolTodayApplication
     val container = remember(application) { application.container }
     val classroomEnabled by container.classroomSettingsStore.enabled.collectAsStateWithLifecycle()
-
-    val themeStore = remember(context) { ThemeStore(context) }
-    var themeMode by rememberSaveable { mutableStateOf(themeStore.load()) }
+    val designSettings by container.designSettingsStore.state.collectAsStateWithLifecycle()
 
     val session by container.auth.session.collectAsStateWithLifecycle()
     val mainCache by container.mainSnapshotStatus.collectAsStateWithLifecycle()
@@ -87,7 +86,10 @@ fun SchoolTodayApp(
     val isOffline = (mainCache.isOffline && mainCache.hasData) ||
         (nastyaCache.isOffline && nastyaCache.hasData)
 
-    SchoolTodayTheme(themeMode = themeMode) {
+    SchoolTodayTheme(
+        themeMode = designSettings.themeMode,
+        designStyle = designSettings.style,
+    ) {
         val navController = rememberNavController()
 
         val backStackEntry by navController.currentBackStackEntryAsState()
@@ -137,14 +139,14 @@ fun SchoolTodayApp(
             onInitialRouteConsumed()
         }
 
-        Scaffold(
+        AppScaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 if (isTopLevel) {
                     val visibleDestinations = remember(classroomEnabled) {
                         Destination.entries.filter { it != Destination.Classroom || classroomEnabled }
                     }
-                    NavigationBar {
+                    AppNavigationBar {
                         visibleDestinations.forEach { destination ->
                             val selected = destination == Destination.fromRoute(currentRoute)
                             NavigationBarItem(
@@ -293,11 +295,10 @@ fun SchoolTodayApp(
                 }
                 composable(Destination.Profile.route) {
                     ProfileScreen(
-                        themeMode = themeMode,
-                        onThemeModeChange = { mode ->
-                            themeMode = mode
-                            themeStore.save(mode)
-                        },
+                        designStyle = designSettings.style,
+                        onDesignStyleChange = { container.designSettingsStore.setStyle(it) },
+                        themeMode = designSettings.themeMode,
+                        onThemeModeChange = { container.designSettingsStore.setThemeMode(it) },
                         onSignIn = { navController.navigate(Routes.Login) },
                     )
                 }

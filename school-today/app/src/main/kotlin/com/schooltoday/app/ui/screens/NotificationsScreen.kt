@@ -26,7 +26,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.DetailTopBar
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.NotificationsViewModel
 
@@ -76,18 +78,13 @@ fun NotificationsScreen(
                         )
                     } else {
                         state.notifications.forEach { notification ->
-                            Card(
-                                colors = CardDefaults.cardColors(
-                                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
-                                ),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                                shape = androidx.compose.material3.MaterialTheme.shapes.medium,
+                            AppCard(
+                                contentPadding = PaddingValues(AppSpacing.lg),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
                                     text = notification,
                                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.padding(Spacing.lg),
                                 )
                             }
                         }

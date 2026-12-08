@@ -29,9 +29,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
 import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.StatusChip
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.HomeViewModel
 
@@ -71,16 +73,11 @@ fun NewsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else if (state.news.isEmpty()) {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    shape = MaterialTheme.shapes.medium,
+                AppCard(
+                    contentPadding = PaddingValues(AppSpacing.lg),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(Spacing.lg),
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
                         Text(
@@ -116,16 +113,11 @@ private fun NewsCard(news: NewsItem) {
         news.published?.let { it.format(NewsDateFormat) },
     ).joinToString(" · ")
 
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             Row(

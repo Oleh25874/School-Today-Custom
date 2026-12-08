@@ -15,9 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.schooltoday.app.R
 import com.schooltoday.app.data.export.ExportFormat
-import com.schooltoday.app.ui.theme.AppRadius
 import com.schooltoday.app.ui.theme.AppSize
 import com.schooltoday.app.ui.theme.AppSpacing
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 
 /**
  * Спільний діалог вибору формату експорту (PNG-картка або PDF-документ).
@@ -27,6 +27,7 @@ fun ExportFormatDialog(
     onSelect: (ExportFormat) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val spec = LocalAppDesignSpec.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.export_format_title)) },
@@ -37,7 +38,7 @@ fun ExportFormatDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(AppSize.primaryButtonHeight),
-                    shape = RoundedCornerShape(AppRadius.control),
+                    shape = RoundedCornerShape(spec.controlRadius),
                 ) {
                     Text(stringResource(R.string.export_format_png))
                 }
@@ -46,7 +47,7 @@ fun ExportFormatDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(AppSize.primaryButtonHeight),
-                    shape = RoundedCornerShape(AppRadius.control),
+                    shape = RoundedCornerShape(spec.controlRadius),
                 ) {
                     Text(stringResource(R.string.export_format_pdf))
                 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,12 +62,14 @@ import com.schooltoday.app.model.ClassroomAttachment
 import com.schooltoday.app.model.ClassroomAttachmentType
 import com.schooltoday.app.model.ClassroomTab
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.theme.AppRadius
 import com.schooltoday.app.ui.theme.AppSize
 import com.schooltoday.app.ui.theme.AppSpacing
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.ClassroomViewModel
 
@@ -148,8 +151,9 @@ fun ClassroomDetailScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val spec = LocalAppDesignSpec.current
                         Surface(
-                            shape = RoundedCornerShape(AppRadius.badge),
+                            shape = RoundedCornerShape(spec.badgeRadius),
                             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
                         ) {
                             Text(
@@ -187,21 +191,12 @@ fun ClassroomDetailScreen(
                         }
                     }
 
-                    Card(
-                        shape = RoundedCornerShape(AppRadius.card),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
-                        border = BorderStroke(
-                            AppSize.borderWidth,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                        ),
+                    AppCard(
+                        contentPadding = PaddingValues(AppSpacing.lg),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(AppSpacing.lg),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
                         ) {
                             Text(
@@ -238,12 +233,13 @@ fun ClassroomDetailScreen(
                         }
                     }
 
+                    val detailSpec = LocalAppDesignSpec.current
                     Button(
                         onClick = { onOpenWeb(assignment.url, assignment.title) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(AppSize.primaryButtonHeight),
-                        shape = RoundedCornerShape(AppRadius.control),
+                        shape = RoundedCornerShape(detailSpec.controlRadius),
                     ) {
                         Text(stringResource(R.string.classroom_turn_in_or_open))
                     }
@@ -268,20 +264,18 @@ private fun AttachmentCard(
     onClick: () -> Unit,
 ) {
     val (icon, typeLabel) = attachmentMeta(attachment.type)
-    Card(
+    val spec = LocalAppDesignSpec.current
+    AppCard(
         onClick = onClick,
-        shape = RoundedCornerShape(AppRadius.control),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
+        useNestedSurface = true,
+        radius = spec.controlRadius,
+        contentPadding = PaddingValues(horizontal = AppSpacing.lg, vertical = AppSpacing.md),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = AppSize.minTouchTarget),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.md),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
         ) {

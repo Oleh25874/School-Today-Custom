@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,6 +54,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.schooltoday.app.ui.components.AppCard
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -143,9 +146,10 @@ fun OutagesScreen(
                     val timeStr = Instant.ofEpochMilli(state.savedAtMs!!)
                         .atZone(OutageRepository.KYIV_ZONE)
                         .format(CacheTimeFormatter)
+                    val spec = LocalAppDesignSpec.current
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(AppRadius.control),
+                        shape = RoundedCornerShape(spec.controlRadius),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
@@ -246,26 +250,23 @@ private fun LocationSummaryCard(
         else -> stringResource(R.string.outages_status_unknown)
     }
 
-    Card(
+    AppCard(
         onClick = onSelect,
-        modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-        ),
-        border = if (selected) {
+        containerColor = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        } else {
+            null
+        },
+        borderOverride = if (selected) {
             BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
         } else {
-            BorderStroke(AppSize.borderWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            null
         },
+        contentPadding = PaddingValues(AppSpacing.md),
+        modifier = modifier,
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(AppSpacing.md),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
         ) {
             Row(
@@ -344,18 +345,14 @@ private fun LocationDetailSection(
     val locationLabel = stringResource(if (isHome) R.string.outages_home else R.string.outages_school)
 
     if (!locationState.config.isConfigured) {
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
+        AppCard(
+            contentPadding = PaddingValues(AppSpacing.xl),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Bolt,
@@ -441,15 +438,14 @@ private fun StatusBannerCard(
         else -> null
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = baseColor.copy(alpha = bgAlpha)),
-        border = BorderStroke(AppSize.borderWidth, baseColor.copy(alpha = 0.35f)),
+    AppCard(
+        containerColor = baseColor.copy(alpha = bgAlpha),
+        borderOverride = BorderStroke(AppSize.borderWidth, baseColor.copy(alpha = 0.35f)),
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(AppSpacing.lg),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
         ) {
@@ -494,16 +490,12 @@ private fun DayScheduleCard(
         }.getOrDefault(schedule.date)
     }
 
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(AppSpacing.lg),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
         ) {
             Row(
@@ -617,12 +609,13 @@ private fun HourlyTimelineBar(
         }
     }
 
+    val spec = LocalAppDesignSpec.current
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(24.dp)
-                .clip(RoundedCornerShape(AppRadius.badge)),
+                .clip(RoundedCornerShape(spec.badgeRadius)),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             slots.forEachIndexed { idx, slotState ->

@@ -63,6 +63,7 @@ import com.schooltoday.app.model.ClassroomAnnouncement
 import com.schooltoday.app.model.ClassroomAssignment
 import com.schooltoday.app.model.ClassroomTab
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.EmptyState
 import com.schooltoday.app.ui.components.ScreenHeader
@@ -70,6 +71,7 @@ import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.theme.AppRadius
 import com.schooltoday.app.ui.theme.AppSize
 import com.schooltoday.app.ui.theme.AppSpacing
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.ClassroomViewModel
 
@@ -203,12 +205,13 @@ fun ClassroomScreen(
                             body = stringResource(R.string.classroom_empty_body),
                         )
                         Spacer(modifier = Modifier.height(AppSpacing.lg))
+                        val emptySpec = LocalAppDesignSpec.current
                         OutlinedButton(
                             onClick = { onOpenWeb(state.selectedTab.urlPath, classroomTitle) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(AppSize.primaryButtonHeight),
-                            shape = RoundedCornerShape(AppRadius.control),
+                            shape = RoundedCornerShape(emptySpec.controlRadius),
                         ) {
                             Text(stringResource(R.string.classroom_open_web))
                         }
@@ -266,21 +269,13 @@ private fun ClassroomLoginPrompt(
     onLogin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    val spec = LocalAppDesignSpec.current
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = modifier,
-        shape = RoundedCornerShape(AppRadius.card),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        border = BorderStroke(
-            AppSize.borderWidth,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-        ),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(AppSpacing.lg),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
         ) {
             Icon(
@@ -304,7 +299,7 @@ private fun ClassroomLoginPrompt(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(AppSize.primaryButtonHeight),
-                shape = RoundedCornerShape(AppRadius.control),
+                shape = RoundedCornerShape(spec.controlRadius),
             ) {
                 Text(stringResource(R.string.classroom_login_btn))
             }
@@ -317,22 +312,14 @@ private fun ClassroomAssignmentCard(
     assignment: ClassroomAssignment,
     onClick: () -> Unit,
 ) {
-    Card(
+    val spec = LocalAppDesignSpec.current
+    AppCard(
         onClick = onClick,
-        shape = RoundedCornerShape(AppRadius.card),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        border = BorderStroke(
-            AppSize.borderWidth,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-        ),
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(AppSpacing.lg),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
         ) {
             Row(
@@ -341,7 +328,7 @@ private fun ClassroomAssignmentCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    shape = RoundedCornerShape(AppRadius.badge),
+                    shape = RoundedCornerShape(spec.badgeRadius),
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
                 ) {
                     Text(
@@ -509,22 +496,14 @@ private fun ClassroomAnnouncementCard(
     announcement: ClassroomAnnouncement,
     onOpenWeb: (url: String, title: String) -> Unit,
 ) {
-    Card(
+    val spec = LocalAppDesignSpec.current
+    AppCard(
         onClick = { onOpenWeb(announcement.courseUrl, announcement.courseName) },
-        shape = RoundedCornerShape(AppRadius.card),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        border = BorderStroke(
-            AppSize.borderWidth,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-        ),
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(AppSpacing.lg),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
         ) {
             Row(
@@ -533,7 +512,7 @@ private fun ClassroomAnnouncementCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    shape = RoundedCornerShape(AppRadius.badge),
+                    shape = RoundedCornerShape(spec.badgeRadius),
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
                     modifier = Modifier.weight(1f, fill = false),
                 ) {
@@ -584,7 +563,7 @@ private fun ClassroomAnnouncementCard(
                     announcement.attachments.forEach { att ->
                         Surface(
                             onClick = { onOpenWeb(att.url, att.title) },
-                            shape = RoundedCornerShape(AppRadius.badge),
+                            shape = RoundedCornerShape(spec.badgeRadius),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier.fillMaxWidth(),
                         ) {

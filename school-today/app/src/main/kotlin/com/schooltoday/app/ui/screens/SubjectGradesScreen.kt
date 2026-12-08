@@ -56,6 +56,8 @@ import com.schooltoday.app.model.MarkEntry
 import com.schooltoday.app.model.calculateGradePushHint
 import com.schooltoday.app.model.simulateAverage
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.AppCard
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 import com.schooltoday.app.ui.theme.LocalSuccessColor
 import com.schooltoday.app.ui.theme.LocalWarningColor
 import com.schooltoday.app.ui.components.DetailTopBar
@@ -229,17 +231,13 @@ private fun GradeSimulatorSheet(
                 fontWeight = FontWeight.SemiBold,
             )
 
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-                shape = RoundedCornerShape(AppRadius.card),
+            val spec = LocalAppDesignSpec.current
+            AppCard(
+                contentPadding = PaddingValues(AppSpacing.lg),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(AppSpacing.lg),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -248,7 +246,9 @@ private fun GradeSimulatorSheet(
                             R.string.simulator_current_avg,
                             String.format(Locale.forLanguageTag("uk"), "%.2f", currentAvg),
                         ),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     val delta = simulatedAvg - currentAvg
@@ -263,7 +263,9 @@ private fun GradeSimulatorSheet(
                             R.string.simulator_predicted_avg,
                             String.format(Locale.forLanguageTag("uk"), "%.2f", simulatedAvg) + deltaStr,
                         ),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                        ),
                         fontWeight = FontWeight.Bold,
                         color = if (delta > 0.005) LocalSuccessColor.current else MaterialTheme.colorScheme.primary,
                     )
@@ -271,7 +273,7 @@ private fun GradeSimulatorSheet(
             }
 
             Surface(
-                shape = RoundedCornerShape(AppRadius.control),
+                shape = RoundedCornerShape(spec.controlRadius),
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -409,17 +411,13 @@ private fun MarkTypeFilter(
 @Composable
 private fun GradeCard(mark: MarkEntry) {
     val accent = markTypeAccent(mark.type)
+    val spec = LocalAppDesignSpec.current
 
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             Row(
@@ -428,14 +426,16 @@ private fun GradeCard(mark: MarkEntry) {
             ) {
                 // Бейдж оцінки в заокругленому контурі кольору типу роботи.
                 Surface(
-                    shape = RoundedCornerShape(AppRadius.control),
+                    shape = RoundedCornerShape(spec.badgeRadius),
                     color = accent.copy(alpha = 0.12f),
                     contentColor = accent,
                     border = BorderStroke(AppSize.borderWidth, accent.copy(alpha = 0.5f)),
                 ) {
                     Text(
                         text = mark.value.ifBlank { "—" },
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                        ),
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = AppSpacing.lg, vertical = AppSpacing.sm),
                     )
@@ -445,7 +445,9 @@ private fun GradeCard(mark: MarkEntry) {
                 mark.date?.let { date ->
                     Text(
                         text = date.format(MarkDateFormat),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                        ),
                         modifier = Modifier.weight(1f),
                     )
                 } ?: Spacer(modifier = Modifier.weight(1f))

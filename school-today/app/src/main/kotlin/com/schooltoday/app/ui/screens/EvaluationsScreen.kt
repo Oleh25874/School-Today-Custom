@@ -48,11 +48,14 @@ import com.schooltoday.app.model.EvaluationColumn
 import com.schooltoday.app.model.EvaluationDocument
 import com.schooltoday.app.model.EvaluationRow
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.ExportFormatDialog
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
+import com.schooltoday.app.ui.theme.AppSpacing
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 import com.schooltoday.app.ui.components.MarkBadge
 import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.components.markToneOf
@@ -206,18 +209,14 @@ private fun SortSelector(
 /** Картка табеля/свідоцтва: іконка документа, повна назва періоду, статус. */
 @Composable
 private fun EvaluationCard(document: EvaluationDocument, onClick: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    val spec = LocalAppDesignSpec.current
+    AppCard(
         onClick = onClick,
+        contentPadding = PaddingValues(AppSpacing.lg),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Spacing.lg),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
@@ -240,7 +239,9 @@ private fun EvaluationCard(document: EvaluationDocument, onClick: () -> Unit) {
                             stringResource(R.string.evals_preview_mark, it)
                         },
                     ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -262,16 +263,11 @@ private fun EvaluationCard(document: EvaluationDocument, onClick: () -> Unit) {
 
 @Composable
 private fun EmptyEvaluations() {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             Icon(
@@ -442,16 +438,11 @@ private fun EvaluationDetail(document: EvaluationDocument) {
 /** Рядок табеля: предмет зліва, оцінки за всіма колонками праворуч. */
 @Composable
 private fun EvaluationRowCard(row: EvaluationRow, columns: List<EvaluationColumn>) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             Text(

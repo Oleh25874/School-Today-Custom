@@ -37,11 +37,13 @@ import com.schooltoday.app.R
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.model.HomeworkItem
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
 import com.schooltoday.app.ui.components.StatusChip
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.HomeworkFilter
 import com.schooltoday.app.ui.viewmodel.HomeworkViewModel
@@ -137,17 +139,13 @@ fun HomeworkScreen(
 
                 if (state.visible.isEmpty()) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            ),
-                            shape = MaterialTheme.shapes.medium,
+                        AppCard(
+                            contentPadding = PaddingValues(AppSpacing.lg),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = Spacing.sm),
                         ) {
                             Column(
-                                modifier = Modifier.padding(Spacing.lg),
                                 verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                             ) {
                                 Text(
@@ -197,19 +195,17 @@ private fun HomeworkCard(
         animationSpec = tween(durationMillis = 250),
         label = "homework-card",
     )
-    Card(
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    AppCard(
+        containerColor = containerColor,
+        contentPadding = PaddingValues(
+            start = AppSpacing.xs,
+            end = AppSpacing.lg,
+            top = AppSpacing.sm,
+            bottom = AppSpacing.sm,
+        ),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(
-                start = Spacing.xs,
-                end = Spacing.lg,
-                top = Spacing.sm,
-                bottom = Spacing.sm,
-            ),
             verticalAlignment = Alignment.Top,
         ) {
             Checkbox(

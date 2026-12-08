@@ -38,6 +38,7 @@ import com.schooltoday.app.R
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
@@ -45,6 +46,8 @@ import com.schooltoday.app.ui.components.MarkBadge
 import com.schooltoday.app.ui.components.MarkTone
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.StatusChip
+import com.schooltoday.app.ui.theme.AppSpacing
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 import com.schooltoday.app.ui.theme.LocalIsDarkTheme
 import com.schooltoday.app.ui.theme.LocalSuccessColor
 import com.schooltoday.app.ui.theme.LocalWarningColor
@@ -179,16 +182,12 @@ private fun DiaryLessonCard(lesson: Lesson) {
         }
     } ?: MarkTone.Missing
 
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    val spec = LocalAppDesignSpec.current
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             // Номер предмета, назва, підгрупа
@@ -199,7 +198,9 @@ private fun DiaryLessonCard(lesson: Lesson) {
             ) {
                 Text(
                     text = "${lesson.number}.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
@@ -220,7 +221,9 @@ private fun DiaryLessonCard(lesson: Lesson) {
             // Час і вчитель
             Text(
                 text = "${lesson.timeStart} - ${lesson.timeEnd} · ${lesson.teacher}",
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
@@ -257,13 +260,13 @@ private fun DiaryLessonCard(lesson: Lesson) {
             // цього предмета (здати сьогодні), `homework` — те, що задали сьогодні.
             lesson.homeworkDue?.takeIf { it.isNotBlank() }?.let { due ->
                 val isDark = LocalIsDarkTheme.current
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalSuccessColor.current.copy(
-                            alpha = if (isDark) 0.18f else 0.10f,
-                        ),
+                AppCard(
+                    useNestedSurface = true,
+                    containerColor = LocalSuccessColor.current.copy(
+                        alpha = if (isDark) 0.18f else 0.10f,
                     ),
-                    shape = RoundedCornerShape(8.dp),
+                    radius = spec.controlRadius,
+                    contentPadding = PaddingValues(AppSpacing.sm),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = Spacing.xs),
@@ -274,20 +277,20 @@ private fun DiaryLessonCard(lesson: Lesson) {
                         color = LocalSuccessColor.current,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(Spacing.sm),
                     )
                 }
             }
             lesson.homework?.takeIf { it.isNotBlank() }?.let { assigned ->
                 var expanded by remember(lesson.id) { mutableStateOf(false) }
                 val isDark = LocalIsDarkTheme.current
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = LocalWarningColor.current.copy(
-                            alpha = if (isDark) 0.18f else 0.10f,
-                        ),
+                AppCard(
+                    useNestedSurface = true,
+                    containerColor = LocalWarningColor.current.copy(
+                        alpha = if (isDark) 0.18f else 0.10f,
                     ),
-                    shape = RoundedCornerShape(8.dp),
+                    radius = spec.controlRadius,
+                    contentPadding = PaddingValues(AppSpacing.sm),
+                    onClick = { expanded = !expanded },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = Spacing.xs),
@@ -298,10 +301,7 @@ private fun DiaryLessonCard(lesson: Lesson) {
                         color = LocalWarningColor.current,
                         maxLines = if (expanded) Int.MAX_VALUE else 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .padding(Spacing.sm)
-                            .fillMaxWidth()
-                            .clickable { expanded = !expanded },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }

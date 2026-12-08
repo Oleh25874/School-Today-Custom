@@ -396,4 +396,8 @@
     <string name="classroom_type_form">Форма / Тест • Відкрити у переглядачі</string>
     <string name="classroom_type_video">Відео • Відкрити у переглядачі</string>
     <string name="classroom_type_link">Посилання • Відкрити у переглядачі</string>
+    <string name="style_classic">Класичний</string>
+    <string name="style_editorial">Папір і Чорнило</string>
+    <string name="style_liquid_glass">Liquid Glass</string>
+    <string name="profile_style_hint">Стиль і тема змінюються миттєво для всіх екранів без перезапуску.</string>
 </resources>

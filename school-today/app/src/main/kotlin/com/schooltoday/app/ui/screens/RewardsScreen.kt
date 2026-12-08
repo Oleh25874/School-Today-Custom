@@ -46,8 +46,10 @@ import com.schooltoday.app.model.RewardEntry
 import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.model.RewardGroup
 import com.schooltoday.app.ui.AppViewModelProvider
+import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.LoadErrorCard
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 import com.schooltoday.app.ui.components.LoadingState
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.util.ukPlural
@@ -143,28 +145,28 @@ fun RewardsScreen(
 
 @Composable
 private fun TotalRewardsCard(total: Double) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.large,
+    val spec = LocalAppDesignSpec.current
+    AppCard(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = Spacing.xs),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             Text(
                 text = stringResource(R.string.rewards_total_label),
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
             Text(
                 text = formatPoints(total),
-                style = MaterialTheme.typography.displayMedium,
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
+                ),
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
     }
@@ -177,15 +179,10 @@ private fun RewardGroupCard(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onToggle),
+    AppCard(
+        onClick = onToggle,
+        contentPadding = PaddingValues(0.dp),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column {
             Row(
@@ -299,16 +296,11 @@ private fun PointsBadge(points: Double) {
 
 @Composable
 private fun EmptyRewards() {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             Icon(

@@ -43,9 +43,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
 import com.schooltoday.app.model.NewsItem
 import com.schooltoday.app.ui.AppViewModelProvider
+import androidx.compose.foundation.layout.PaddingValues
+import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.SectionHeader
 import com.schooltoday.app.ui.theme.AppSpacing
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.HomeViewModel
 import java.time.LocalDate
@@ -207,21 +210,16 @@ private fun HomeTile(
     tile: HomeTileData,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    AppCard(
         onClick = tile.onClick,
+        useNestedSurface = true,
+        contentPadding = PaddingValues(AppSpacing.lg),
         modifier = modifier
             .fillMaxWidth()
             .height(120.dp),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(AppSpacing.lg),
+            modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
         ) {
             androidx.compose.foundation.layout.Box(
@@ -261,21 +259,14 @@ private fun CompactInfoCard(state: com.schooltoday.app.ui.viewmodel.HomeUiState)
         stringResource(R.string.home_greeting_name, state.name)
     }
 
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.medium,
+    AppCard(
+        contentPadding = PaddingValues(horizontal = AppSpacing.lg, vertical = AppSpacing.md),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.screenHorizontal)
             .padding(top = AppSpacing.xs),
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = AppSpacing.lg, vertical = AppSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
             Text(
                 text = greeting,
                 style = MaterialTheme.typography.titleLarge,
@@ -295,17 +286,12 @@ private fun CompactInfoCard(state: com.schooltoday.app.ui.viewmodel.HomeUiState)
 /** Призначити обліковий запис для тих, хто ще не ввійшов. */
 @Composable
 private fun ConnectAccountCard(onSignIn: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = MaterialTheme.shapes.large,
+    AppCard(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentPadding = PaddingValues(AppSpacing.xl),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             androidx.compose.material3.Surface(
@@ -324,10 +310,12 @@ private fun ConnectAccountCard(onSignIn: () -> Unit) {
             Text(
                 text = stringResource(R.string.home_connect_title),
                 style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
             Text(
                 text = stringResource(R.string.home_connect_body),
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
             androidx.compose.material3.Button(onClick = onSignIn) {
                 Text(stringResource(R.string.action_sign_in))
