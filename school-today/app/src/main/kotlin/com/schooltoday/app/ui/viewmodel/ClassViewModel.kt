@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.text.Collator
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 /** Клас обраної дитини: стіна повідомлень і однокласники в алфавітному порядку. */
@@ -48,7 +51,13 @@ class ClassViewModel(container: AppContainer) : SessionAwareViewModel(container)
             try {
                 val schoolClass = repository.schoolClass()
                 val messagesResult = runCatching { repository.classMessages() }
-                val scheduleDays = runCatching { repository.weekSchedule() }.getOrDefault(emptyList())
+                var scheduleDays = runCatching { repository.weekSchedule() }.getOrDefault(emptyList())
+                if (scheduleDays.flatMap { it.lessons }.none { it.teacher.isNotBlank() }) {
+                    val currentMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                    scheduleDays = runCatching {
+                        repository.weekScheduleFor(currentMonday.minusWeeks(1))
+                    }.getOrDefault(emptyList())
+                }
                 val collator = Collator.getInstance(Locale.forLanguageTag("uk"))
                 val teachers = mergeTeachers(
                     apiTeachers = schoolClass?.teachers.orEmpty(),

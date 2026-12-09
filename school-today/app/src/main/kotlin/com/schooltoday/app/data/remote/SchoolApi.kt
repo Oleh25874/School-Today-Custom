@@ -245,10 +245,7 @@ class SchoolApi(
             val pupils = group.array("PupilList").objects().mapNotNull { pupil ->
                 val id = pupil.int("ID", "Id") ?: return@mapNotNull null
                 if (id == 0) return@mapNotNull null
-                val rawAvatar = pupil.string(
-                    "AvatarUrl", "Avatar", "PhotoUrl", "Photo",
-                    "ImageUrl", "Image", "UserAvatar", "Picture",
-                )?.takeIf { it.isNotBlank() }
+                val rawAvatar = extractAvatarCandidate(pupil)
                 RemotePupil(
                     id = id,
                     name = pupil.string("FullName", "Name").orEmpty(),
@@ -264,10 +261,7 @@ class SchoolApi(
                         val name = teacher.string("FullName", "Name", "TeacherFullName")
                             ?.trim().orEmpty()
                         if (name.isBlank()) return@forEach
-                        val rawAvatar = teacher.string(
-                            "AvatarUrl", "Avatar", "PhotoUrl", "Photo",
-                            "ImageUrl", "Image", "UserAvatar", "Picture",
-                        )?.takeIf { it.isNotBlank() }
+                        val rawAvatar = extractAvatarCandidate(teacher)
                         val role = teacher.string("Subject", "DisciplineName", "Position", "Role")
                             ?.trim().orEmpty()
                         add(
@@ -406,16 +400,17 @@ class SchoolApi(
                 listOf("Photos", "Images", "Files", "Attachments", "FileList", "PhotoList", "ImageList", "Media")
                     .forEach { arrayKey ->
                         val arr = item.array(arrayKey) ?: return@forEach
+                        val isStrictImageArray = arrayKey.contains("Photo", ignoreCase = true) ||
+                            arrayKey.contains("Image", ignoreCase = true)
                         for (i in 0 until arr.length()) {
                             val obj = arr.optJSONObject(i)
                             if (obj != null) {
-                                obj.string(
-                                    "Url", "Path", "FilePath", "ImagePath", "PhotoPath",
-                                    "Link", "FileUrl", "PhotoUrl", "ImageUrl",
-                                    "ThumbnailUrl", "ThumbUrl", "Src", "Source",
-                                )?.takeIf { it.isNotBlank() }?.let(::add)
+                                extractImageFromAttachment(obj, isStrictImageArray)?.let(::add)
                             } else {
-                                arr.optString(i).takeIf { it.isNotBlank() && it != "null" }?.let(::add)
+                                arr.optString(i)
+                                    .takeIf { it.isNotBlank() && it != "null" }
+                                    ?.takeIf { isStrictImageArray || looksLikeImagePath(it) }
+                                    ?.let(::add)
                             }
                         }
                     }
@@ -431,6 +426,57 @@ class SchoolApi(
                 imageUrls = imageUrls,
             )
         }
+    }
+
+    private fun extractAvatarCandidate(obj: JSONObject): String? {
+        val explicit = obj.string(
+            "AvatarUrl", "Avatar", "PhotoUrl", "Photo",
+            "ImageUrl", "Image", "UserAvatar", "Picture", "PhotoPath", "AvatarPath",
+        )?.takeIf { it.isNotBlank() }
+        if (explicit != null) return explicit
+
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val lower = key.lowercase(Locale.ROOT)
+            if (lower.contains("avatar") || lower.contains("photo") || lower.contains("image") || lower.contains("pic")) {
+                val value = obj.optString(key).trim()
+                if (value.isNotBlank() && value != "null" && (value.contains("/") || value.startsWith("data:") || value.length > 32)) {
+                    return value
+                }
+            }
+        }
+        return null
+    }
+
+    private fun extractImageFromAttachment(obj: JSONObject, isStrictImageArray: Boolean): String? {
+        val explicit = obj.string(
+            "Url", "Path", "FilePath", "ImagePath", "PhotoPath",
+            "Link", "FileUrl", "PhotoUrl", "ImageUrl",
+            "ThumbnailUrl", "ThumbUrl", "PreviewUrl", "DownloadUrl",
+            "Src", "Source", "OriginalUrl", "MediumUrl", "LargeUrl",
+        )?.takeIf { it.isNotBlank() }
+        if (explicit != null && (isStrictImageArray || looksLikeImagePath(explicit))) {
+            return explicit
+        }
+
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val value = obj.optString(key).trim()
+            if (value.isNotBlank() && value != "null" && (looksLikeImagePath(value) || (isStrictImageArray && (value.startsWith("http") || value.startsWith("/"))))) {
+                return value
+            }
+        }
+        return null
+    }
+
+    private fun looksLikeImagePath(value: String): Boolean {
+        val lower = value.lowercase(Locale.ROOT).substringBefore('?')
+        return lower.startsWith("data:image/") ||
+            lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
+            lower.endsWith(".png") || lower.endsWith(".webp") ||
+            lower.endsWith(".gif") || lower.endsWith(".bmp")
     }
 
     private fun normalizeImageUrl(raw: String): String {

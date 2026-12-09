@@ -87,9 +87,7 @@ fun RemoteImage(
                 CircularProgressIndicator(strokeWidth = 2.dp)
             }
         }
-        else -> {
-            Box(modifier = modifier.fillMaxSize())
-        }
+        else -> Unit
     }
 }
 
@@ -109,7 +107,8 @@ private suspend fun loadBitmap(context: Context, url: String): ImageBitmap? =
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", ApiClient.USER_AGENT)
                 setRequestProperty("Accept", "image/webp,image/apng,image/*,*/*;q=0.8")
-                if (url.startsWith(ApiClient.BASE_URL, ignoreCase = true)) {
+                val host = runCatching { URL(url).host.orEmpty() }.getOrDefault("")
+                if (host.endsWith("school-today.com", ignoreCase = true)) {
                     CookieJar(context).header()?.let { setRequestProperty("Cookie", it) }
                 }
             }
