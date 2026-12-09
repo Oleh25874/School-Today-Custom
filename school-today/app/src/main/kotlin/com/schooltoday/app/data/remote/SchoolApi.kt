@@ -237,6 +237,7 @@ class SchoolApi(
                 "type" to "0",
             ),
         ).orEmpty()
+        ApiDiagnostics.recordJsonStructure("GET api/Pupil/GetAllByUser", body)
 
         val groups = parseObjectList(body)
 
@@ -378,6 +379,7 @@ class SchoolApi(
             "api/News/GetNewsList",
             mapOf("getLast" to limit.toString()),
         ).orEmpty()
+        ApiDiagnostics.recordJsonStructure("GET api/News/GetNewsList", body)
 
         return parseObjectList(body).mapNotNull { item ->
             val id = item.int("Id", "ID") ?: return@mapNotNull null

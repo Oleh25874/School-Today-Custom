@@ -428,4 +428,9 @@
     <string name="settings_color_saturation">Насиченість</string>
     <string name="settings_color_hex">HEX-код</string>
     <string name="settings_color_apply">Застосувати</string>
+    <string name="settings_diagnostics_title">Діагностика фото та API</string>
+    <string name="settings_diagnostics_hint">Показує лише технічну структуру ключів JSON (без особистих даних) для налагодження фото.</string>
+    <string name="settings_diagnostics_copy">Копіювати звіт</string>
+    <string name="settings_diagnostics_copied">Звіт скопійовано</string>
+    <string name="settings_diagnostics_empty">Відкрийте Новини або Клас і поверніться сюди, щоб побачити структуру відповіді сервера.</string>
 </resources>

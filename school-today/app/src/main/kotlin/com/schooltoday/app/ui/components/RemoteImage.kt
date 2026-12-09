@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.schooltoday.app.data.local.CookieJar
 import com.schooltoday.app.data.remote.ApiClient
+import com.schooltoday.app.data.remote.ApiDiagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -113,12 +114,20 @@ private suspend fun loadBitmap(context: Context, url: String): ImageBitmap? =
                 }
             }
             try {
-                if (connection.responseCode !in 200..299) return@runCatching null
+                val code = connection.responseCode
+                if (code !in 200..299) {
+                    ApiDiagnostics.recordImageAttempt(url, "HTTP_$code")
+                    return@runCatching null
+                }
                 connection.inputStream.use { stream ->
-                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                    val decoded = BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                    ApiDiagnostics.recordImageAttempt(url, if (decoded != null) "OK($code)" else "DECODE_NULL($code)")
+                    decoded
                 }
             } finally {
                 connection.disconnect()
             }
+        }.onFailure {
+            ApiDiagnostics.recordImageAttempt(url, "ERR(${it.javaClass.simpleName})")
         }.getOrNull()
     }

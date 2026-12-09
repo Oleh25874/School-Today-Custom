@@ -70,8 +70,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import com.schooltoday.app.data.remote.ApiDiagnostics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -478,6 +482,49 @@ fun SettingsScreen(
                         onCheckNow = gradeNotificationsViewModel::checkNow,
                         onTestNotification = gradeNotificationsViewModel::sendTestNotification,
                     )
+                }
+
+                item {
+                    val clipboard = LocalClipboardManager.current
+                    val copiedText = stringResource(R.string.settings_diagnostics_copied)
+                    val diagnosticsText = remember { ApiDiagnostics.snapshot() }
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        SectionHeader(title = stringResource(R.string.settings_diagnostics_title))
+                        AppCard(
+                            contentPadding = PaddingValues(AppSpacing.lg),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                                Text(
+                                    text = stringResource(R.string.settings_diagnostics_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = diagnosticsText.ifBlank {
+                                        stringResource(R.string.settings_diagnostics_empty)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                if (diagnosticsText.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(diagnosticsText))
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar(copiedText)
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(stringResource(R.string.settings_diagnostics_copy))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
