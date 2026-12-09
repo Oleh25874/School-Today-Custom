@@ -84,8 +84,6 @@ fun SchoolTodayApp(
     val session by container.auth.session.collectAsStateWithLifecycle()
     val mainCache by container.mainSnapshotStatus.collectAsStateWithLifecycle()
     val nastyaCache by container.nastyaSnapshotStatus.collectAsStateWithLifecycle()
-    val isOffline = (mainCache.isOffline && mainCache.hasData) ||
-        (nastyaCache.isOffline && nastyaCache.hasData)
 
     SchoolTodayTheme(
         themeMode = designSettings.themeMode,
@@ -98,6 +96,11 @@ fun SchoolTodayApp(
         val backStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = backStackEntry?.destination?.route
         val isTopLevel = Destination.entries.any { it.route == currentRoute }
+        val isOffline = if (currentRoute == Routes.StudySchedule) {
+            nastyaCache.isOffline && nastyaCache.hasData
+        } else {
+            mainCache.isOffline && mainCache.hasData
+        }
 
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()

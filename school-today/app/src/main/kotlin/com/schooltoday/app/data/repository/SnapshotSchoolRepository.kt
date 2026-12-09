@@ -151,7 +151,7 @@ class SnapshotSchoolRepository(
     private fun publishOffline() {
         val data = snapshot
         _status.value = SnapshotStatus(
-            isOffline = data != null,
+            isOffline = !network.isOnline() && data != null,
             hasData = data != null,
             savedAt = savedAt,
         )
