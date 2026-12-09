@@ -212,6 +212,13 @@ class SchoolApi(
             pupilId != null && group.pupils.any { it.id == pupilId }
         } ?: groups.firstOrNull() ?: return null
 
+        val targetPupilId = pupilId ?: group.pupils.firstOrNull()?.id
+        val partialTeachers = if (targetPupilId != null) {
+            runCatching { pupilTeachersFromPartial(targetPupilId) }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+
         return SchoolClass(
             id = group.id,
             name = group.name,
@@ -223,8 +230,43 @@ class SchoolApi(
                     avatarUrl = it.avatarUrl,
                 )
             },
-            teachers = group.teachers,
+            teachers = partialTeachers.ifEmpty { group.teachers },
         )
+    }
+
+    /**
+     * Повний список вчителів дитини з їхніми фото та предметами:
+     * веб-портал підвантажує його через `ProfileModule/PupilTeachersPartial/{pupilId}?type=5`.
+     */
+    private suspend fun pupilTeachersFromPartial(pupilId: Int): List<ClassTeacher> {
+        val html = client.get(
+            "ProfileModule/PupilTeachersPartial/$pupilId",
+            mapOf("type" to "5"),
+        ).orEmpty()
+        if (html.isBlank()) return emptyList()
+
+        val itemBlocks = html.split("<div class=\"list-group-item")
+        if (itemBlocks.size <= 1) return emptyList()
+
+        return itemBlocks.drop(1).mapNotNull { block ->
+            val rawName = TEACHER_NAME_REGEX.find(block)?.groupValues?.getOrNull(1)
+                ?: TEACHER_STRONG_REGEX.find(block)?.groupValues?.getOrNull(1)
+            val name = rawName.stripHtml()
+            if (name.isBlank()) return@mapNotNull null
+
+            val role = TEACHER_ROLE_REGEX.find(block)?.groupValues?.getOrNull(1).stripHtml()
+            val imgSrc = TEACHER_IMG_REGEX.find(block)?.groupValues?.getOrNull(1)
+                ?.trim()
+                ?.takeIf { it.isNotBlank() && it != "null" }
+            val recipientId = TEACHER_ID_REGEX.find(block)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+
+            ClassTeacher(
+                id = recipientId,
+                name = name,
+                role = role,
+                avatarUrl = imgSrc?.let(::normalizeImageUrl),
+            )
+        }
     }
 
     private fun Int?.orZero(): Int = this ?: 0
@@ -1205,3 +1247,21 @@ internal fun String?.toTimeOrEmpty(): String {
 
 private val TIME_PATTERN = Regex("(\\d{1,2}):(\\d{2})")
 private val TimeFormat = DateTimeFormatter.ofPattern("HH:mm")
+
+private val TEACHER_NAME_REGEX = Regex(
+    "<strong>\\s*<span>(.*?)</span>\\s*</strong>",
+    setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+)
+private val TEACHER_STRONG_REGEX = Regex(
+    "<strong>(.*?)</strong>",
+    setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+)
+private val TEACHER_ROLE_REGEX = Regex(
+    "<small[^>]*>(.*?)</small>",
+    setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+)
+private val TEACHER_IMG_REGEX = Regex(
+    "<img[^>]+src=[\"']([^\"']+)[\"']",
+    setOf(RegexOption.IGNORE_CASE),
+)
+private val TEACHER_ID_REGEX = Regex("recipientID=(\\d+)", RegexOption.IGNORE_CASE)
