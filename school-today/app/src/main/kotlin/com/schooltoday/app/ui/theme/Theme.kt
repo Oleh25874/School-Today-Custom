@@ -135,26 +135,30 @@ private fun buildColorScheme(
             outline = spec.borderColor,
             outlineVariant = spec.borderColor,
         )
-        AppDesignStyle.LIQUID_GLASS -> base.copy(
-            primary = spec.accentColor,
-            onPrimary = if (darkTheme) Color(0xFF041C2C) else Color.White,
-            primaryContainer = spec.accentColor.copy(alpha = if (darkTheme) 0.24f else 0.16f),
-            onPrimaryContainer = spec.textPrimary,
-            secondaryContainer = spec.surfaceNestedColor,
-            onSecondaryContainer = spec.textPrimary,
-            background = spec.backgroundColor,
-            onBackground = spec.textPrimary,
-            surface = spec.surfaceColor,
-            onSurface = spec.textPrimary,
-            surfaceVariant = spec.surfaceNestedColor,
-            onSurfaceVariant = spec.textSecondary,
-            surfaceContainerLowest = spec.surfaceColor,
-            surfaceContainerLow = spec.surfaceColor,
-            surfaceContainer = spec.surfaceNestedColor,
-            surfaceContainerHigh = spec.surfaceNestedColor,
-            outline = spec.borderColor,
-            outlineVariant = spec.borderColor,
-        )
+        AppDesignStyle.LIQUID_GLASS -> {
+            val opaqueSurface = if (darkTheme) Color(0xFF141821) else Color(0xFFF6F9FD)
+            val opaqueNested = if (darkTheme) Color(0xFF1E2433) else Color(0xFFEAF0F8)
+            base.copy(
+                primary = spec.accentColor,
+                onPrimary = if (darkTheme) Color(0xFF041C2C) else Color.White,
+                primaryContainer = spec.accentColor.copy(alpha = if (darkTheme) 0.24f else 0.16f),
+                onPrimaryContainer = spec.textPrimary,
+                secondaryContainer = opaqueNested,
+                onSecondaryContainer = spec.textPrimary,
+                background = spec.backgroundColor,
+                onBackground = spec.textPrimary,
+                surface = opaqueSurface,
+                onSurface = spec.textPrimary,
+                surfaceVariant = opaqueNested,
+                onSurfaceVariant = spec.textSecondary,
+                surfaceContainerLowest = opaqueSurface,
+                surfaceContainerLow = opaqueSurface,
+                surfaceContainer = opaqueNested,
+                surfaceContainerHigh = opaqueNested,
+                outline = spec.borderColor,
+                outlineVariant = spec.borderColor,
+            )
+        }
     }
     if (customAccent == null) return styled
     val tones = resolveAccentTones(customAccent, darkTheme)
