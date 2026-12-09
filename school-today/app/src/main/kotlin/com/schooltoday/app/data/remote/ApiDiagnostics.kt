@@ -50,7 +50,7 @@ object ApiDiagnostics {
     }
 
     private fun describeObject(obj: JSONObject, depth: Int): String {
-        if (depth > 2) return "{...}"
+        if (depth > 4) return "{...}"
         val parts = mutableListOf<String>()
         val keys = obj.keys()
         while (keys.hasNext()) {
@@ -72,11 +72,25 @@ object ApiDiagnostics {
 
     private fun describeArray(arr: JSONArray, depth: Int): String {
         if (arr.length() == 0) return "[]"
-        val first = arr.opt(0)
-        val elemDesc = when (first) {
-            is JSONObject -> describeObject(first, depth + 1)
-            is JSONArray -> describeArray(first, depth + 1)
-            is String -> describeStringShape(first)
+        if (depth > 4) return "array[${arr.length()}]"
+        // Якщо перші елементи не мають фото-масивів, перевіряємо до 3 елементів, щоб знайти багатший приклад
+        var best = arr.opt(0)
+        var bestScore = -1
+        val checkLimit = minOf(arr.length(), 5)
+        for (i in 0 until checkLimit) {
+            val candidate = arr.opt(i)
+            if (candidate is JSONObject) {
+                val score = candidate.toString().length
+                if (score > bestScore) {
+                    bestScore = score
+                    best = candidate
+                }
+            }
+        }
+        val elemDesc = when (best) {
+            is JSONObject -> describeObject(best, depth + 1)
+            is JSONArray -> describeArray(best, depth + 1)
+            is String -> describeStringShape(best)
             is Number -> "num"
             is Boolean -> "bool"
             else -> "any"
