@@ -431,9 +431,17 @@ class SchoolApi(
     }
 
     private fun extractAvatarCandidate(obj: JSONObject): String? {
+        obj.obj(
+            "Photo", "Avatar", "Image", "Picture",
+            "UserPhoto", "AvatarFile", "PhotoFile",
+        )?.let { nested ->
+            extractImageFromAttachment(nested, isStrictImageArray = true)?.let { return it }
+        }
+
         val explicit = obj.string(
             "AvatarUrl", "Avatar", "PhotoUrl", "Photo",
-            "ImageUrl", "Image", "UserAvatar", "Picture", "PhotoPath", "AvatarPath",
+            "ImageUrl", "Image", "UserAvatar", "Picture",
+            "PhotoPath", "AvatarPath", "StorageURL", "PreviewStorageURL",
         )?.takeIf { it.isNotBlank() }
         if (explicit != null) return explicit
 
@@ -442,9 +450,14 @@ class SchoolApi(
             val key = keys.next()
             val lower = key.lowercase(Locale.ROOT)
             if (lower.contains("avatar") || lower.contains("photo") || lower.contains("image") || lower.contains("pic")) {
-                val value = obj.optString(key).trim()
-                if (value.isNotBlank() && value != "null" && (value.contains("/") || value.startsWith("data:") || value.length > 32)) {
-                    return value
+                when (val raw = obj.opt(key)) {
+                    is JSONObject -> extractImageFromAttachment(raw, isStrictImageArray = true)?.let { return it }
+                    is String -> {
+                        val value = raw.trim()
+                        if (value.isNotBlank() && value != "null" && (value.contains("/") || value.startsWith("data:") || value.length > 32)) {
+                            return value
+                        }
+                    }
                 }
             }
         }
@@ -453,6 +466,7 @@ class SchoolApi(
 
     private fun extractImageFromAttachment(obj: JSONObject, isStrictImageArray: Boolean): String? {
         val explicit = obj.string(
+            "StorageURL", "PreviewStorageURL", "StorageUrl", "PreviewStorageUrl",
             "Url", "Path", "FilePath", "ImagePath", "PhotoPath",
             "Link", "FileUrl", "PhotoUrl", "ImageUrl",
             "ThumbnailUrl", "ThumbUrl", "PreviewUrl", "DownloadUrl",
@@ -465,7 +479,13 @@ class SchoolApi(
         val keys = obj.keys()
         while (keys.hasNext()) {
             val key = keys.next()
-            val value = obj.optString(key).trim()
+            if (key.equals("id", ignoreCase = true) ||
+                key.equals("name", ignoreCase = true) ||
+                key.equals("fileName", ignoreCase = true)
+            ) {
+                continue
+            }
+            val value = (obj.opt(key) as? String)?.trim() ?: continue
             if (value.isNotBlank() && value != "null" && (looksLikeImagePath(value) || (isStrictImageArray && (value.startsWith("http") || value.startsWith("/"))))) {
                 return value
             }

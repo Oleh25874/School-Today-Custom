@@ -47,7 +47,7 @@ import java.time.LocalDateTime
  */
 internal object SnapshotJson {
 
-    private const val VERSION = 2
+    private const val VERSION = 3
 
     fun encode(snapshot: SchoolSnapshot): JSONObject = JSONObject().apply {
         put("version", VERSION)
