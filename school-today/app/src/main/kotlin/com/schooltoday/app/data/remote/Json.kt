@@ -195,6 +195,11 @@ internal fun extractImageUrlsFromHtml(html: String?): List<String> {
     if (html.isNullOrBlank()) return emptyList()
     val imgRegex = Regex("""<img[^>]+(?:src|data-src)=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
     return imgRegex.findAll(html)
-        .mapNotNull { it.groupValues.getOrNull(1)?.trim()?.takeIf { url -> url.isNotBlank() } }
+        .mapNotNull {
+            it.groupValues.getOrNull(1)
+                ?.trim()
+                ?.replace("&amp;", "&")
+                ?.takeIf { url -> url.isNotBlank() }
+        }
         .toList()
 }

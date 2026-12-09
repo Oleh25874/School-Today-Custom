@@ -47,7 +47,7 @@ import java.time.LocalDateTime
  */
 internal object SnapshotJson {
 
-    private const val VERSION = 1
+    private const val VERSION = 2
 
     fun encode(snapshot: SchoolSnapshot): JSONObject = JSONObject().apply {
         put("version", VERSION)
@@ -71,6 +71,7 @@ internal object SnapshotJson {
     }
 
     fun decode(root: JSONObject): SchoolSnapshot? = runCatching {
+        if (root.optInt("version", 1) < VERSION) return@runCatching null
         SchoolSnapshot(
             weekStart = root.dateOrNull("weekStart"),
             profile = root.objectOrNull("profile")?.let(::decodeProfile),

@@ -211,7 +211,7 @@ fun SchoolTodayApp(
                 ) {
                 composable(Destination.Home.route) {
                     HomeScreen(
-                        onOpenNews = { openTab(Destination.News) },
+                        onOpenNews = { navController.navigate(Routes.News) },
                         onOpenSchedule = { navController.navigate(Routes.Calendar) },
                         onOpenDiary = { navController.navigate(Routes.Diary) },
                         onOpenProgress = { navController.navigate(Routes.Progress) },
@@ -224,6 +224,7 @@ fun SchoolTodayApp(
                 }
                 composable(Routes.News) {
                     NewsScreen(
+                        onBack = { navController.popBackStack() },
                         onSignIn = { navController.navigate(Routes.Login) },
                     )
                 }

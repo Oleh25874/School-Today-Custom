@@ -398,22 +398,27 @@ class SchoolApi(
                 listOf(
                     "ImageUrl", "PhotoUrl", "Image", "Photo",
                     "Picture", "Thumbnail", "PreviewImage", "MainImage", "CoverUrl", "FileUrl",
+                    "FilePath", "ImagePath", "PhotoPath", "Img", "ImgUrl",
+                    "ThumbnailUrl", "ThumbUrl", "Logo", "Banner",
                 ).forEach { key ->
                     item.string(key)?.takeIf { it.isNotBlank() }?.let(::add)
                 }
-                listOf("Photos", "Images", "Files", "Attachments").forEach { arrayKey ->
-                    val arr = item.array(arrayKey) ?: return@forEach
-                    for (i in 0 until arr.length()) {
-                        val obj = arr.optJSONObject(i)
-                        if (obj != null) {
-                            obj.string("Url", "Path", "Link", "FileUrl", "PhotoUrl", "ImageUrl", "Src")
-                                ?.takeIf { it.isNotBlank() }
-                                ?.let(::add)
-                        } else {
-                            arr.optString(i).takeIf { it.isNotBlank() && it != "null" }?.let(::add)
+                listOf("Photos", "Images", "Files", "Attachments", "FileList", "PhotoList", "ImageList", "Media")
+                    .forEach { arrayKey ->
+                        val arr = item.array(arrayKey) ?: return@forEach
+                        for (i in 0 until arr.length()) {
+                            val obj = arr.optJSONObject(i)
+                            if (obj != null) {
+                                obj.string(
+                                    "Url", "Path", "FilePath", "ImagePath", "PhotoPath",
+                                    "Link", "FileUrl", "PhotoUrl", "ImageUrl",
+                                    "ThumbnailUrl", "ThumbUrl", "Src", "Source",
+                                )?.takeIf { it.isNotBlank() }?.let(::add)
+                            } else {
+                                arr.optString(i).takeIf { it.isNotBlank() && it != "null" }?.let(::add)
+                            }
                         }
                     }
-                }
             }.map { normalizeImageUrl(it) }.distinct()
 
             NewsItem(
@@ -434,6 +439,9 @@ class SchoolApi(
             trimmed.startsWith("http://", ignoreCase = true) ||
                 trimmed.startsWith("https://", ignoreCase = true) ||
                 trimmed.startsWith("data:", ignoreCase = true) -> trimmed
+            trimmed.startsWith("/9j/") -> "data:image/jpeg;base64,$trimmed"
+            trimmed.startsWith("iVBORw0KGgo") -> "data:image/png;base64,$trimmed"
+            trimmed.startsWith("UklGR") -> "data:image/webp;base64,$trimmed"
             trimmed.startsWith("//") -> "https:$trimmed"
             trimmed.startsWith("/") -> "${ApiClient.BASE_URL}$trimmed"
             else -> "${ApiClient.BASE_URL}/$trimmed"

@@ -108,6 +108,7 @@ private suspend fun loadBitmap(context: Context, url: String): ImageBitmap? =
                 readTimeout = 15_000
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", ApiClient.USER_AGENT)
+                setRequestProperty("Accept", "image/webp,image/apng,image/*,*/*;q=0.8")
                 if (url.startsWith(ApiClient.BASE_URL, ignoreCase = true)) {
                     CookieJar(context).header()?.let { setRequestProperty("Cookie", it) }
                 }
