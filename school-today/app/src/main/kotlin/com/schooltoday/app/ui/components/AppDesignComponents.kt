@@ -89,6 +89,7 @@ fun AppScaffold(
 
         Scaffold(
             containerColor = Color.Transparent,
+            contentColor = spec.textPrimary,
             snackbarHost = snackbarHost,
             bottomBar = bottomBar,
             content = content,
@@ -169,6 +170,7 @@ fun AppNavigationBar(
         ) {
             Surface(
                 color = spec.surfaceColor,
+                contentColor = spec.textPrimary,
                 shape = capsuleShape,
                 modifier = Modifier
                     .fillMaxWidth()
