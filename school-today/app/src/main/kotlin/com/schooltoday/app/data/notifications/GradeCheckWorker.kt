@@ -32,7 +32,9 @@ class GradeCheckWorker(
         if (!store.isEnabled()) return Result.success()
 
         val container = (context as? SchoolTodayApplication)?.container ?: return Result.success()
-        // Сесію не відновлено або її взагалі немає — тихо виходимо.
+        // Чекаємо завершення стартового відновлення cookie-сесії (інакше при запуску
+        // у фоні session.value ще null і перевірка одразу виходила б).
+        container.awaitStartup()
         if (container.auth.session.value == null) return Result.success()
         if (!NetworkStatus(context).isOnline()) return Result.retry()
 

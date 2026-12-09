@@ -163,6 +163,10 @@ class AppContainer(context: Context) {
         _nastyaRepository.value = cachedNastyaRemote
     }
 
+    suspend fun awaitStartup() {
+        startupGate.await()
+    }
+
     /**
      * Примусово перечитує знімок основного акаунта з мережі й оновлює
      * офлайн-кеш. Потрібно фоновій перевірці оцінок: звичайні `diaries()`

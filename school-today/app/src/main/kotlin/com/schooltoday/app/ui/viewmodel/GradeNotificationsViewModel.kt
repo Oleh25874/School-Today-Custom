@@ -59,6 +59,10 @@ class GradeNotificationsViewModel(
             enabled = enabled,
             intervalMinutes = store.intervalMinutes(),
         )
+        if (enabled) {
+            // Одразу фіксуємо поточний baseline, не чекаючи першого періодичного запуску.
+            GradeNotificationScheduler.checkNow(container.appContext)
+        }
         refresh()
     }
 
