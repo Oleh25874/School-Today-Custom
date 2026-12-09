@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
             GradeNotifications.DESTINATION_SUBJECT_GRADES ->
                 if (subjectId > 0) Routes.subjectGrades(subjectId) else Routes.Progress
 
+            GradeNotifications.DESTINATION_DIARY -> Routes.Diary
+
             else -> null
         }
     }

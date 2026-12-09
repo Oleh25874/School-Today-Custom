@@ -9,17 +9,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import com.schooltoday.app.ui.components.ChipTone
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -183,6 +186,37 @@ private fun DiaryLessonCard(lesson: Lesson) {
     } ?: MarkTone.Missing
 
     val spec = LocalAppDesignSpec.current
+    var showRemarkDialog by remember(lesson.id, lesson.remark) { mutableStateOf(false) }
+    val remarkText = lesson.remark?.takeIf { it.isNotBlank() }
+
+    if (showRemarkDialog && remarkText != null) {
+        AlertDialog(
+            onDismissRequest = { showRemarkDialog = false },
+            title = { Text(stringResource(R.string.lesson_remark_dialog_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                    Text(
+                        text = listOfNotNull(
+                            lesson.subject.takeIf { it.isNotBlank() },
+                            lesson.teacher.takeIf { it.isNotBlank() },
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = remarkText,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRemarkDialog = false }) {
+                    Text(stringResource(R.string.action_close))
+                }
+            },
+        )
+    }
+
     AppCard(
         contentPadding = PaddingValues(AppSpacing.lg),
         modifier = Modifier.fillMaxWidth(),
@@ -215,6 +249,19 @@ private fun DiaryLessonCard(lesson: Lesson) {
                         text = stringResource(R.string.lesson_cancelled),
                         tone = ChipTone.Danger,
                     )
+                }
+                if (remarkText != null) {
+                    IconButton(
+                        onClick = { showRemarkDialog = true },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = stringResource(R.string.lesson_remark_open),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
 
@@ -303,6 +350,37 @@ private fun DiaryLessonCard(lesson: Lesson) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+            }
+            if (remarkText != null) {
+                AppCard(
+                    useNestedSurface = true,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                    radius = spec.controlRadius,
+                    contentPadding = PaddingValues(AppSpacing.sm),
+                    onClick = { showRemarkDialog = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = Spacing.xs),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.lesson_remark_preview, remarkText),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 

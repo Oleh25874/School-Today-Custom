@@ -414,11 +414,27 @@ class SchoolApi(
                     ?.takeIf { it.isNotBlank() }
 
                 val marks = lesson.array("Marks")?.objects().orEmpty()
-                val grade = marks.firstOrNull()?.string("Mark")?.takeIf { it.isNotBlank() }
-                val gradeType = marks.firstOrNull()?.string("MarkTypeName")?.takeIf { it.isNotBlank() }
-                val gradeDateStr = marks.firstOrNull()?.string("Day")
+                val firstWithMark = marks.firstOrNull { !it.string("Mark").isNullOrBlank() }
+                val grade = firstWithMark?.string("Mark")?.takeIf { it.isNotBlank() }
+                val gradeType = firstWithMark?.string("MarkTypeName")?.takeIf { it.isNotBlank() }
+                val gradeDateStr = firstWithMark?.string("Day")
                 val gradeDate = gradeDateStr?.toLocalDateOrNull()
                 val isPresent = lesson.bool("IsPresent")
+                val lessonComment = lesson.string(
+                    "Comment",
+                    "Remark",
+                    "Note",
+                    "Notes",
+                    "TeacherComment",
+                    "LessonComment",
+                )?.stripHtml()?.takeIf { it.isNotBlank() }
+                val markComments = marks.mapNotNull {
+                    it.string("Comment", "Remark", "Note")?.stripHtml()?.takeIf { c -> c.isNotBlank() }
+                }
+                val remark = (listOfNotNull(lessonComment) + markComments)
+                    .distinct()
+                    .joinToString("\n")
+                    .takeIf { it.isNotBlank() }
 
                 Lesson(
                     id = lessonId,
@@ -436,6 +452,7 @@ class SchoolApi(
                     gradeDate = gradeDate,
                     isPresent = isPresent,
                     isCancelled = lesson.bool("IsCanceled") == true,
+                    remark = remark,
                 )
             }
                 // Прибираємо дублікати за (id, date, timeStart) і сортуємо за часом початку,

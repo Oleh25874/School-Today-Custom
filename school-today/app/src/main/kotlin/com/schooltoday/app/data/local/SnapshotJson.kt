@@ -162,6 +162,7 @@ internal object SnapshotJson {
         putNullable("gradeDate", value.gradeDate?.toString())
         putNullable("isPresent", value.isPresent)
         put("isCancelled", value.isCancelled)
+        putNullable("remark", value.remark)
         putNullable("date", value.date?.toString())
     }
 
@@ -182,6 +183,7 @@ internal object SnapshotJson {
         gradeDate = obj.dateOrNull("gradeDate"),
         isPresent = obj.booleanOrNull("isPresent"),
         isCancelled = obj.optBoolean("isCancelled", false),
+        remark = obj.stringOrNull("remark"),
         date = obj.dateOrNull("date"),
     )
 

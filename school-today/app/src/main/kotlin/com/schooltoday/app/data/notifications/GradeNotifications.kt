@@ -30,6 +30,7 @@ object GradeNotifications {
     const val EXTRA_DESTINATION = "com.schooltoday.app.extra.DESTINATION"
     const val EXTRA_SUBJECT_ID = "com.schooltoday.app.extra.SUBJECT_ID"
     const val DESTINATION_SUBJECT_GRADES = "subject-grades"
+    const val DESTINATION_DIARY = "diary"
 
     private const val TEST_NOTIFICATION_ID = 9900
 
@@ -46,11 +47,46 @@ object GradeNotifications {
     }
 
     /** Показує одну оцінку. [subjectId] відкриває екран предмета після тапу. */
-    @SuppressLint("MissingPermission") // нижче явна перевірка canNotify()
     fun postGrade(
         context: Context,
         title: String,
         text: String,
+        subjectId: Int,
+        notificationId: Int,
+    ) {
+        postNotification(
+            context = context,
+            title = title,
+            text = text,
+            destination = DESTINATION_SUBJECT_GRADES,
+            subjectId = subjectId,
+            notificationId = notificationId,
+        )
+    }
+
+    /** Показує нове зауваження з уроку; тап відкриває щоденник. */
+    fun postRemark(
+        context: Context,
+        title: String,
+        text: String,
+        notificationId: Int,
+    ) {
+        postNotification(
+            context = context,
+            title = title,
+            text = text,
+            destination = DESTINATION_DIARY,
+            subjectId = 0,
+            notificationId = notificationId,
+        )
+    }
+
+    @SuppressLint("MissingPermission") // нижче явна перевірка canNotify()
+    private fun postNotification(
+        context: Context,
+        title: String,
+        text: String,
+        destination: String,
         subjectId: Int,
         notificationId: Int,
     ) {
@@ -64,7 +100,7 @@ object GradeNotifications {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            .setContentIntent(pendingIntent(context, subjectId, notificationId))
+            .setContentIntent(pendingIntent(context, destination, subjectId, notificationId))
             .build()
 
         runCatching {
@@ -108,12 +144,13 @@ object GradeNotifications {
 
     private fun pendingIntent(
         context: Context,
+        destination: String,
         subjectId: Int,
         requestCode: Int,
     ): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_DESTINATION, DESTINATION_SUBJECT_GRADES)
+            putExtra(EXTRA_DESTINATION, destination)
             putExtra(EXTRA_SUBJECT_ID, subjectId)
         }
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

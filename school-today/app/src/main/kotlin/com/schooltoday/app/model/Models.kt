@@ -54,6 +54,8 @@ data class Lesson(
     /** Відвідуваність: true = присутній, false = відсутній, null = не відомо. */
     val isPresent: Boolean? = null,
     val isCancelled: Boolean = false,
+    /** Зауваження / нотатка вчителя з уроку. */
+    val remark: String? = null,
     /** Дата уроку ( LocalDate сервера, якщо є ). */
     val date: LocalDate? = null,
 )

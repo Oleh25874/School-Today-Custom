@@ -41,11 +41,26 @@ class GradeNotificationStore(context: Context) {
         prefs.edit().putBoolean(KEY_BASELINE, initialized).apply()
     }
 
+    fun knownRemarkIds(): Set<String> =
+        prefs.getStringSet(KEY_KNOWN_REMARK_IDS, emptySet())?.toSet().orEmpty()
+
+    fun setKnownRemarkIds(ids: Set<String>) {
+        prefs.edit().putStringSet(KEY_KNOWN_REMARK_IDS, ids.toSet()).apply()
+    }
+
+    fun isRemarksBaselineInitialized(): Boolean = prefs.getBoolean(KEY_REMARKS_BASELINE, false)
+
+    fun setRemarksBaselineInitialized(initialized: Boolean) {
+        prefs.edit().putBoolean(KEY_REMARKS_BASELINE, initialized).apply()
+    }
+
     /** Після повторного ввімкнення знову збираємо baseline без сповіщень. */
     fun resetBaseline() {
         prefs.edit()
             .putBoolean(KEY_BASELINE, false)
             .putStringSet(KEY_KNOWN_IDS, emptySet())
+            .putBoolean(KEY_REMARKS_BASELINE, false)
+            .putStringSet(KEY_KNOWN_REMARK_IDS, emptySet())
             .apply()
     }
 
@@ -57,5 +72,7 @@ class GradeNotificationStore(context: Context) {
         private const val KEY_INTERVAL = "check_interval_minutes"
         private const val KEY_KNOWN_IDS = "known_grade_ids"
         private const val KEY_BASELINE = "baseline_initialized"
+        private const val KEY_KNOWN_REMARK_IDS = "known_remark_ids"
+        private const val KEY_REMARKS_BASELINE = "remarks_baseline_initialized"
     }
 }

@@ -9,7 +9,9 @@ import com.schooltoday.app.data.local.NetworkStatus
 import com.schooltoday.app.data.settings.GradeNotificationStore
 import com.schooltoday.app.model.DiarySnapshot
 import com.schooltoday.app.model.DisciplineDiary
+import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
+import java.time.LocalDate
 import java.util.Locale
 
 /**
@@ -41,8 +43,22 @@ class GradeCheckWorker(
         val diary = runCatching { container.repository.value.diaries() }
             .getOrElse { return Result.success() }
 
+        val pupilId = container.auth.session.value?.selectedPupilId ?: 0
+        val today = LocalDate.now()
+        val recentLessons = if (pupilId > 0) {
+            listOf(today, today.minusDays(1)).flatMap { date ->
+                runCatching { container.repository.value.daybook(pupilId, date) }.getOrDefault(emptyList())
+            }
+        } else {
+            emptyList()
+        }
+        val remarkReports = runCatching { container.repository.value.reports().reports }
+            .getOrDefault(emptyList())
+            .filter { it.typeName.contains("зауваж", ignoreCase = true) && it.message.isNotBlank() }
+
         GradeNotifications.ensureChannel(context)
         processGrades(context, diary, store)
+        processRemarks(context, diary, recentLessons, remarkReports, store)
         return Result.success()
     }
 
@@ -219,6 +235,83 @@ class GradeCheckWorker(
 
     private fun notificationIdFor(subjectId: Int): Int = 1000 + (subjectId % 1000)
 
+    private fun processRemarks(
+        context: Context,
+        diary: DiarySnapshot,
+        lessons: List<Lesson>,
+        remarkReports: List<com.schooltoday.app.model.SchoolReport>,
+        store: GradeNotificationStore,
+    ) {
+        val events = buildList {
+            // 1. Зауваження з уроків щоденника (GetPupilDaybook)
+            lessons.forEach { lesson ->
+                val text = lesson.remark?.trim()?.takeIf { it.isNotBlank() } ?: return@forEach
+                val key = "lesson|${lesson.id}|${lesson.date}|$text"
+                add(RemarkEvent(key = key, subject = lesson.subject, text = text))
+            }
+            // 2. Коментарі/зауваження до оцінок у щоденнику (GetPupilDiary)
+            diary.entries.forEach { entry ->
+                entry.marks.forEach { mark ->
+                    val comment = mark.comment?.trim()?.takeIf { it.isNotBlank() } ?: return@forEach
+                    val key = "mark|${entry.id}|${mark.date}|${mark.value}|$comment"
+                    add(RemarkEvent(key = key, subject = entry.subject, text = comment))
+                }
+            }
+            // 3. Окремі шкільні записи типу «Зауваження» (GetPupilReportList)
+            remarkReports.forEach { report ->
+                val text = report.message.trim()
+                val key = "report|${report.id}|${report.date}|$text"
+                val subject = report.additionalData?.takeIf { it.isNotBlank() } ?: report.typeName
+                add(RemarkEvent(key = key, subject = subject, text = text))
+            }
+        }.distinctBy { it.key }
+
+        val known = store.knownRemarkIds()
+        val allKeys = events.map { it.key }.toSet()
+
+        if (!store.isRemarksBaselineInitialized()) {
+            store.setKnownRemarkIds(allKeys)
+            store.setRemarksBaselineInitialized(true)
+            return
+        }
+
+        val newEvents = events.filter { it.key !in known }
+        if (newEvents.isNotEmpty()) {
+            if (newEvents.size >= 3) {
+                val lines = newEvents.joinToString(" • ") { event ->
+                    context.getString(
+                        R.string.remark_notifications_summary_line,
+                        event.subject,
+                        event.text,
+                    )
+                }
+                GradeNotifications.postRemark(
+                    context = context,
+                    title = context.getString(R.string.remark_notifications_summary_title, newEvents.size),
+                    text = lines,
+                    notificationId = REMARK_SUMMARY_NOTIFICATION_ID,
+                )
+            } else {
+                newEvents.forEachIndexed { idx, event ->
+                    GradeNotifications.postRemark(
+                        context = context,
+                        title = context.getString(R.string.remark_notification_title, event.subject),
+                        text = context.getString(R.string.remark_notification_text, event.text),
+                        notificationId = REMARK_BASE_NOTIFICATION_ID + (event.key.hashCode() and 0x7fff) + idx,
+                    )
+                }
+            }
+        }
+
+        store.setKnownRemarkIds(allKeys)
+    }
+
+    private data class RemarkEvent(
+        val key: String,
+        val subject: String,
+        val text: String,
+    )
+
     private data class GradeEvent(
         val subjectId: Int,
         val subject: String,
@@ -230,5 +323,7 @@ class GradeCheckWorker(
 
     private companion object {
         const val SUMMARY_NOTIFICATION_ID = 9800
+        const val REMARK_SUMMARY_NOTIFICATION_ID = 9801
+        const val REMARK_BASE_NOTIFICATION_ID = 5000
     }
 }
