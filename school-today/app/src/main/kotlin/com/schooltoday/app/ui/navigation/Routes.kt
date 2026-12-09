@@ -21,6 +21,7 @@ object Routes {
     const val News = "news"
     const val Calendar = "calendar"
     const val SubjectGrades = "subject-grades/{subjectId}"
+    const val Settings = "settings"
 
     /** Екран входу для акаунта Насті. */
     const val NastyaLogin = "nastya-login"

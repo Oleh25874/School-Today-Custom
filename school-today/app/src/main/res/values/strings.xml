@@ -416,4 +416,16 @@
     <string name="class_teachers_one">вчитель</string>
     <string name="class_teachers_few">вчителі</string>
     <string name="class_teachers_many">вчителів</string>
+    <string name="settings_title">Налаштування</string>
+    <string name="settings_row_subtitle">Зовнішній вигляд, кольори, розклад і сповіщення</string>
+    <string name="settings_color_dynamic_title">Автоматично (Material You)</string>
+    <string name="settings_color_dynamic_sub">Підбирати кольори з шпалер системи Android 12+</string>
+    <string name="settings_color_accent_label">Колір акценту</string>
+    <string name="settings_color_default">За замовчуванням</string>
+    <string name="settings_color_custom">Свій колір</string>
+    <string name="settings_color_picker_title">Власний колір акценту</string>
+    <string name="settings_color_hue">Відтінок</string>
+    <string name="settings_color_saturation">Насиченість</string>
+    <string name="settings_color_hex">HEX-код</string>
+    <string name="settings_color_apply">Застосувати</string>
 </resources>

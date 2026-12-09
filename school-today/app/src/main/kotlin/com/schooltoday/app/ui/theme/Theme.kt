@@ -1,17 +1,21 @@
 package com.schooltoday.app.ui.theme
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -40,6 +44,8 @@ val LocalIsDarkTheme = staticCompositionLocalOf { false }
 fun SchoolTodayTheme(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     designStyle: AppDesignStyle = AppDesignStyle.CLASSIC,
+    accentColorArgb: Long? = null,
+    useDynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -48,8 +54,25 @@ fun SchoolTodayTheme(
         AppThemeMode.DARK -> true
     }
 
-    val designSpec = designSpecOf(designStyle, darkTheme)
-    val colorScheme = buildColorScheme(designStyle, darkTheme, designSpec)
+    val context = LocalContext.current
+    val dynamicBase = if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        null
+    }
+    val accentOverride = when {
+        dynamicBase != null -> dynamicBase.primary
+        accentColorArgb != null -> Color(accentColorArgb)
+        else -> null
+    }
+    val designSpec = designSpecOf(designStyle, darkTheme, accentOverride)
+    val colorScheme = buildColorScheme(
+        style = designStyle,
+        darkTheme = darkTheme,
+        spec = designSpec,
+        dynamicBase = dynamicBase,
+        customAccent = if (dynamicBase == null) accentOverride else null,
+    )
     val shapes = buildShapes(designSpec)
     val accents = if (darkTheme) DarkAccentPalette else LightAccentPalette
     val success = if (darkTheme) SuccessDark else SuccessLight
@@ -86,9 +109,11 @@ private fun buildColorScheme(
     style: AppDesignStyle,
     darkTheme: Boolean,
     spec: AppDesignSpec,
+    dynamicBase: ColorScheme? = null,
+    customAccent: Color? = null,
 ): ColorScheme {
-    val base = if (darkTheme) DarkColors else LightColors
-    return when (style) {
+    val base = dynamicBase ?: if (darkTheme) DarkColors else LightColors
+    val styled = when (style) {
         AppDesignStyle.CLASSIC -> base
         AppDesignStyle.EDITORIAL -> base.copy(
             primary = spec.accentColor,
@@ -131,6 +156,14 @@ private fun buildColorScheme(
             outlineVariant = spec.borderColor,
         )
     }
+    if (customAccent == null) return styled
+    val tones = resolveAccentTones(customAccent, darkTheme)
+    return styled.copy(
+        primary = tones.primary,
+        onPrimary = tones.onPrimary,
+        primaryContainer = tones.primaryContainer,
+        onPrimaryContainer = tones.onPrimaryContainer,
+    )
 }
 
 private fun buildShapes(spec: AppDesignSpec): Shapes = Shapes(

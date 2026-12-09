@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.schooltoday.app.ui.theme.AppDesignStyle
@@ -24,6 +26,8 @@ private val Context.designDataStore: DataStore<Preferences> by preferencesDataSt
 data class DesignSettingsState(
     val style: AppDesignStyle = AppDesignStyle.CLASSIC,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val accentColorArgb: Long? = null,
+    val useDynamicColor: Boolean = false,
 )
 
 /**
@@ -48,7 +52,14 @@ class DesignSettingsStore(context: Context) {
                     val mode = prefs[KEY_THEME]?.let { name ->
                         runCatching { AppThemeMode.valueOf(name) }.getOrNull()
                     } ?: AppThemeMode.SYSTEM
-                    DesignSettingsState(style = style, themeMode = mode)
+                    val accent = prefs[KEY_ACCENT_ARGB]
+                    val dynamic = prefs[KEY_DYNAMIC_COLOR] ?: false
+                    DesignSettingsState(
+                        style = style,
+                        themeMode = mode,
+                        accentColorArgb = accent,
+                        useDynamicColor = dynamic,
+                    )
                 }
                 .collect { loaded ->
                     _state.value = loaded
@@ -74,8 +85,33 @@ class DesignSettingsStore(context: Context) {
         }
     }
 
+    fun setAccentColor(argb: Long?) {
+        _state.value = _state.value.copy(accentColorArgb = argb, useDynamicColor = false)
+        scope.launch {
+            appContext.designDataStore.edit { prefs ->
+                if (argb == null) {
+                    prefs.remove(KEY_ACCENT_ARGB)
+                } else {
+                    prefs[KEY_ACCENT_ARGB] = argb
+                }
+                prefs[KEY_DYNAMIC_COLOR] = false
+            }
+        }
+    }
+
+    fun setUseDynamicColor(enabled: Boolean) {
+        _state.value = _state.value.copy(useDynamicColor = enabled)
+        scope.launch {
+            appContext.designDataStore.edit { prefs ->
+                prefs[KEY_DYNAMIC_COLOR] = enabled
+            }
+        }
+    }
+
     private companion object {
         val KEY_STYLE = stringPreferencesKey("design_style")
         val KEY_THEME = stringPreferencesKey("theme_mode")
+        val KEY_ACCENT_ARGB = longPreferencesKey("accent_color_argb")
+        val KEY_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
     }
 }

@@ -4,8 +4,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.ColorUtils
 
 /**
  * Доступні дизайн-системи застосунку з перемиканням у реальному часі.
@@ -49,7 +51,12 @@ data class AppDesignSpec(
     val floatingNavBar: Boolean = false,
 )
 
-fun designSpecOf(style: AppDesignStyle, darkTheme: Boolean): AppDesignSpec = when (style) {
+fun designSpecOf(
+    style: AppDesignStyle,
+    darkTheme: Boolean,
+    accentOverride: Color? = null,
+): AppDesignSpec {
+    val base = when (style) {
     AppDesignStyle.CLASSIC -> if (darkTheme) {
         AppDesignSpec(
             style = AppDesignStyle.CLASSIC,
@@ -169,7 +176,89 @@ fun designSpecOf(style: AppDesignStyle, darkTheme: Boolean): AppDesignSpec = whe
             floatingNavBar = true,
         )
     }
+    }
+    if (accentOverride == null) return base
+    val tones = resolveAccentTones(accentOverride, darkTheme)
+    return if (base.style == AppDesignStyle.LIQUID_GLASS) {
+        base.copy(
+            accentColor = tones.primary,
+            ambientGlowColors = listOf(tones.glowPrimary, tones.glowSecondary),
+        )
+    } else {
+        base.copy(accentColor = tones.primary)
+    }
 }
+
+@Immutable
+data class ResolvedAccentTones(
+    val primary: Color,
+    val onPrimary: Color,
+    val primaryContainer: Color,
+    val onPrimaryContainer: Color,
+    val glowPrimary: Color,
+    val glowSecondary: Color,
+)
+
+/**
+ * Автоматично підбирає контрастні відтінки для світлої й темної теми з одного обраного кольору.
+ */
+fun resolveAccentTones(seed: Color, darkTheme: Boolean): ResolvedAccentTones {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(seed.toArgb(), hsl)
+    val hue = hsl[0]
+    val sat = hsl[1].coerceIn(0.15f, 0.90f)
+
+    val primary = if (darkTheme) {
+        Color(ColorUtils.HSLToColor(floatArrayOf(hue, sat.coerceAtMost(0.82f), 0.72f)))
+    } else {
+        Color(ColorUtils.HSLToColor(floatArrayOf(hue, sat, 0.38f)))
+    }
+    val onPrimary = if (ColorUtils.calculateLuminance(primary.toArgb()) > 0.45) {
+        Color(0xFF0E1515)
+    } else {
+        Color.White
+    }
+    val primaryContainer = if (darkTheme) {
+        Color(ColorUtils.HSLToColor(floatArrayOf(hue, (sat * 0.75f).coerceAtMost(0.65f), 0.24f)))
+    } else {
+        Color(ColorUtils.HSLToColor(floatArrayOf(hue, (sat * 0.80f).coerceAtMost(0.75f), 0.90f)))
+    }
+    val onPrimaryContainer = if (darkTheme) {
+        Color(ColorUtils.HSLToColor(floatArrayOf(hue, (sat * 0.85f).coerceAtMost(0.80f), 0.92f)))
+    } else {
+        Color(ColorUtils.HSLToColor(floatArrayOf(hue, sat, 0.18f)))
+    }
+
+    val secondHue = (hue + 35f) % 360f
+    val glowPrimary = if (darkTheme) {
+        Color(ColorUtils.HSLToColor(floatArrayOf(hue, sat.coerceAtMost(0.75f), 0.22f))).copy(alpha = 0.55f)
+    } else {
+        Color(ColorUtils.HSLToColor(floatArrayOf(hue, sat.coerceAtMost(0.80f), 0.86f))).copy(alpha = 0.48f)
+    }
+    val glowSecondary = if (darkTheme) {
+        Color(ColorUtils.HSLToColor(floatArrayOf(secondHue, sat.coerceAtMost(0.70f), 0.24f))).copy(alpha = 0.50f)
+    } else {
+        Color(ColorUtils.HSLToColor(floatArrayOf(secondHue, sat.coerceAtMost(0.75f), 0.88f))).copy(alpha = 0.44f)
+    }
+
+    return ResolvedAccentTones(
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = primaryContainer,
+        onPrimaryContainer = onPrimaryContainer,
+        glowPrimary = glowPrimary,
+        glowSecondary = glowSecondary,
+    )
+}
+
+val AccentPresetColors: List<Long> = listOf(
+    0xFF00696B, // Бірюза
+    0xFF0284C7, // Небесно-синій
+    0xFF4F46E5, // Індиго
+    0xFF15803D, // Смарагд
+    0xFFD94E1F, // Теракота
+    0xFFBE185D, // Малиновий
+)
 
 val LocalAppDesignSpec = staticCompositionLocalOf {
     designSpecOf(AppDesignStyle.CLASSIC, darkTheme = false)

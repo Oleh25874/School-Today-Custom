@@ -61,6 +61,7 @@ import com.schooltoday.app.ui.screens.OutagesScreen
 import com.schooltoday.app.ui.screens.ProfileScreen
 import com.schooltoday.app.ui.screens.ProgressScreen
 import com.schooltoday.app.ui.screens.ReportsScreen
+import com.schooltoday.app.ui.screens.SettingsScreen
 import com.schooltoday.app.ui.screens.SubjectGradesScreen
 import com.schooltoday.app.ui.screens.StudyScheduleScreen
 import com.schooltoday.app.ui.theme.SchoolTodayTheme
@@ -89,6 +90,8 @@ fun SchoolTodayApp(
     SchoolTodayTheme(
         themeMode = designSettings.themeMode,
         designStyle = designSettings.style,
+        accentColorArgb = designSettings.accentColorArgb,
+        useDynamicColor = designSettings.useDynamicColor,
     ) {
         val navController = rememberNavController()
 
@@ -294,11 +297,21 @@ fun SchoolTodayApp(
                 }
                 composable(Destination.Profile.route) {
                     ProfileScreen(
+                        onOpenSettings = { navController.navigate(Routes.Settings) },
+                        onSignIn = { navController.navigate(Routes.Login) },
+                    )
+                }
+                composable(Routes.Settings) {
+                    SettingsScreen(
                         designStyle = designSettings.style,
                         onDesignStyleChange = { container.designSettingsStore.setStyle(it) },
                         themeMode = designSettings.themeMode,
                         onThemeModeChange = { container.designSettingsStore.setThemeMode(it) },
-                        onSignIn = { navController.navigate(Routes.Login) },
+                        accentColorArgb = designSettings.accentColorArgb,
+                        onAccentColorChange = { container.designSettingsStore.setAccentColor(it) },
+                        useDynamicColor = designSettings.useDynamicColor,
+                        onUseDynamicColorChange = { container.designSettingsStore.setUseDynamicColor(it) },
+                        onBack = { navController.popBackStack() },
                     )
                 }
                 composable(Routes.Diary) {
