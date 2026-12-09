@@ -44,6 +44,7 @@ import com.schooltoday.app.R
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.ClassReaction
+import com.schooltoday.app.model.ClassTeacher
 import com.schooltoday.app.model.Classmate
 import com.schooltoday.app.model.formatBirthday
 import com.schooltoday.app.ui.AppViewModelProvider
@@ -51,6 +52,7 @@ import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.ChipTone
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
+import com.schooltoday.app.ui.components.RemoteImage
 import com.schooltoday.app.ui.components.ScreenHeader
 import com.schooltoday.app.ui.components.StatusChip
 import com.schooltoday.app.ui.theme.AppSpacing
@@ -63,9 +65,10 @@ import java.util.Locale
 
 private val MessageDateFormat = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk"))
 
+private enum class ClassSection { Wall, Pupils, Teachers }
+
 /**
- * «Клас»: стіна повідомлень класного керівника й список однокласників обраної
- * дитини. Учні — `GetAllByUser` з `includeAllPupil=true`, як у старому застосунку.
+ * «Клас»: стіна повідомлень класного керівника, список однокласників та вчителі.
  */
 @Composable
 fun ClassScreen(
@@ -75,8 +78,7 @@ fun ClassScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val error = state.error
-    // Стіна — головний вміст вкладки, список учнів — другий розділ.
-    var showWall by rememberSaveable { mutableStateOf(true) }
+    var section by rememberSaveable { mutableStateOf(ClassSection.Wall) }
 
     Column(modifier = modifier.fillMaxSize()) {
         Column(
@@ -90,20 +92,29 @@ fun ClassScreen(
                 title = stringResource(R.string.tab_class),
                 subtitle = state.className.ifBlank {
                     stringResource(
-                        if (showWall) R.string.class_wall_subtitle else R.string.class_subtitle,
+                        when (section) {
+                            ClassSection.Wall -> R.string.class_wall_subtitle
+                            ClassSection.Pupils -> R.string.class_subtitle
+                            ClassSection.Teachers -> R.string.class_teachers_subtitle
+                        },
                     )
                 },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 FilterChip(
-                    selected = showWall,
-                    onClick = { showWall = true },
+                    selected = section == ClassSection.Wall,
+                    onClick = { section = ClassSection.Wall },
                     label = { Text(stringResource(R.string.class_section_wall)) },
                 )
                 FilterChip(
-                    selected = !showWall,
-                    onClick = { showWall = false },
+                    selected = section == ClassSection.Pupils,
+                    onClick = { section = ClassSection.Pupils },
                     label = { Text(stringResource(R.string.class_section_pupils)) },
+                )
+                FilterChip(
+                    selected = section == ClassSection.Teachers,
+                    onClick = { section = ClassSection.Teachers },
+                    label = { Text(stringResource(R.string.class_section_teachers)) },
                 )
             }
         }
@@ -120,19 +131,21 @@ fun ClassScreen(
                 modifier = Modifier.padding(horizontal = Spacing.screenHorizontal),
             )
 
-            error != null && state.pupils.isEmpty() && state.messages.isEmpty() ->
+            error != null && state.pupils.isEmpty() && state.teachers.isEmpty() && state.messages.isEmpty() ->
                 LoadErrorCard(
                     error = error,
                     onRetry = viewModel::load,
                     modifier = Modifier.padding(horizontal = Spacing.screenHorizontal),
                 )
 
-            showWall -> WallSection(
+            section == ClassSection.Wall -> WallSection(
                 state = state,
                 onRetry = viewModel::load,
             )
 
-            else -> PupilsSection(state = state)
+            section == ClassSection.Pupils -> PupilsSection(state = state)
+
+            else -> TeachersSection(state = state)
         }
     }
 }
@@ -215,6 +228,56 @@ private fun PupilsSection(state: ClassUiState) {
         ) { classmate ->
             ClassmateRow(
                 classmate = classmate,
+                modifier = Modifier.animateItem(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TeachersSection(state: ClassUiState) {
+    if (state.teachers.isEmpty()) {
+        Text(
+            text = stringResource(R.string.class_teachers_empty),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Spacing.screenHorizontal),
+        )
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = Spacing.screenHorizontal,
+            end = Spacing.screenHorizontal,
+            bottom = Spacing.screenBottom,
+        ),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        item(key = "teachers-summary", contentType = "teachers-summary") {
+            val countText = stringResource(
+                R.string.class_teachers_count,
+                state.teachers.size,
+                ukPlural(
+                    state.teachers.size,
+                    stringResource(R.string.class_teachers_one),
+                    stringResource(R.string.class_teachers_few),
+                    stringResource(R.string.class_teachers_many),
+                ),
+            )
+            ClassSummary(
+                className = state.className,
+                subtitle = countText,
+            )
+        }
+        items(
+            state.teachers,
+            key = { "${it.id}-${it.name}" },
+            contentType = { "teacher" },
+        ) { teacher ->
+            TeacherRow(
+                teacher = teacher,
                 modifier = Modifier.animateItem(),
             )
         }
@@ -377,7 +440,21 @@ private fun ReactionChip(reaction: ClassReaction) {
 }
 
 @Composable
-private fun ClassSummary(className: String, pupilsCount: Int) {
+private fun ClassSummary(
+    className: String,
+    pupilsCount: Int = 0,
+    subtitle: String? = null,
+) {
+    val countLabel = subtitle ?: stringResource(
+        R.string.class_count,
+        pupilsCount,
+        ukPlural(
+            pupilsCount,
+            stringResource(R.string.class_pupils_one),
+            stringResource(R.string.class_pupils_few),
+            stringResource(R.string.class_pupils_many),
+        ),
+    )
     AppCard(
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentPadding = PaddingValues(AppSpacing.lg),
@@ -408,16 +485,7 @@ private fun ClassSummary(className: String, pupilsCount: Int) {
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Text(
-                    text = stringResource(
-                        R.string.class_count,
-                        pupilsCount,
-                        ukPlural(
-                            pupilsCount,
-                            stringResource(R.string.class_pupils_one),
-                            stringResource(R.string.class_pupils_few),
-                            stringResource(R.string.class_pupils_many),
-                        ),
-                    ),
+                    text = countLabel,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
@@ -444,19 +512,10 @@ private fun ClassmateRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = initialsOf(classmate.name),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            }
+            PersonAvatar(
+                name = classmate.name,
+                avatarUrl = classmate.avatarUrl,
+            )
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -494,6 +553,74 @@ private fun ClassmateRow(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TeacherRow(
+    teacher: ClassTeacher,
+    modifier: Modifier = Modifier,
+) {
+    AppCard(
+        contentPadding = PaddingValues(horizontal = AppSpacing.md, vertical = AppSpacing.sm),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            PersonAvatar(
+                name = teacher.name,
+                avatarUrl = teacher.avatarUrl,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = teacher.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (teacher.role.isNotBlank()) {
+                    Text(
+                        text = teacher.role,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PersonAvatar(
+    name: String,
+    avatarUrl: String?,
+) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = initialsOf(name),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+        if (!avatarUrl.isNullOrBlank()) {
+            RemoteImage(
+                url = avatarUrl,
+                contentDescription = name,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }

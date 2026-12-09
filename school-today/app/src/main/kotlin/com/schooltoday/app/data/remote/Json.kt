@@ -148,13 +148,53 @@ internal fun String?.toLocalDateTimeOrNull(): LocalDateTime? {
             }
 }
 
-/** Новинні тексти приходять HTML-ом; теги й entity прибираємо для звичайного тексту. */internal fun String?.stripHtml(): String = this.orEmpty()
-    .replace(Regex("<[^>]+>"), " ")
+private fun String.decodeHtmlEntities(): String = this
     .replace("&nbsp;", " ")
     .replace("&amp;", "&")
     .replace("&quot;", "\"")
     .replace("&#39;", "'")
+    .replace("&apos;", "'")
+    .replace("&laquo;", "«")
+    .replace("&raquo;", "»")
+    .replace("&mdash;", "—")
+    .replace("&ndash;", "–")
     .replace("&lt;", "<")
     .replace("&gt;", ">")
+
+/** Новинні тексти приходять HTML-ом; теги й entity прибираємо для звичайного тексту. */
+internal fun String?.stripHtml(): String = this.orEmpty()
+    .replace(Regex("<[^>]+>"), " ")
+    .decodeHtmlEntities()
     .replace(Regex("\\s+"), " ")
     .trim()
+
+/**
+ * Перетворює HTML-текст новини у структурований текст із збереженням абзаців і списків.
+ */
+internal fun String?.htmlToStructuredText(): String {
+    val raw = this.orEmpty()
+    if (raw.isBlank()) return ""
+    return raw
+        .replace("\r\n", "\n")
+        .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+        .replace(Regex("</(p|div|h[1-6]|tr|blockquote)>", RegexOption.IGNORE_CASE), "\n\n")
+        .replace(Regex("<(p|div|h[1-6]|blockquote)[^>]*>", RegexOption.IGNORE_CASE), "\n")
+        .replace(Regex("<li[^>]*>", RegexOption.IGNORE_CASE), "\n• ")
+        .replace(Regex("</li>", RegexOption.IGNORE_CASE), "\n")
+        .replace(Regex("<[^>]+>"), " ")
+        .decodeHtmlEntities()
+        .lines()
+        .map { it.replace(Regex("[ \\t]+"), " ").trim() }
+        .joinToString("\n")
+        .replace(Regex("\n{3,}"), "\n\n")
+        .trim()
+}
+
+/** Витягує URL-и зображень з HTML-розмітки (`<img src="...">`). */
+internal fun extractImageUrlsFromHtml(html: String?): List<String> {
+    if (html.isNullOrBlank()) return emptyList()
+    val imgRegex = Regex("""<img[^>]+(?:src|data-src)=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+    return imgRegex.findAll(html)
+        .mapNotNull { it.groupValues.getOrNull(1)?.trim()?.takeIf { url -> url.isNotBlank() } }
+        .toList()
+}

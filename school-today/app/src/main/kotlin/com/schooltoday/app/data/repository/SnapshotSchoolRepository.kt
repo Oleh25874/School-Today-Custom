@@ -232,7 +232,7 @@ class SnapshotSchoolRepository(
         val attendance = async { safeFetch { remote.attendance() } }
         val rewards = async { safeFetch { remote.rewards() } }
         val calendarEvents = async { safeFetch { remote.calendarEvents() } }
-        val news = async { safeFetch { remote.news(3) } }
+        val news = async { safeFetch { remote.news(20) } }
         val schoolClassDeferred = async {
             try {
                 true to remote.schoolClass()

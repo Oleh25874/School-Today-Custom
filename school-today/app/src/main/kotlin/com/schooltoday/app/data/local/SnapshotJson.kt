@@ -8,6 +8,7 @@ import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.ChildInfo
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.ClassReaction
+import com.schooltoday.app.model.ClassTeacher
 import com.schooltoday.app.model.Classmate
 import com.schooltoday.app.model.DaySchedule
 import com.schooltoday.app.model.DiarySnapshot
@@ -495,6 +496,7 @@ internal object SnapshotJson {
         put("author", value.author)
         putNullable("published", value.published?.toString())
         put("isNew", value.isNew)
+        put("imageUrls", value.imageUrls.toStringArray())
     }
 
     private fun decodeNews(obj: JSONObject): NewsItem = NewsItem(
@@ -504,6 +506,7 @@ internal object SnapshotJson {
         author = obj.optString("author"),
         published = obj.dateOrNull("published"),
         isNew = obj.optBoolean("isNew", false),
+        imageUrls = obj.arrayOrNull("imageUrls")?.strings().orEmpty(),
     )
 
     // ===== Клас =====
@@ -512,12 +515,14 @@ internal object SnapshotJson {
         put("id", value.id)
         put("name", value.name)
         put("pupils", value.pupils.toJsonArray(::encodeClassmate))
+        put("teachers", value.teachers.toJsonArray(::encodeClassTeacher))
     }
 
     private fun decodeSchoolClass(obj: JSONObject): SchoolClass = SchoolClass(
         id = obj.optInt("id"),
         name = obj.optString("name"),
         pupils = obj.arrayOrNull("pupils")?.objects()?.map(::decodeClassmate).orEmpty(),
+        teachers = obj.arrayOrNull("teachers")?.objects()?.map(::decodeClassTeacher).orEmpty(),
     )
 
     private fun encodeClassmate(value: Classmate): JSONObject = JSONObject().apply {
@@ -525,6 +530,7 @@ internal object SnapshotJson {
         put("name", value.name)
         put("isMine", value.isMine)
         putNullable("birthday", value.birthday?.toString())
+        putNullable("avatarUrl", value.avatarUrl)
     }
 
     private fun decodeClassmate(obj: JSONObject): Classmate = Classmate(
@@ -532,6 +538,21 @@ internal object SnapshotJson {
         name = obj.optString("name"),
         isMine = obj.optBoolean("isMine", false),
         birthday = obj.dateOrNull("birthday"),
+        avatarUrl = obj.stringOrNull("avatarUrl"),
+    )
+
+    private fun encodeClassTeacher(value: ClassTeacher): JSONObject = JSONObject().apply {
+        put("id", value.id)
+        put("name", value.name)
+        put("role", value.role)
+        putNullable("avatarUrl", value.avatarUrl)
+    }
+
+    private fun decodeClassTeacher(obj: JSONObject): ClassTeacher = ClassTeacher(
+        id = obj.optInt("id"),
+        name = obj.optString("name"),
+        role = obj.optString("role"),
+        avatarUrl = obj.stringOrNull("avatarUrl"),
     )
 
     private fun encodeClassMessage(value: ClassMessage): JSONObject = JSONObject().apply {

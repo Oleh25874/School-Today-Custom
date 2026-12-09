@@ -144,6 +144,16 @@ data class Classmate(
     val isMine: Boolean = false,
     /** Дата народження (накопичується з API). */
     val birthday: LocalDate? = null,
+    val avatarUrl: String? = null,
+)
+
+/** Вчитель класу (з API або розкладу). */
+@Immutable
+data class ClassTeacher(
+    val id: Int = 0,
+    val name: String,
+    val role: String = "",
+    val avatarUrl: String? = null,
 )
 
 /** Клас, у якому навчається обрана дитина. */
@@ -152,6 +162,7 @@ data class SchoolClass(
     val id: Int,
     val name: String,
     val pupils: List<Classmate>,
+    val teachers: List<ClassTeacher> = emptyList(),
 )
 
 /** Учаaleч/дитина у списку зв’язаних користувачів. */
@@ -162,6 +173,7 @@ data class RemotePupil(
     val className: String = "",
     /** Дата народження (накопичується з API). */
     val birthday: LocalDate? = null,
+    val avatarUrl: String? = null,
 )
 
 /** Оголошення або новина школи. */
@@ -173,6 +185,7 @@ data class NewsItem(
     val author: String,
     val published: LocalDate?,
     val isNew: Boolean = false,
+    val imageUrls: List<String> = emptyList(),
 )
 
 /** Реакція на повідомлення класної стіни (назва — емодзі або текст). */

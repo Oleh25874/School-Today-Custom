@@ -408,4 +408,12 @@
     <string name="remark_notifications_summary_title">Нові зауваження (%1$d)</string>
     <string name="remark_notifications_summary_line">%1$s: %2$s</string>
     <string name="action_close">Закрити</string>
+    <string name="news_detail_title">Новина</string>
+    <string name="class_section_teachers">Вчителі</string>
+    <string name="class_teachers_subtitle">Вчителі класу</string>
+    <string name="class_teachers_empty">Список вчителів поки порожній.</string>
+    <string name="class_teachers_count">%1$d %2$s</string>
+    <string name="class_teachers_one">вчитель</string>
+    <string name="class_teachers_few">вчителі</string>
+    <string name="class_teachers_many">вчителів</string>
 </resources>

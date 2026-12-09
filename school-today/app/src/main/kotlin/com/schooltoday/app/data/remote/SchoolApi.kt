@@ -7,6 +7,7 @@ import com.schooltoday.app.model.ChatMessage
 import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.ClassReaction
+import com.schooltoday.app.model.ClassTeacher
 import com.schooltoday.app.model.Classmate
 import com.schooltoday.app.model.AttendanceDay
 import com.schooltoday.app.model.DiarySnapshot
@@ -214,7 +215,15 @@ class SchoolApi(
         return SchoolClass(
             id = group.id,
             name = group.name,
-            pupils = group.pupils.map { Classmate(id = it.id, name = it.name) },
+            pupils = group.pupils.map {
+                Classmate(
+                    id = it.id,
+                    name = it.name,
+                    birthday = it.birthday,
+                    avatarUrl = it.avatarUrl,
+                )
+            },
+            teachers = group.teachers,
         )
     }
 
@@ -236,17 +245,52 @@ class SchoolApi(
             val pupils = group.array("PupilList").objects().mapNotNull { pupil ->
                 val id = pupil.int("ID", "Id") ?: return@mapNotNull null
                 if (id == 0) return@mapNotNull null
+                val rawAvatar = pupil.string(
+                    "AvatarUrl", "Avatar", "PhotoUrl", "Photo",
+                    "ImageUrl", "Image", "UserAvatar", "Picture",
+                )?.takeIf { it.isNotBlank() }
                 RemotePupil(
                     id = id,
                     name = pupil.string("FullName", "Name").orEmpty(),
                     className = pupil.string("ClassName") ?: className,
                     birthday = pupil.string("Birthday", "birthday")?.toLocalDateOrNull(),
+                    avatarUrl = rawAvatar?.let(::normalizeImageUrl),
                 )
+            }
+            val teachers = buildList {
+                val teacherArrays = listOf("TeacherList", "Teachers")
+                teacherArrays.forEach { key ->
+                    group.array(key).objects().forEach { teacher ->
+                        val name = teacher.string("FullName", "Name", "TeacherFullName")
+                            ?.trim().orEmpty()
+                        if (name.isBlank()) return@forEach
+                        val rawAvatar = teacher.string(
+                            "AvatarUrl", "Avatar", "PhotoUrl", "Photo",
+                            "ImageUrl", "Image", "UserAvatar", "Picture",
+                        )?.takeIf { it.isNotBlank() }
+                        val role = teacher.string("Subject", "DisciplineName", "Position", "Role")
+                            ?.trim().orEmpty()
+                        add(
+                            ClassTeacher(
+                                id = teacher.int("ID", "Id") ?: 0,
+                                name = name,
+                                role = role,
+                                avatarUrl = rawAvatar?.let(::normalizeImageUrl),
+                            ),
+                        )
+                    }
+                }
+                val headTeacher = group.string("ClassTeacherName", "ClassTeacher", "CuratorName")
+                    ?.trim()?.takeIf { it.isNotBlank() }
+                if (headTeacher != null && none { it.name.equals(headTeacher, ignoreCase = true) }) {
+                    add(ClassTeacher(name = headTeacher))
+                }
             }
             RemotePupilGroup(
                 id = group.int("ClassID", "Id") ?: 0,
                 name = className,
                 pupils = pupils,
+                teachers = teachers,
             )
         }
     }
@@ -344,9 +388,33 @@ class SchoolApi(
         return parseObjectList(body).mapNotNull { item ->
             val id = item.int("Id", "ID") ?: return@mapNotNull null
             val title = item.string("Title").orEmpty().trim()
-            val message = item.string("Message").stripHtml()
-                .ifBlank { item.string("MessageHtml").stripHtml() }
+            val rawHtml = item.string("MessageHtml")?.takeIf { it.isNotBlank() }
+                ?: item.string("Message").orEmpty()
+            val message = rawHtml.htmlToStructuredText()
             if (title.isBlank() && message.isBlank()) return@mapNotNull null
+
+            val imageUrls = buildList {
+                addAll(extractImageUrlsFromHtml(rawHtml))
+                listOf(
+                    "ImageUrl", "PhotoUrl", "Image", "Photo",
+                    "Picture", "Thumbnail", "PreviewImage", "MainImage", "CoverUrl", "FileUrl",
+                ).forEach { key ->
+                    item.string(key)?.takeIf { it.isNotBlank() }?.let(::add)
+                }
+                listOf("Photos", "Images", "Files", "Attachments").forEach { arrayKey ->
+                    val arr = item.array(arrayKey) ?: return@forEach
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i)
+                        if (obj != null) {
+                            obj.string("Url", "Path", "Link", "FileUrl", "PhotoUrl", "ImageUrl", "Src")
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let(::add)
+                        } else {
+                            arr.optString(i).takeIf { it.isNotBlank() && it != "null" }?.let(::add)
+                        }
+                    }
+                }
+            }.map { normalizeImageUrl(it) }.distinct()
 
             NewsItem(
                 id = id,
@@ -355,7 +423,20 @@ class SchoolApi(
                 author = item.string("AuthorName").orEmpty(),
                 published = item.string("CreatedDate", "CreatedDateString").toLocalDateOrNull(),
                 isNew = item.bool("IsNew") == true,
+                imageUrls = imageUrls,
             )
+        }
+    }
+
+    private fun normalizeImageUrl(raw: String): String {
+        val trimmed = raw.trim()
+        return when {
+            trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("https://", ignoreCase = true) ||
+                trimmed.startsWith("data:", ignoreCase = true) -> trimmed
+            trimmed.startsWith("//") -> "https:$trimmed"
+            trimmed.startsWith("/") -> "${ApiClient.BASE_URL}$trimmed"
+            else -> "${ApiClient.BASE_URL}/$trimmed"
         }
     }
 
@@ -1025,6 +1106,7 @@ internal data class RemotePupilGroup(
     val id: Int,
     val name: String,
     val pupils: List<RemotePupil>,
+    val teachers: List<ClassTeacher> = emptyList(),
 )
 
 /** `CalendarType`: 1 — день народження, 2 — новина, 3 — своя зустріч, 4 — зустріч. */
