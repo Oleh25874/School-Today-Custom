@@ -134,13 +134,13 @@ internal object SnapshotJson {
 
     // ===== Розклад =====
 
-    private fun encodeDaySchedule(value: DaySchedule): JSONObject = JSONObject().apply {
+    fun encodeDaySchedule(value: DaySchedule): JSONObject = JSONObject().apply {
         put("date", value.date.toString())
         put("dayOfWeekName", value.dayOfWeekName)
         put("lessons", value.lessons.toJsonArray(::encodeLesson))
     }
 
-    private fun decodeDaySchedule(obj: JSONObject): DaySchedule = DaySchedule(
+    fun decodeDaySchedule(obj: JSONObject): DaySchedule = DaySchedule(
         date = obj.dateOrNull("date") ?: LocalDate.MIN,
         dayOfWeekName = obj.optString("dayOfWeekName"),
         lessons = obj.arrayOrNull("lessons")?.objects()?.map(::decodeLesson).orEmpty(),

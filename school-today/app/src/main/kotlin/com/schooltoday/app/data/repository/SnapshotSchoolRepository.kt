@@ -22,6 +22,7 @@ import com.schooltoday.app.model.ReportsSnapshot
 import com.schooltoday.app.model.RewardsSnapshot
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -94,9 +95,12 @@ class SnapshotSchoolRepository(
             if (!force && attempted.contains(key)) {
                 return@withLock snapshot != null
             }
-            attempted.add(key)
             val success = fetchAndStore(key)
-            if (!success) publishOffline()
+            if (success) {
+                attempted.add(key)
+            } else {
+                publishOffline()
+            }
             success
         }
     }
@@ -129,9 +133,15 @@ class SnapshotSchoolRepository(
 
         (remote as? RefreshableRepository)?.clearMemoryCache()
         val fresh = runCatching { fetchSnapshot() }.getOrNull() ?: return false
-        val stored = runCatching { store.write(key, fresh) }.getOrNull() ?: return false
+        if (!hasAnyData(fresh)) return false
 
-        snapshot = fresh
+        val merged = mergeSnapshots(existing = snapshot, fresh = fresh)
+        val stored = runCatching { store.write(key, merged) }.getOrNull() ?: return false
+        merged.weekStart?.let { ws ->
+            merged.schedule?.let { store.writeWeek(key, ws, it) }
+        }
+
+        snapshot = merged
         loadedKey = key
         savedAt = stored.savedAt
         _status.value = SnapshotStatus(isOffline = false, hasData = true, savedAt = stored.savedAt)
@@ -147,32 +157,97 @@ class SnapshotSchoolRepository(
         )
     }
 
+    private fun hasAnyData(s: SchoolSnapshot): Boolean =
+        s.profile != null ||
+            s.schedule != null ||
+            s.diary != null ||
+            s.homeworks != null ||
+            s.reports != null ||
+            s.evaluations != null ||
+            s.attendance != null ||
+            s.rewards != null ||
+            s.calendarEvents != null ||
+            s.news != null ||
+            s.schoolClassLoaded ||
+            s.classMessages != null ||
+            s.chatList != null ||
+            s.connectUsers != null ||
+            s.parentNotifications != null
+
+    private fun mergeSnapshots(existing: SchoolSnapshot?, fresh: SchoolSnapshot): SchoolSnapshot {
+        if (existing == null) return fresh
+        val preservedSchedule = if (fresh.schedule != null) {
+            fresh.schedule
+        } else if (existing.weekStart == fresh.weekStart) {
+            existing.schedule
+        } else {
+            null
+        }
+        return SchoolSnapshot(
+            weekStart = fresh.weekStart,
+            profile = fresh.profile ?: existing.profile,
+            schedule = preservedSchedule,
+            diary = fresh.diary ?: existing.diary,
+            homeworks = fresh.homeworks ?: existing.homeworks,
+            reports = fresh.reports ?: existing.reports,
+            evaluations = fresh.evaluations ?: existing.evaluations,
+            attendance = fresh.attendance ?: existing.attendance,
+            rewards = fresh.rewards ?: existing.rewards,
+            calendarEvents = fresh.calendarEvents ?: existing.calendarEvents,
+            news = fresh.news ?: existing.news,
+            schoolClassLoaded = fresh.schoolClassLoaded || existing.schoolClassLoaded,
+            schoolClass = if (fresh.schoolClassLoaded) fresh.schoolClass else existing.schoolClass,
+            classMessages = fresh.classMessages ?: existing.classMessages,
+            chatList = fresh.chatList ?: existing.chatList,
+            connectUsers = fresh.connectUsers ?: existing.connectUsers,
+            parentNotifications = fresh.parentNotifications ?: existing.parentNotifications,
+        )
+    }
+
+    private suspend fun <T> safeFetch(block: suspend () -> T): T? =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
+
     private suspend fun fetchSnapshot(): SchoolSnapshot = coroutineScope {
         val weekStart = LocalDate.now()
             .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
         // Для Насті існує лише розклад — решта методів у її репозиторії не підтримується.
         if (scope == Scope.Nastya) {
-            val schedule = remote.weekScheduleFor(weekStart)
+            val schedule = safeFetch { remote.weekScheduleFor(weekStart) }
             return@coroutineScope SchoolSnapshot(weekStart = weekStart, schedule = schedule)
         }
 
-        val profile = async { remote.profile() }
-        val schedule = async { remote.weekScheduleFor(weekStart) }
-        val diary = async { remote.diaries() }
-        val homeworks = async { remote.homeworks() }
-        val reports = async { remote.reports() }
-        // Табелі не критичні для знімка: помилка ендпоінта не ламає інші секції.
-        val evaluations = async { runCatching { remote.evaluations() }.getOrNull() }
-        val attendance = async { remote.attendance() }
-        val rewards = async { remote.rewards() }
-        val calendarEvents = async { remote.calendarEvents() }
-        val news = async { remote.news(3) }
-        val schoolClass = async { remote.schoolClass() }
-        val classMessages = async { remote.classMessages() }
-        val chatList = async { remote.chatList() }
-        val connectUsers = async { remote.connectUsers() }
-        val parentNotifications = async { remote.parentNotifications() }
+        val profile = async { safeFetch { remote.profile() } }
+        val schedule = async { safeFetch { remote.weekScheduleFor(weekStart) } }
+        val diary = async { safeFetch { remote.diaries() } }
+        val homeworks = async { safeFetch { remote.homeworks() } }
+        val reports = async { safeFetch { remote.reports() } }
+        val evaluations = async { safeFetch { remote.evaluations() } }
+        val attendance = async { safeFetch { remote.attendance() } }
+        val rewards = async { safeFetch { remote.rewards() } }
+        val calendarEvents = async { safeFetch { remote.calendarEvents() } }
+        val news = async { safeFetch { remote.news(3) } }
+        val schoolClassDeferred = async {
+            try {
+                true to remote.schoolClass()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                false to null
+            }
+        }
+        val classMessages = async { safeFetch { remote.classMessages() } }
+        val chatList = async { safeFetch { remote.chatList() } }
+        val connectUsers = async { safeFetch { remote.connectUsers() } }
+        val parentNotifications = async { safeFetch { remote.parentNotifications() } }
+
+        val (classLoaded, schoolClassValue) = schoolClassDeferred.await()
 
         SchoolSnapshot(
             weekStart = weekStart,
@@ -186,8 +261,8 @@ class SnapshotSchoolRepository(
             rewards = rewards.await(),
             calendarEvents = calendarEvents.await(),
             news = news.await(),
-            schoolClassLoaded = true,
-            schoolClass = schoolClass.await(),
+            schoolClassLoaded = classLoaded,
+            schoolClass = schoolClassValue,
             classMessages = classMessages.await(),
             chatList = chatList.await(),
             connectUsers = connectUsers.await(),
@@ -204,12 +279,36 @@ class SnapshotSchoolRepository(
         return if (loadedKey == key) snapshot else null
     }
 
+    @Synchronized
+    private fun updateSnapshotSection(transform: (SchoolSnapshot) -> SchoolSnapshot) {
+        val key = sessionKey() ?: return
+        ensureLoaded(key)
+        val base = snapshot ?: SchoolSnapshot(weekStart = currentMonday())
+        val updated = transform(base)
+        val stored = runCatching { store.write(key, updated) }.getOrNull()
+        snapshot = updated
+        loadedKey = key
+        if (stored != null) {
+            savedAt = stored.savedAt
+            _status.value = SnapshotStatus(isOffline = !network.isOnline(), hasData = true, savedAt = stored.savedAt)
+        }
+    }
+
+    private suspend inline fun <T> fetchAndCache(
+        crossinline merge: (SchoolSnapshot, T) -> SchoolSnapshot,
+        crossinline remoteFetch: suspend () -> T,
+    ): T {
+        val result = remoteFetch()
+        updateSnapshotSection { base -> merge(base, result) }
+        return result
+    }
+
     // ===== Профіль =====
 
     override suspend fun profile(): UserProfile {
         val data = currentSnapshot()
         if (data?.profile != null) return data.profile
-        return remote.profile()
+        return fetchAndCache({ s, v -> s.copy(profile = v) }) { remote.profile() }
     }
 
     // ===== Розклад =====
@@ -219,7 +318,28 @@ class SnapshotSchoolRepository(
     override suspend fun weekScheduleFor(weekStart: LocalDate): List<DaySchedule> {
         val data = currentSnapshot()
         if (data?.weekStart == weekStart && data.schedule != null) return data.schedule
-        return remote.weekScheduleFor(weekStart)
+
+        val key = sessionKey()
+        if (!network.isOnline() && key != null) {
+            store.readWeek(key, weekStart)?.let { return it }
+        }
+
+        return try {
+            val days = remote.weekScheduleFor(weekStart)
+            if (key != null) {
+                store.writeWeek(key, weekStart, days)
+                if (weekStart == currentMonday()) {
+                    updateSnapshotSection { it.copy(weekStart = weekStart, schedule = days) }
+                }
+            }
+            days
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            val fallback = key?.let { store.readWeek(it, weekStart) }
+                ?: if (data?.weekStart == weekStart) data.schedule else null
+            fallback ?: throw e
+        }
     }
 
     override suspend fun daybook(pupilId: Int, date: LocalDate): List<Lesson> {
@@ -232,7 +352,7 @@ class SnapshotSchoolRepository(
     override suspend fun calendarEvents(): List<CalendarEvent> {
         val data = currentSnapshot()
         if (data?.calendarEvents != null) return data.calendarEvents
-        return remote.calendarEvents()
+        return fetchAndCache({ s, v -> s.copy(calendarEvents = v) }) { remote.calendarEvents() }
     }
 
     // ===== Оцінки / щоденник =====
@@ -240,38 +360,38 @@ class SnapshotSchoolRepository(
     override suspend fun diaries(): DiarySnapshot {
         val data = currentSnapshot()
         if (data?.diary != null) return data.diary
-        return remote.diaries()
+        return fetchAndCache({ s, v -> s.copy(diary = v) }) { remote.diaries() }
     }
 
     override suspend fun homeworks(): List<HomeworkItem> {
         val data = currentSnapshot()
         if (data?.homeworks != null) return data.homeworks
-        return remote.homeworks()
+        return fetchAndCache({ s, v -> s.copy(homeworks = v) }) { remote.homeworks() }
     }
 
     override suspend fun reports(): ReportsSnapshot {
         val data = currentSnapshot()
         if (data?.reports != null) return data.reports
-        return remote.reports()
+        return fetchAndCache({ s, v -> s.copy(reports = v) }) { remote.reports() }
     }
 
     /** Архів табелів — зі знімка, щоб відкривався й без інтернету. */
     override suspend fun evaluations(): EvaluationSnapshot {
         val data = currentSnapshot()
         if (data?.evaluations != null) return data.evaluations
-        return remote.evaluations()
+        return fetchAndCache({ s, v -> s.copy(evaluations = v) }) { remote.evaluations() }
     }
 
     override suspend fun attendance(): AttendanceSnapshot {
         val data = currentSnapshot()
         if (data?.attendance != null) return data.attendance
-        return remote.attendance()
+        return fetchAndCache({ s, v -> s.copy(attendance = v) }) { remote.attendance() }
     }
 
     override suspend fun rewards(): RewardsSnapshot {
         val data = currentSnapshot()
         if (data?.rewards != null) return data.rewards
-        return remote.rewards()
+        return fetchAndCache({ s, v -> s.copy(rewards = v) }) { remote.rewards() }
     }
 
     // ===== Новини / клас / чат / діти =====
@@ -279,37 +399,41 @@ class SnapshotSchoolRepository(
     override suspend fun news(limit: Int): List<NewsItem> {
         val data = currentSnapshot()
         if (data?.news != null) return data.news.take(limit)
-        return remote.news(limit)
+        return fetchAndCache({ s, v -> s.copy(news = v) }) { remote.news(limit) }.take(limit)
     }
 
     override suspend fun schoolClass(): SchoolClass? {
         val data = currentSnapshot()
         if (data?.schoolClassLoaded == true) return data.schoolClass
-        return remote.schoolClass()
+        return fetchAndCache({ s, v -> s.copy(schoolClassLoaded = true, schoolClass = v) }) {
+            remote.schoolClass()
+        }
     }
 
     override suspend fun classMessages(): List<ClassMessage> {
         val data = currentSnapshot()
         if (data?.classMessages != null) return data.classMessages
-        return remote.classMessages()
+        return fetchAndCache({ s, v -> s.copy(classMessages = v) }) { remote.classMessages() }
     }
 
     override suspend fun chatList(): List<ChatSummary> {
         val data = currentSnapshot()
         if (data?.chatList != null) return data.chatList
-        return remote.chatList()
+        return fetchAndCache({ s, v -> s.copy(chatList = v) }) { remote.chatList() }
     }
 
     override suspend fun connectUsers(): List<RemotePupil> {
         val data = currentSnapshot()
         if (data?.connectUsers != null) return data.connectUsers
-        return remote.connectUsers()
+        return fetchAndCache({ s, v -> s.copy(connectUsers = v) }) { remote.connectUsers() }
     }
 
     override suspend fun parentNotifications(): List<String> {
         val data = currentSnapshot()
         if (data?.parentNotifications != null) return data.parentNotifications
-        return remote.parentNotifications()
+        return fetchAndCache({ s, v -> s.copy(parentNotifications = v) }) {
+            remote.parentNotifications()
+        }
     }
 
     // ===== Дії (не кешуються, завжди йдуть у мережу) =====

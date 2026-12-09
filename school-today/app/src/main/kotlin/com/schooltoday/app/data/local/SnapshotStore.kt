@@ -1,6 +1,8 @@
 package com.schooltoday.app.data.local
 
 import android.content.Context
+import com.schooltoday.app.model.DaySchedule
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -9,6 +11,7 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.time.LocalDate
 
 /**
  * Сховище єдиного активного знімка на сесію.
@@ -62,7 +65,47 @@ class SnapshotStore(context: Context) {
 
     fun clear(key: String) {
         runCatching { fileFor(key).delete() }
+        val prefix = "school_week_${sha1(key)}_"
+        runCatching {
+            dir.listFiles()?.forEach { file ->
+                if (file.name.startsWith(prefix)) file.delete()
+            }
+        }
     }
+
+    fun readWeek(key: String, weekStart: LocalDate): List<DaySchedule>? {
+        val file = weekFileFor(key, weekStart)
+        if (!file.exists()) return null
+        return runCatching {
+            val array = JSONArray(file.readText())
+            (0 until array.length()).mapNotNull { index ->
+                array.optJSONObject(index)?.let(SnapshotJson::decodeDaySchedule)
+            }
+        }.getOrNull()
+    }
+
+    fun writeWeek(key: String, weekStart: LocalDate, days: List<DaySchedule>) {
+        runCatching {
+            val array = JSONArray().apply {
+                days.forEach { put(SnapshotJson.encodeDaySchedule(it)) }
+            }
+            val target = weekFileFor(key, weekStart)
+            val temp = File.createTempFile("week", ".tmp", dir)
+            try {
+                FileOutputStream(temp).use { output ->
+                    output.write(array.toString().toByteArray(Charsets.UTF_8))
+                    output.flush()
+                    output.fd.sync()
+                }
+                moveAtomically(temp, target)
+            } finally {
+                temp.delete()
+            }
+        }
+    }
+
+    private fun weekFileFor(key: String, weekStart: LocalDate): File =
+        File(dir, "school_week_${sha1(key)}_${weekStart}.json")
 
     private fun moveAtomically(source: File, target: File) {
         try {
