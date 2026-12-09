@@ -131,23 +131,28 @@ fun designSpecOf(
         AppDesignSpec(
             style = AppDesignStyle.LIQUID_GLASS,
             isDark = true,
-            backgroundColor = Color(0xFF070B14),
-            surfaceColor = Color(0xFF131B2E).copy(alpha = 0.58f),
-            surfaceNestedColor = Color(0xFF1B253E).copy(alpha = 0.52f),
+            backgroundColor = Color(0xFF0A0D14),
+            surfaceColor = Color(0xFF141821).copy(alpha = 0.56f),
+            surfaceNestedColor = Color(0xFF1E2433).copy(alpha = 0.48f),
             textPrimary = Color(0xFFF1F5F9),
             textSecondary = Color(0xFF94A3B8),
             accentColor = Color(0xFF38BDF8),
             borderWidth = 1.dp,
-            borderColor = Color.White.copy(alpha = 0.16f),
-            borderBrush = Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.05f)),
+            borderColor = Color.White.copy(alpha = 0.18f),
+            borderBrush = Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.42f),
+                    Color.White.copy(alpha = 0.14f),
+                    Color.White.copy(alpha = 0.04f),
+                    Color.White.copy(alpha = 0.18f),
+                ),
             ),
             cardRadius = 22.dp,
             controlRadius = 14.dp,
             badgeRadius = 10.dp,
             ambientGlowColors = listOf(
-                Color(0xFF162B56).copy(alpha = 0.50f),
-                Color(0xFF1E1B4B).copy(alpha = 0.50f),
+                Color(0xFF1A3668).copy(alpha = 0.58f),
+                Color(0xFF281E5D).copy(alpha = 0.52f),
             ),
             floatingNavBar = true,
         )
@@ -155,23 +160,28 @@ fun designSpecOf(
         AppDesignSpec(
             style = AppDesignStyle.LIQUID_GLASS,
             isDark = false,
-            backgroundColor = Color(0xFFEEF3FA),
-            surfaceColor = Color.White.copy(alpha = 0.68f),
-            surfaceNestedColor = Color.White.copy(alpha = 0.46f),
+            backgroundColor = Color(0xFFEAF0F8),
+            surfaceColor = Color.White.copy(alpha = 0.62f),
+            surfaceNestedColor = Color.White.copy(alpha = 0.42f),
             textPrimary = Color(0xFF0F172A),
             textSecondary = Color(0xFF475569),
             accentColor = Color(0xFF0284C7),
             borderWidth = 1.dp,
-            borderColor = Color.White.copy(alpha = 0.55f),
-            borderBrush = Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.85f), Color.White.copy(alpha = 0.18f)),
+            borderColor = Color.White.copy(alpha = 0.65f),
+            borderBrush = Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.95f),
+                    Color.White.copy(alpha = 0.45f),
+                    Color.White.copy(alpha = 0.18f),
+                    Color.White.copy(alpha = 0.65f),
+                ),
             ),
             cardRadius = 22.dp,
             controlRadius = 14.dp,
             badgeRadius = 10.dp,
             ambientGlowColors = listOf(
-                Color(0xFFBFD7FF).copy(alpha = 0.45f),
-                Color(0xFFD8CCFF).copy(alpha = 0.45f),
+                Color(0xFFB3D1FF).copy(alpha = 0.52f),
+                Color(0xFFD5C6FF).copy(alpha = 0.48f),
             ),
             floatingNavBar = true,
         )

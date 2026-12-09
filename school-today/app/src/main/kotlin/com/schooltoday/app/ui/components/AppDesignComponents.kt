@@ -23,12 +23,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.schooltoday.app.ui.theme.AppDesignStyle
 import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 
@@ -54,7 +56,11 @@ fun AppScaffold(
         if (spec.ambientGlowColors.isNotEmpty()) {
             val c1 = spec.ambientGlowColors[0]
             val c2 = spec.ambientGlowColors.getOrElse(1) { c1 }
-            Canvas(modifier = Modifier.fillMaxSize()) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blur(56.dp),
+            ) {
                 val r1 = size.width * 0.75f
                 val r2 = size.width * 0.65f
                 drawCircle(
@@ -115,7 +121,8 @@ fun AppCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val spec = LocalAppDesignSpec.current
-    val shape = RoundedCornerShape(radius ?: spec.cardRadius)
+    val cardRadius = radius ?: spec.cardRadius
+    val shape = RoundedCornerShape(cardRadius)
     val bg = containerColor ?: if (useNestedSurface) spec.surfaceNestedColor else spec.surfaceColor
 
     val borderMod = when {
@@ -136,6 +143,11 @@ fun AppCard(
         shape = shape,
         modifier = modifier
             .clip(shape)
+            .liquidGlassSurface(
+                enabled = spec.style == AppDesignStyle.LIQUID_GLASS,
+                cornerRadius = cardRadius,
+                isDark = spec.isDark,
+            )
             .then(borderMod)
             .then(clickMod),
     ) {
@@ -175,6 +187,11 @@ fun AppNavigationBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(capsuleShape)
+                    .liquidGlassSurface(
+                        enabled = true,
+                        cornerRadius = 28.dp,
+                        isDark = spec.isDark,
+                    )
                     .then(borderMod),
             ) {
                 Row(
