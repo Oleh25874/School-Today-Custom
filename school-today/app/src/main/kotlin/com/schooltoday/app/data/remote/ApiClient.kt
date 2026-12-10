@@ -29,7 +29,7 @@ class ApiClient(
 ) {
 
     /** Колбек на 401 Unauthorized — викликається для автоматичного повторного входу. */
-    var onUnauthorized: (() -> Unit)? = null
+    var onUnauthorized: (suspend () -> Unit)? = null
 
     /**
      * Виконує запит і повертає тіло відповіді.
@@ -68,6 +68,7 @@ class ApiClient(
         path: String,
         params: Map<String, String?>,
         body: String?,
+        allowRetry: Boolean = true,
     ): String? = withContext(Dispatchers.IO) {
         val url = buildUrl(path, params)
 
@@ -75,9 +76,12 @@ class ApiClient(
             request(method, url, body)
         } catch (error: DataException) {
             // Якщо 401 — пробуємо автоматичний повторний вхід і повторюємо запит один раз.
-            if (error.error == DataError.Unauthorized) {
-                onUnauthorized?.invoke()
-                return@withContext execute(method, path, params, body)
+            if (error.error == DataError.Unauthorized && allowRetry) {
+                val handler = onUnauthorized
+                if (handler != null) {
+                    runCatching { handler.invoke() }
+                    return@withContext execute(method, path, params, body, allowRetry = false)
+                }
             }
             throw error
         }

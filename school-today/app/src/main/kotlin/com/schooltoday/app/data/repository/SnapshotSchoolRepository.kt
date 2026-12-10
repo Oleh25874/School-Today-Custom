@@ -25,6 +25,7 @@ import com.schooltoday.app.model.UserProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -132,7 +133,10 @@ class SnapshotSchoolRepository(
         if (!network.isOnline()) return false
 
         (remote as? RefreshableRepository)?.clearMemoryCache()
-        val fresh = runCatching { fetchSnapshot() }.getOrNull() ?: return false
+        val timeoutMs = if (snapshot != null) 12_000L else 20_000L
+        val fresh = withTimeoutOrNull(timeoutMs) {
+            runCatching { fetchSnapshot() }.getOrNull()
+        } ?: return false
         if (!hasAnyData(fresh)) return false
 
         val merged = mergeSnapshots(existing = snapshot, fresh = fresh)
@@ -275,6 +279,10 @@ class SnapshotSchoolRepository(
         startupGate()
         val key = sessionKey() ?: throw DataException(DataError.Unauthorized)
         ensureLoaded(key)
+        // Якщо знімок уже є на диску, а синхронізація вже триває — не блокуємо інші екрани.
+        if (snapshot != null && syncMutex.isLocked) {
+            return snapshot
+        }
         sync()
         return if (loadedKey == key) snapshot else null
     }
@@ -298,6 +306,10 @@ class SnapshotSchoolRepository(
         crossinline merge: (SchoolSnapshot, T) -> SchoolSnapshot,
         crossinline remoteFetch: suspend () -> T,
     ): T {
+        if (!network.isOnline()) {
+            publishOffline()
+            throw DataException(DataError.Network)
+        }
         val result = remoteFetch()
         updateSnapshotSection { base -> merge(base, result) }
         return result
@@ -346,6 +358,17 @@ class SnapshotSchoolRepository(
         val data = currentSnapshot()
         val cachedDay = data?.schedule?.firstOrNull { it.date == date }
         if (cachedDay != null) return cachedDay.lessons
+
+        val key = sessionKey()
+        if (key != null) {
+            val weekStart = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            store.readWeek(key, weekStart)?.firstOrNull { it.date == date }?.let { day ->
+                return day.lessons
+            }
+        }
+        if (!network.isOnline()) {
+            publishOffline()
+        }
         return remote.daybook(pupilId, date)
     }
 
@@ -436,10 +459,36 @@ class SnapshotSchoolRepository(
         }
     }
 
-    // ===== Дії (не кешуються, завжди йдуть у мережу) =====
+    // ===== Повідомлення чатів (кешуються локально) =====
 
-    override suspend fun chatMessages(chatId: Int): List<ChatMessage> =
-        remote.chatMessages(chatId)
+    override suspend fun chatMessages(chatId: Int): List<ChatMessage> {
+        val key = sessionKey()
+        if (!network.isOnline() && key != null) {
+            store.readChatMessages(key, chatId)?.let {
+                publishOffline()
+                return it
+            }
+            publishOffline()
+            throw DataException(DataError.Network)
+        }
+        return try {
+            val fresh = remote.chatMessages(chatId)
+            if (key != null) {
+                store.writeChatMessages(key, chatId, fresh)
+            }
+            fresh
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            val fallback = key?.let { store.readChatMessages(it, chatId) }
+            if (fallback != null) {
+                publishOffline()
+                fallback
+            } else {
+                throw e
+            }
+        }
+    }
 
     override suspend fun sendChatMessage(chatId: Int, text: String, replyToId: Int?): Int =
         remote.sendChatMessage(chatId, text, replyToId)

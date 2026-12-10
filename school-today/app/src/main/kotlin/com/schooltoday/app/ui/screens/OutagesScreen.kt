@@ -1,6 +1,7 @@
 package com.schooltoday.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,7 +59,9 @@ import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.theme.LocalAppDesignSpec
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -590,6 +593,12 @@ private fun HourlyTimelineBar(
     schedule: DayOutageSchedule,
     highlightCurrentHour: Boolean,
 ) {
+    val currentMinuteFraction = if (highlightCurrentHour) {
+        val now = LocalTime.now(OutageRepository.KYIV_ZONE)
+        ((now.hour * 60 + now.minute) / 1440f).coerceIn(0f, 1f)
+    } else {
+        null
+    }
     val currentSlot = if (highlightCurrentHour) {
         val now = LocalTime.now(OutageRepository.KYIV_ZONE)
         now.hour * 2 + (now.minute / 30)
@@ -610,37 +619,65 @@ private fun HourlyTimelineBar(
     }
 
     val spec = LocalAppDesignSpec.current
-    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(24.dp)
-                .clip(RoundedCornerShape(spec.badgeRadius)),
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            slots.forEachIndexed { idx, slotState ->
-                val color = slotStateColor(slotState)
-                val alpha = if (idx == currentSlot) 1f else 0.78f
-                Box(
+    val markerColor = MaterialTheme.colorScheme.onSurface
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (currentMinuteFraction != null) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp),
+            ) {
+                val x = size.width * currentMinuteFraction
+                val halfWidth = 4.5.dp.toPx()
+                val heightPx = size.height
+                val arrow = Path().apply {
+                    moveTo(x - halfWidth, 0f)
+                    lineTo(x + halfWidth, 0f)
+                    lineTo(x, heightPx)
+                    close()
+                }
+                drawPath(path = arrow, color = markerColor)
+            }
+        }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(24.dp)
+                    .clip(RoundedCornerShape(spec.badgeRadius)),
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                slots.forEachIndexed { idx, slotState ->
+                    val color = slotStateColor(slotState)
+                    val alpha = if (idx == currentSlot) 1f else 0.78f
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(24.dp)
+                            .background(color.copy(alpha = alpha)),
+                    )
+                }
+            }
+            if (currentMinuteFraction != null) {
+                Canvas(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(24.dp)
-                        .background(color.copy(alpha = alpha)),
+                        .fillMaxWidth()
+                        .height(24.dp),
                 ) {
-                    if (idx == currentSlot) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .background(MaterialTheme.colorScheme.onSurface),
-                        )
-                    }
+                    val x = (size.width * currentMinuteFraction).coerceIn(1.dp.toPx(), size.width - 1.dp.toPx())
+                    drawLine(
+                        color = markerColor,
+                        start = Offset(x, 0f),
+                        end = Offset(x, size.height),
+                        strokeWidth = 2.dp.toPx(),
+                    )
                 }
             }
         }
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             listOf("00", "06", "12", "18", "24").forEach { hour ->

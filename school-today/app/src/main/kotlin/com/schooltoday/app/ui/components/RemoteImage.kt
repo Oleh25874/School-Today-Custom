@@ -25,19 +25,43 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.schooltoday.app.data.local.CookieJar
 import com.schooltoday.app.data.remote.ApiClient
-import com.schooltoday.app.data.remote.ApiDiagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 private object RemoteImageCache {
-    private val cache = LruCache<String, ImageBitmap>(32)
+    private val cache = LruCache<String, ImageBitmap>(48)
 
     fun get(url: String): ImageBitmap? = cache.get(url)
 
     fun put(url: String, bitmap: ImageBitmap) {
         cache.put(url, bitmap)
+    }
+
+    fun readDisk(context: Context, url: String): ImageBitmap? {
+        val file = diskFile(context, url)
+        if (!file.exists()) return null
+        return runCatching {
+            BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+        }.getOrNull()
+    }
+
+    fun writeDisk(context: Context, url: String, bytes: ByteArray) {
+        runCatching {
+            val file = diskFile(context, url)
+            file.parentFile?.mkdirs()
+            file.writeBytes(bytes)
+        }
+    }
+
+    private fun diskFile(context: Context, url: String): File {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(url.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        return File(File(context.cacheDir, "remote_images"), digest)
     }
 }
 
@@ -102,6 +126,8 @@ private suspend fun loadBitmap(context: Context, url: String): ImageBitmap? =
                 return@runCatching BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
             }
 
+            RemoteImageCache.readDisk(context, url)?.let { return@runCatching it }
+
             val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 10_000
                 readTimeout = 15_000
@@ -116,18 +142,16 @@ private suspend fun loadBitmap(context: Context, url: String): ImageBitmap? =
             try {
                 val code = connection.responseCode
                 if (code !in 200..299) {
-                    ApiDiagnostics.recordImageAttempt(url, "HTTP_$code")
                     return@runCatching null
                 }
-                connection.inputStream.use { stream ->
-                    val decoded = BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                    ApiDiagnostics.recordImageAttempt(url, if (decoded != null) "OK($code)" else "DECODE_NULL($code)")
-                    decoded
+                val bytes = connection.inputStream.use { it.readBytes() }
+                val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                if (decoded != null) {
+                    RemoteImageCache.writeDisk(context, url, bytes)
                 }
+                decoded
             } finally {
                 connection.disconnect()
             }
-        }.onFailure {
-            ApiDiagnostics.recordImageAttempt(url, "ERR(${it.javaClass.simpleName})")
         }.getOrNull()
     }

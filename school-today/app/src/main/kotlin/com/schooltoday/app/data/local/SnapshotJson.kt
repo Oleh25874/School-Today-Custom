@@ -4,6 +4,7 @@ import com.schooltoday.app.model.AttendanceDay
 import com.schooltoday.app.model.AttendanceSnapshot
 import com.schooltoday.app.model.CalendarEvent
 import com.schooltoday.app.model.CalendarEventType
+import com.schooltoday.app.model.ChatMessage
 import com.schooltoday.app.model.ChatSummary
 import com.schooltoday.app.model.ChildInfo
 import com.schooltoday.app.model.ClassMessage
@@ -608,6 +609,34 @@ internal object SnapshotJson {
         unreadCount = obj.optInt("unreadCount"),
         isGroup = obj.optBoolean("isGroup", false),
         participants = obj.optInt("participants", 1),
+    )
+
+    fun encodeChatMessage(value: ChatMessage): JSONObject = JSONObject().apply {
+        put("id", value.id)
+        put("author", value.author)
+        put("text", value.text)
+        putNullable("created", value.created?.toString())
+        put("isReceived", value.isReceived)
+        put("isRemoved", value.isRemoved)
+        put("isPinned", value.isPinned)
+        put("attachments", value.attachments)
+        put("isVoice", value.isVoice)
+        putNullable("replyText", value.replyText)
+        putNullable("replyAuthor", value.replyAuthor)
+    }
+
+    fun decodeChatMessage(obj: JSONObject): ChatMessage = ChatMessage(
+        id = obj.optInt("id"),
+        author = obj.optString("author"),
+        text = obj.optString("text"),
+        created = obj.dateTimeOrNull("created"),
+        isReceived = obj.optBoolean("isReceived", true),
+        isRemoved = obj.optBoolean("isRemoved", false),
+        isPinned = obj.optBoolean("isPinned", false),
+        attachments = obj.optInt("attachments"),
+        isVoice = obj.optBoolean("isVoice", false),
+        replyText = obj.stringOrNull("replyText"),
+        replyAuthor = obj.stringOrNull("replyAuthor"),
     )
 
     private fun encodeRemotePupil(value: RemotePupil): JSONObject = JSONObject().apply {

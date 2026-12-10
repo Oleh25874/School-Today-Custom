@@ -148,18 +148,33 @@ internal fun String?.toLocalDateTimeOrNull(): LocalDateTime? {
             }
 }
 
-private fun String.decodeHtmlEntities(): String = this
-    .replace("&nbsp;", " ")
-    .replace("&amp;", "&")
-    .replace("&quot;", "\"")
-    .replace("&#39;", "'")
-    .replace("&apos;", "'")
-    .replace("&laquo;", "«")
-    .replace("&raquo;", "»")
-    .replace("&mdash;", "—")
-    .replace("&ndash;", "–")
-    .replace("&lt;", "<")
-    .replace("&gt;", ">")
+private val HEX_HTML_ENTITY_REGEX = Regex("&#x([0-9a-fA-F]+);")
+private val DEC_HTML_ENTITY_REGEX = Regex("&#(\\d+);")
+
+private fun String.decodeHtmlEntities(): String {
+    val named = this
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&laquo;", "«")
+        .replace("&raquo;", "»")
+        .replace("&mdash;", "—")
+        .replace("&ndash;", "–")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+    val withHex = HEX_HTML_ENTITY_REGEX.replace(named) { match ->
+        match.groupValues[1].toIntOrNull(16)?.let { code ->
+            String(Character.toChars(code))
+        } ?: match.value
+    }
+    return DEC_HTML_ENTITY_REGEX.replace(withHex) { match ->
+        match.groupValues[1].toIntOrNull()?.let { code ->
+            String(Character.toChars(code))
+        } ?: match.value
+    }
+}
 
 /** Новинні тексти приходять HTML-ом; теги й entity прибираємо для звичайного тексту. */
 internal fun String?.stripHtml(): String = this.orEmpty()

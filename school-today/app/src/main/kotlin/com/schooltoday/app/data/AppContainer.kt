@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Ручний DI-контейнер: один екземпляр на застосунок.
@@ -195,17 +197,19 @@ class AppContainer(context: Context) {
             startupGate = { startupGate.await() },
         )
 
-        // Основний акаунт: автологін при 401
+        // Основний акаунт: автологін при 401 (через Mutex, щоб паралельні запити не дублювали restore)
+        val restoreMutex = Mutex()
         api.onUnauthorized = {
-            appScope.launch {
+            restoreMutex.withLock {
                 auth.restore()
             }
         }
         refreshRepository()
 
         // Акаунт Насті: автологін при 401
+        val nastyaRestoreMutex = Mutex()
         nastyaApi.onUnauthorized = {
-            appScope.launch {
+            nastyaRestoreMutex.withLock {
                 nastyaAuth.restore()
             }
         }
