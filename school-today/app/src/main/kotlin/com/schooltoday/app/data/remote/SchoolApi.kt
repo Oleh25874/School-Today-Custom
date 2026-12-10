@@ -1166,12 +1166,16 @@ class SchoolApi(
      * до нього: «здати на урок» — це завдання, видане на попередньому уроці
      * того самого предмета, тож без погляду в минуле картка була б порожня.
      */
-    suspend fun homework(pupilId: Int, weekStart: LocalDate): List<HomeworkItem> = coroutineScope {
+    suspend fun homework(
+        pupilId: Int,
+        weekStart: LocalDate,
+        loadDay: suspend (LocalDate) -> List<Lesson> = { date -> daybook(pupilId, date) },
+    ): List<HomeworkItem> = coroutineScope {
         val lookbackStart = weekStart.minusDays(HOMEWORK_LOOKBACK_DAYS)
         val dates = (0..(HOMEWORK_LOOKBACK_DAYS + 6)).map { lookbackStart.plusDays(it.toLong()) }
         val lessonsByDate = dates
             .map { date ->
-                async { date to runCatching { daybook(pupilId, date) }.getOrDefault(emptyList()) }
+                async { date to runCatching { loadDay(date) }.getOrDefault(emptyList()) }
             }
             .awaitAll()
 

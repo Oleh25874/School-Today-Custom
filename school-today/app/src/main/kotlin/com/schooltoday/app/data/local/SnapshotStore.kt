@@ -55,7 +55,6 @@ class SnapshotStore(context: Context) {
             FileOutputStream(temp).use { output ->
                 output.write(body.toByteArray(Charsets.UTF_8))
                 output.flush()
-                output.fd.sync()
             }
             moveAtomically(temp, target)
         } finally {
@@ -96,7 +95,6 @@ class SnapshotStore(context: Context) {
                 FileOutputStream(temp).use { output ->
                     output.write(array.toString().toByteArray(Charsets.UTF_8))
                     output.flush()
-                    output.fd.sync()
                 }
                 moveAtomically(temp, target)
             } finally {
@@ -130,7 +128,6 @@ class SnapshotStore(context: Context) {
                 FileOutputStream(temp).use { output ->
                     output.write(array.toString().toByteArray(Charsets.UTF_8))
                     output.flush()
-                    output.fd.sync()
                 }
                 moveAtomically(temp, target)
             } finally {

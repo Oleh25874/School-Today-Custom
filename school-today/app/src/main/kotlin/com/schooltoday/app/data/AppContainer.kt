@@ -215,8 +215,8 @@ class AppContainer(context: Context) {
         }
         refreshNastyaRepository()
 
-        // Єдина стартова підготовка: відновити cookie-сесії, потім один раз
-        // оновити обидва знімки. Екрани чекають на startupGate.
+        // Єдина стартова підготовка: відновити cookie-сесії, одразу відкрити startupGate
+        // (щоб екрани з кешем не чекали на мережу), а потім паралельно оновити знімки.
         appScope.launch {
             try {
                 auth.restore()
@@ -225,13 +225,14 @@ class AppContainer(context: Context) {
                 }
                 refreshRepository()
                 refreshNastyaRepository()
-
-                if (auth.session.value != null) cachedRemote.sync()
-                if (secondScheduleStore.config.value.enabled && nastyaAuth.session.value != null) {
-                    cachedNastyaRemote.sync()
-                }
             } finally {
                 startupGate.complete(Unit)
+            }
+            if (auth.session.value != null) {
+                launch { cachedRemote.sync() }
+            }
+            if (secondScheduleStore.config.value.enabled && nastyaAuth.session.value != null) {
+                launch { cachedNastyaRemote.sync() }
             }
         }
     }

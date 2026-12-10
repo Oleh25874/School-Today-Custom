@@ -110,7 +110,7 @@ class RemoteSchoolRepository(
         val results = (0..6).map { offset ->
             val date = weekStart.plusDays(offset.toLong())
             async {
-                date to runCatching { api.daybook(pupilId, date) }
+                date to runCatching { daybook(pupilId, date) }
             }
         }.awaitAll()
 
@@ -243,7 +243,7 @@ class RemoteSchoolRepository(
     override suspend fun homeworks(): List<HomeworkItem> {
         val pupilId = requirePupilId()
         val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
-        return api.homework(pupilId, monday)
+        return api.homework(pupilId, monday) { date -> daybook(pupilId, date) }
             .map { it.copy(isCompleted = localCompleted[it.id] ?: it.isCompleted) }
             .sortedBy { it.dueDate }
     }

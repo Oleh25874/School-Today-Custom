@@ -23,7 +23,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -57,15 +56,13 @@ fun AppScaffold(
             val c1 = spec.ambientGlowColors[0]
             val c2 = spec.ambientGlowColors.getOrElse(1) { c1 }
             Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(56.dp),
+                modifier = Modifier.fillMaxSize(),
             ) {
-                val r1 = size.width * 0.75f
-                val r2 = size.width * 0.65f
+                val r1 = size.width * 0.85f
+                val r2 = size.width * 0.75f
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(c1, Color.Transparent),
+                        colors = listOf(c1, c1.copy(alpha = c1.alpha * 0.42f), Color.Transparent),
                         center = Offset(size.width * 0.15f, size.height * 0.14f),
                         radius = r1,
                     ),
@@ -74,7 +71,7 @@ fun AppScaffold(
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(c2, Color.Transparent),
+                        colors = listOf(c2, c2.copy(alpha = c2.alpha * 0.42f), Color.Transparent),
                         center = Offset(size.width * 0.88f, size.height * 0.45f),
                         radius = r2,
                     ),
