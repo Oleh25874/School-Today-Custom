@@ -62,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,6 +93,8 @@ import com.schooltoday.app.ui.viewmodel.OutagesViewModel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -674,18 +677,104 @@ private fun HourlyTimelineBar(
                 }
             }
         }
-        Row(
+        TimelineAxisLabels(
+            schedule = schedule,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            listOf("00", "06", "12", "18", "24").forEach { hour ->
+        )
+    }
+}
+
+private data class TimelineTick(
+    val minute: Int,
+    val label: String,
+    val isOutage: Boolean,
+)
+
+private fun formatTimelineTick(minute: Int): String {
+    val clamped = minute.coerceIn(0, 1440)
+    val h = clamped / 60
+    val m = clamped % 60
+    return if (m == 0) "%02d".format(h) else "%02d:%02d".format(h, m)
+}
+
+@Composable
+private fun TimelineAxisLabels(
+    schedule: DayOutageSchedule,
+    modifier: Modifier = Modifier,
+) {
+    val ticks = remember(schedule) {
+        val outageMinutes = schedule.intervals
+            .filter { it.state == OutageSlotState.OFF || it.state == OutageSlotState.MAYBE }
+            .flatMap { ev ->
+                val s = OutagesViewModel.parseMinutes(ev.startTime)
+                val e = OutagesViewModel.parseMinutes(ev.endTime, isEnd = true)
+                listOfNotNull(s, e)
+            }
+            .distinct()
+            .sorted()
+
+        val outageTicks = outageMinutes.map { m ->
+            TimelineTick(minute = m, label = formatTimelineTick(m), isOutage = true)
+        }
+        val baseTicks = listOf(0, 360, 720, 1080, 1440)
+            .filter { base -> outageMinutes.none { abs(it - base) < 90 } }
+            .map { base ->
+                TimelineTick(minute = base, label = formatTimelineTick(base), isOutage = false)
+            }
+        (outageTicks + baseTicks).sortedBy { it.minute }
+    }
+
+    Layout(
+        modifier = modifier,
+        content = {
+            ticks.forEach { tick ->
                 Text(
-                    text = hour,
+                    text = tick.label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (tick.isOutage) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (tick.isOutage) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    softWrap = false,
                 )
+            }
+        },
+    ) { measurables, constraints ->
+        val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        val placeables = measurables.map { it.measure(childConstraints) }
+        val maxHeight = placeables.maxOfOrNull { it.height } ?: 0
+        val width = constraints.maxWidth
+        val gapPx = 4.dp.roundToPx()
+
+        val placedPositions = IntArray(placeables.size) { -1 }
+        // Спочатку розставляємо межі відключень, щоб вони мали пріоритет
+        val occupied = mutableListOf<IntRange>()
+        ticks.indices.sortedByDescending { if (ticks[it].isOutage) 1 else 0 }.forEach { idx ->
+            val p = placeables[idx]
+            val fraction = ticks[idx].minute / 1440f
+            val idealX = (width * fraction - p.width / 2f).roundToInt()
+                .coerceIn(0, (width - p.width).coerceAtLeast(0))
+            val range = (idealX - gapPx)..(idealX + p.width + gapPx)
+            val overlaps = occupied.any { existing ->
+                range.first <= existing.last && existing.first <= range.last
+            }
+            if (!overlaps || ticks[idx].isOutage) {
+                placedPositions[idx] = idealX
+                occupied.add(idealX..(idealX + p.width))
+            }
+        }
+
+        layout(width, maxHeight) {
+            placeables.forEachIndexed { idx, placeable ->
+                val x = placedPositions[idx]
+                if (x >= 0) {
+                    placeable.placeRelative(x = x, y = 0)
+                }
             }
         }
     }
