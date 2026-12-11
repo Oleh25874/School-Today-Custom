@@ -96,10 +96,10 @@ fun SchoolTodayApp(
         val backStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = backStackEntry?.destination?.route
         val isTopLevel = Destination.entries.any { it.route == currentRoute }
-        val isOffline = if (currentRoute == Routes.StudySchedule) {
-            nastyaCache.isOffline && nastyaCache.hasData
+        val cacheStatus = if (currentRoute == Routes.StudySchedule) {
+            nastyaCache
         } else {
-            mainCache.isOffline && mainCache.hasData
+            mainCache
         }
 
         val snackbarHostState = remember { SnackbarHostState() }
@@ -191,7 +191,10 @@ fun SchoolTodayApp(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
-                OfflineBanner(visible = isOffline)
+                OfflineBanner(
+                    visible = cacheStatus.isOffline,
+                    hasCachedData = cacheStatus.hasData,
+                )
                 NavHost(
                     navController = navController,
                     startDestination = Destination.startRoute,

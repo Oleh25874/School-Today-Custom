@@ -158,11 +158,17 @@ class AppContainer(context: Context) {
             BuildConfig.DEBUG -> demo
             else -> guest
         }
+        if (signedIn && startupGate.isCompleted) {
+            appScope.launch { cachedRemote.sync() }
+        }
     }
 
     /** Викликати після входу/виходу акаунту Насті. */
     fun refreshNastyaRepository() {
         _nastyaRepository.value = cachedNastyaRemote
+        if (secondScheduleStore.config.value.enabled && nastyaAuth.session.value != null && startupGate.isCompleted) {
+            appScope.launch { cachedNastyaRemote.sync() }
+        }
     }
 
     suspend fun awaitStartup() {
@@ -215,8 +221,14 @@ class AppContainer(context: Context) {
         }
         refreshNastyaRepository()
 
-        // Єдина стартова підготовка: відновити cookie-сесії, одразу відкрити startupGate
-        // (щоб екрани з кешем не чекали на мережу), а потім паралельно оновити знімки.
+        // Якщо локальна сесія вже є на диску, відкриваємо startupGate одразу,
+        // щоб екрани миттєво показували кеш, а валідацію сесії та повний прогрів
+        // кешу для всіх екранів виконуємо паралельно у фоні.
+        val hasLocalSession = auth.session.value != null
+        if (hasLocalSession) {
+            startupGate.complete(Unit)
+        }
+
         appScope.launch {
             try {
                 auth.restore()
@@ -234,6 +246,7 @@ class AppContainer(context: Context) {
             if (secondScheduleStore.config.value.enabled && nastyaAuth.session.value != null) {
                 launch { cachedNastyaRemote.sync() }
             }
+            launch { outageRepository.preloadCache() }
         }
     }
 }

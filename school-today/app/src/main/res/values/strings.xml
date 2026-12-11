@@ -18,6 +18,7 @@
     <string name="subject_topic">Тема: %1$s</string>
     <string name="section_soon">«%1$s» — скоро</string>
     <string name="offline_banner">Офлайн-режим • Дані з кешу</string>
+    <string name="offline_banner_no_cache">Офлайн-режим</string>
 
     <!-- Помилки завантаження -->
     <string name="error_network_title">Немає зв’язку</string>

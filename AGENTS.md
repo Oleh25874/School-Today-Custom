@@ -39,3 +39,30 @@ homeworkDue(L_i) = L_{i-1}.homework
 
 Існує два незалежні стеки даних: основний акаунт і ізольований перегляд
 «Розклад Насті». Не змішувати їхні сесії, cookies, кеш і репозиторії.
+
+## Робочий процес: один таск — одна сесія
+
+- Щойно фіча або виправлення зібрані й закомічені — коротко оновлювати
+  `HANDOFF.md` у корені репозиторію (статус, змінені файли, обмеження,
+  точний наступний крок).
+- Кожен push у `origin/main` супроводжувати новим тегом `v*` (`git tag vX.Y.Z`),
+  щоб GitHub Actions (`.github/workflows/ci.yml`) зібрав APK і створив Release.
+
+## Стек і команди білду (`school-today/`)
+
+- **Стек:** Kotlin, Jetpack Compose (Material 3), `StateFlow` / Coroutines,
+  `DataStore` (Preferences), власна система дизайну `LocalAppDesignSpec`
+  (`CLASSIC`, `EDITORIAL`, `LIQUID_GLASS`).
+- **Команди збірки та перевірки** (потрібна JDK 17 або 21, Gradle `8.11.1`):
+  - Юніт-тести: `./gradlew testDebugUnitTest`
+  - Lint: `./gradlew lintDebug`
+  - Release APK: `./gradlew assembleRelease`
+
+## Стиль коду та UI
+
+- Дотримуватись `kotlin.code.style=official`, уникати дублювання логіки,
+  малі одноцільові функції, ранній `return`.
+- Усі UI-відступи на сітці `4 / 8 / 12 / 16 / 24.dp`, екрани та картки — через
+  `AppScaffold`, `AppCard` і `LocalAppDesignSpec` (деталі в
+  `.agent/skills/compose-design/SKILL.md`).
+- Усі тексти інтерфейсу — через `strings.xml`, без хардкоду в Composable.

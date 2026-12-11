@@ -151,7 +151,7 @@ internal fun String?.toLocalDateTimeOrNull(): LocalDateTime? {
 private val HEX_HTML_ENTITY_REGEX = Regex("&#x([0-9a-fA-F]+);")
 private val DEC_HTML_ENTITY_REGEX = Regex("&#(\\d+);")
 
-private fun String.decodeHtmlEntities(): String {
+internal fun String.decodeHtmlEntities(): String {
     val named = this
         .replace("&nbsp;", " ")
         .replace("&amp;", "&")

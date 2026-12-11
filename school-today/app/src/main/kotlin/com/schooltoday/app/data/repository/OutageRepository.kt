@@ -156,4 +156,15 @@ class OutageRepository(
             isFromCache = true,
         )
     }
+
+    /** Фоновий прогрів каталогу й графіків відключень, щоб екран працював офлайн. */
+    suspend fun preloadCache() {
+        runCatching { getCatalog(forceRefresh = false) }
+        val hasConfiguredLocation =
+            !_homeConfig.value.queueGuid.isNullOrBlank() ||
+                !_schoolConfig.value.queueGuid.isNullOrBlank()
+        if (hasConfiguredLocation) {
+            runCatching { getSchedules() }
+        }
+    }
 }

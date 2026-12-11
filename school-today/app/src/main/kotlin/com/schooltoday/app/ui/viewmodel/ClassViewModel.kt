@@ -3,6 +3,7 @@ package com.schooltoday.app.ui.viewmodel
 import com.schooltoday.app.data.AppContainer
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.auth.Session
+import com.schooltoday.app.data.remote.decodeHtmlEntities
 import com.schooltoday.app.data.toDataError
 import com.schooltoday.app.model.ClassMessage
 import com.schooltoday.app.model.ClassTeacher
@@ -90,39 +91,63 @@ class ClassViewModel(container: AppContainer) : SessionAwareViewModel(container)
     ): List<ClassTeacher> {
         val byKey = linkedMapOf<String, MutableTeacher>()
         apiTeachers.forEach { teacher ->
-            val key = teacher.name.trim().lowercase(Locale.ROOT)
+            val decodedName = normalizeTeacherName(teacher.name)
+            val key = decodedName.lowercase(Locale.ROOT)
             if (key.isEmpty()) return@forEach
             val entry = byKey.getOrPut(key) {
-                MutableTeacher(id = teacher.id, name = teacher.name.trim(), avatarUrl = teacher.avatarUrl)
+                MutableTeacher(id = teacher.id, name = decodedName, avatarUrl = teacher.avatarUrl)
             }
-            if (teacher.role.isNotBlank()) entry.roles.add(teacher.role.trim())
+            addTeacherRoles(entry.roles, teacher.role)
             if (entry.avatarUrl == null && !teacher.avatarUrl.isNullOrBlank()) {
                 entry.avatarUrl = teacher.avatarUrl
             }
         }
         scheduleDays.flatMap { it.lessons }.forEach { lesson ->
-            val name = lesson.teacher.trim()
-            if (name.isBlank()) return@forEach
-            val key = name.lowercase(Locale.ROOT)
-            val entry = byKey.getOrPut(key) { MutableTeacher(name = name) }
-            if (lesson.subject.isNotBlank()) entry.roles.add(lesson.subject.trim())
+            val decodedName = normalizeTeacherName(lesson.teacher)
+            if (decodedName.isBlank()) return@forEach
+            val key = decodedName.lowercase(Locale.ROOT)
+            val entry = byKey.getOrPut(key) { MutableTeacher(name = decodedName) }
+            addTeacherRoles(entry.roles, lesson.subject)
         }
         return byKey.values
             .map {
                 ClassTeacher(
                     id = it.id,
                     name = it.name,
-                    role = it.roles.joinToString(", "),
+                    role = it.roles.values.joinToString(", "),
                     avatarUrl = it.avatarUrl,
                 )
             }
             .sortedWith { first, second -> collator.compare(first.name, second.name) }
     }
 
+    private fun normalizeTeacherName(raw: String): String =
+        raw.decodeHtmlEntities().replace(MULTI_SPACE_REGEX, " ").trim()
+
+    private fun addTeacherRoles(target: LinkedHashMap<String, String>, rawRole: String) {
+        if (rawRole.isBlank()) return
+        rawRole.decodeHtmlEntities()
+            .split(",")
+            .forEach { part ->
+                val cleaned = part
+                    .replace(GROUP_SUFFIX_REGEX, "")
+                    .replace(MULTI_SPACE_REGEX, " ")
+                    .trim()
+                if (cleaned.isEmpty()) return@forEach
+                val key = cleaned.lowercase(Locale.ROOT)
+                target.putIfAbsent(key, cleaned)
+            }
+    }
+
     private class MutableTeacher(
         val id: Int = 0,
         val name: String,
         var avatarUrl: String? = null,
-        val roles: LinkedHashSet<String> = linkedSetOf(),
+        val roles: LinkedHashMap<String, String> = linkedMapOf(),
     )
+
+    private companion object {
+        val GROUP_SUFFIX_REGEX = Regex("\\s*\\[[^\\]]*]\\s*$")
+        val MULTI_SPACE_REGEX = Regex("\\s+")
+    }
 }

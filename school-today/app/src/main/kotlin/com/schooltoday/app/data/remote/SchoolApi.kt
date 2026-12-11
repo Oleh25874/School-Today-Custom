@@ -283,15 +283,15 @@ class SchoolApi(
         val groups = parseObjectList(body)
 
         return groups.mapNotNull { group ->
-            val className = group.string("Name", "ClassName").orEmpty()
+            val className = group.string("Name", "ClassName")?.decodeHtmlEntities()?.trim().orEmpty()
             val pupils = group.array("PupilList").objects().mapNotNull { pupil ->
                 val id = pupil.int("ID", "Id") ?: return@mapNotNull null
                 if (id == 0) return@mapNotNull null
                 val rawAvatar = extractAvatarCandidate(pupil)
                 RemotePupil(
                     id = id,
-                    name = pupil.string("FullName", "Name").orEmpty(),
-                    className = pupil.string("ClassName") ?: className,
+                    name = pupil.string("FullName", "Name")?.decodeHtmlEntities()?.trim().orEmpty(),
+                    className = pupil.string("ClassName")?.decodeHtmlEntities()?.trim() ?: className,
                     birthday = pupil.string("Birthday", "birthday")?.toLocalDateOrNull(),
                     avatarUrl = rawAvatar?.let(::normalizeImageUrl),
                 )
@@ -301,11 +301,11 @@ class SchoolApi(
                 teacherArrays.forEach { key ->
                     group.array(key).objects().forEach { teacher ->
                         val name = teacher.string("FullName", "Name", "TeacherFullName")
-                            ?.trim().orEmpty()
+                            ?.decodeHtmlEntities()?.trim().orEmpty()
                         if (name.isBlank()) return@forEach
                         val rawAvatar = extractAvatarCandidate(teacher)
                         val role = teacher.string("Subject", "DisciplineName", "Position", "Role")
-                            ?.trim().orEmpty()
+                            ?.decodeHtmlEntities()?.trim().orEmpty()
                         add(
                             ClassTeacher(
                                 id = teacher.int("ID", "Id") ?: 0,
@@ -317,7 +317,7 @@ class SchoolApi(
                     }
                 }
                 val headTeacher = group.string("ClassTeacherName", "ClassTeacher", "CuratorName")
-                    ?.trim()?.takeIf { it.isNotBlank() }
+                    ?.decodeHtmlEntities()?.trim()?.takeIf { it.isNotBlank() }
                 if (headTeacher != null && none { it.name.equals(headTeacher, ignoreCase = true) }) {
                     add(ClassTeacher(name = headTeacher))
                 }
@@ -591,7 +591,7 @@ class SchoolApi(
             return@withContext lessonObjects.mapNotNull { lesson ->
                 // Виключаємо неурокові записи (дні народження, свята тощо) — у них немає
                 // реального предмета і, як правило, LessonID = 0.
-                val subject = lesson.string("DisciplineName").orEmpty()
+                val subject = lesson.string("DisciplineName")?.decodeHtmlEntities()?.trim().orEmpty()
                 if (subject.isBlank()) return@mapNotNull null
                 val lessonId = lesson.int("LessonID") ?: 0
                 if (lessonId <= 0) return@mapNotNull null
@@ -639,9 +639,9 @@ class SchoolApi(
                     timeStart = lesson.string("StartTime").toTimeOrEmpty(),
                     timeEnd = lesson.string("EndTime").toTimeOrEmpty(),
                     subject = subject,
-                    room = lesson.string("ClassroomName").orEmpty(),
-                    teacher = lesson.string("TeacherFullName").orEmpty(),
-                    topic = lesson.string("Topic").orEmpty(),
+                    room = lesson.string("ClassroomName")?.decodeHtmlEntities()?.trim().orEmpty(),
+                    teacher = lesson.string("TeacherFullName")?.decodeHtmlEntities()?.trim().orEmpty(),
+                    topic = lesson.string("Topic")?.decodeHtmlEntities()?.trim().orEmpty(),
                     date = lessonDate,
                     homework = homeworkAssigned,
                     grade = grade,

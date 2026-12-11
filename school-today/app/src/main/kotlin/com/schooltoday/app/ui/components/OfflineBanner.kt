@@ -31,6 +31,7 @@ import com.schooltoday.app.ui.theme.Spacing
 @Composable
 fun OfflineBanner(
     visible: Boolean,
+    hasCachedData: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -57,7 +58,9 @@ fun OfflineBanner(
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
-                    text = stringResource(R.string.offline_banner),
+                    text = stringResource(
+                        if (hasCachedData) R.string.offline_banner else R.string.offline_banner_no_cache,
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                 )
             }

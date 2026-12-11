@@ -749,10 +749,11 @@ private fun TimelineAxisLabels(
         val placeables = measurables.map { it.measure(childConstraints) }
         val maxHeight = placeables.maxOfOrNull { it.height } ?: 0
         val width = constraints.maxWidth
-        val gapPx = 4.dp.roundToPx()
+        val gapPx = AppSpacing.xs.roundToPx()
 
         val placedPositions = IntArray(placeables.size) { -1 }
-        // Спочатку розставляємо межі відключень, щоб вони мали пріоритет
+        // Спочатку розставляємо межі відключень, щоб вони мали пріоритет,
+        // але не дозволяємо накладання навіть між двома межами відключень.
         val occupied = mutableListOf<IntRange>()
         ticks.indices.sortedByDescending { if (ticks[it].isOutage) 1 else 0 }.forEach { idx ->
             val p = placeables[idx]
@@ -763,7 +764,7 @@ private fun TimelineAxisLabels(
             val overlaps = occupied.any { existing ->
                 range.first <= existing.last && existing.first <= range.last
             }
-            if (!overlaps || ticks[idx].isOutage) {
+            if (!overlaps) {
                 placedPositions[idx] = idealX
                 occupied.add(idealX..(idealX + p.width))
             }
