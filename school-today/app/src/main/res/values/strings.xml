@@ -227,6 +227,10 @@
     <string name="grade_notifications_check_now">Перевірити зараз</string>
     <string name="grade_notifications_test">Тестове сповіщення</string>
     <string name="grade_notifications_permission_denied">Дозвіл на сповіщення не надано</string>
+    <string name="grade_notifications_checking_title">Перевірка нових оцінок…</string>
+    <string name="grade_notifications_battery_title">Обмеження фонової роботи</string>
+    <string name="grade_notifications_battery_hint">Система може відкладати фонову перевірку, доки застосунок закритий.</string>
+    <string name="grade_notifications_battery_action">Дозволити роботу у фоні</string>
     <string name="profile_section_about">Про застосунок</string>
 
     <!-- Сповіщення про нові оцінки -->

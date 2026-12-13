@@ -54,6 +54,12 @@ class GradeNotificationStore(context: Context) {
         prefs.edit().putBoolean(KEY_REMARKS_BASELINE, initialized).apply()
     }
 
+    fun lastCheckAtMs(): Long = prefs.getLong(KEY_LAST_CHECK_AT, 0L)
+
+    fun setLastCheckAtMs(timestampMs: Long) {
+        prefs.edit().putLong(KEY_LAST_CHECK_AT, timestampMs).apply()
+    }
+
     /** Після повторного ввімкнення знову збираємо baseline без сповіщень. */
     fun resetBaseline() {
         prefs.edit()
@@ -61,6 +67,7 @@ class GradeNotificationStore(context: Context) {
             .putStringSet(KEY_KNOWN_IDS, emptySet())
             .putBoolean(KEY_REMARKS_BASELINE, false)
             .putStringSet(KEY_KNOWN_REMARK_IDS, emptySet())
+            .putLong(KEY_LAST_CHECK_AT, 0L)
             .apply()
     }
 
@@ -74,5 +81,6 @@ class GradeNotificationStore(context: Context) {
         private const val KEY_BASELINE = "baseline_initialized"
         private const val KEY_KNOWN_REMARK_IDS = "known_remark_ids"
         private const val KEY_REMARKS_BASELINE = "remarks_baseline_initialized"
+        private const val KEY_LAST_CHECK_AT = "last_check_at_ms"
     }
 }

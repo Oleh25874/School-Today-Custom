@@ -1,7 +1,9 @@
 package com.schooltoday.app.data.notifications
 
 import android.content.Context
+import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.schooltoday.app.R
 import com.schooltoday.app.SchoolTodayApplication
@@ -13,6 +15,7 @@ import com.schooltoday.app.model.Lesson
 import com.schooltoday.app.model.MarkEntry
 import java.time.LocalDate
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 /**
  * Фонова перевірка нових оцінок основного акаунта.
@@ -30,6 +33,11 @@ class GradeCheckWorker(
         val context = applicationContext
         val store = GradeNotificationStore(context)
         if (!store.isEnabled()) return Result.success()
+
+        val force = inputData.getBoolean(KEY_FORCE, false)
+        if (!force && wasCheckedRecently(store)) {
+            return Result.success()
+        }
 
         val container = (context as? SchoolTodayApplication)?.container ?: return Result.success()
         // Чекаємо завершення стартового відновлення cookie-сесії (інакше при запуску
@@ -61,7 +69,26 @@ class GradeCheckWorker(
         GradeNotifications.ensureChannel(context)
         processGrades(context, diary, store)
         processRemarks(context, diary, recentLessons, remarkReports, store)
+        store.setLastCheckAtMs(System.currentTimeMillis())
         return Result.success()
+    }
+
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        GradeNotifications.ensureChannel(applicationContext)
+        val notification = NotificationCompat.Builder(applicationContext, GradeNotifications.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(applicationContext.getString(R.string.grade_notifications_checking_title))
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setSilent(true)
+            .build()
+        return ForegroundInfo(FOREGROUND_NOTIFICATION_ID, notification)
+    }
+
+    private fun wasCheckedRecently(store: GradeNotificationStore): Boolean {
+        val lastCheckAt = store.lastCheckAtMs()
+        if (lastCheckAt <= 0L) return false
+        val minGapMs = TimeUnit.MINUTES.toMillis((store.intervalMinutes() / 2L).coerceAtLeast(5L))
+        return System.currentTimeMillis() - lastCheckAt < minGapMs
     }
 
     private fun processGrades(
@@ -323,8 +350,10 @@ class GradeCheckWorker(
         val delta: Double?,
     )
 
-    private companion object {
-        const val SUMMARY_NOTIFICATION_ID = 9800
+    companion object {
+        const val KEY_FORCE = "force"
+        private const val FOREGROUND_NOTIFICATION_ID = 9802
+        private const val SUMMARY_NOTIFICATION_ID = 9800
         const val REMARK_SUMMARY_NOTIFICATION_ID = 9801
         const val REMARK_BASE_NOTIFICATION_ID = 5000
     }
