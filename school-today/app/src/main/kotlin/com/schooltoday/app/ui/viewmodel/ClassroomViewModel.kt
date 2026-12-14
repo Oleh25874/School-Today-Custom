@@ -13,6 +13,7 @@ import com.schooltoday.app.model.ClassroomTab
 import com.schooltoday.app.model.StreamPost
 import com.schooltoday.app.model.StreamPostType
 import com.schooltoday.app.ui.screens.ClassroomUrlUtils
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,6 +40,7 @@ data class ClassroomUiState(
     val needsLogin: Boolean = false,
     val lastSyncedAtMs: Long? = null,
     val isLoadingDetail: Boolean = false,
+    val detailSyncTrigger: Int = 0,
 ) {
     val visibleTodoAssignments: List<ClassroomAssignment>
         get() = assignments.filter { it.tab == selectedTab }
@@ -79,6 +81,7 @@ class ClassroomViewModel(
 ) : ViewModel() {
 
     private val cache = ClassroomCache(container.appContext)
+    private var refreshJob: Job? = null
 
     private val _state = MutableStateFlow(ClassroomUiState(isSyncingCourses = true))
     val state: StateFlow<ClassroomUiState> = _state.asStateFlow()
@@ -117,7 +120,8 @@ class ClassroomViewModel(
      * з per-course кешу (якщо її ще немає в пам'яті) і паралельно запускає фонове оновлення.
      */
     fun openCourse(courseId: String) {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             val existing = _state.value.streamsByCourse[courseId]
             if (existing.isNullOrEmpty()) {
                 val perCourse = cache.loadCourseStream(courseId)
@@ -144,7 +148,7 @@ class ClassroomViewModel(
                     }
                 }
             }
-            refreshCourseStream()
+            triggerCourseStreamRefresh()
         }
     }
 
@@ -153,9 +157,13 @@ class ClassroomViewModel(
     }
 
     fun refreshCourses() {
+        refreshJob?.cancel()
         _state.update {
             it.copy(
                 isSyncingCourses = true,
+                isSyncingStream = false,
+                isSyncingClasswork = false,
+                isSyncingTodo = false,
                 needsLogin = false,
                 coursesSyncTrigger = it.coursesSyncTrigger + 1,
             )
@@ -163,9 +171,17 @@ class ClassroomViewModel(
     }
 
     fun refreshCourseStream() {
+        refreshJob?.cancel()
+        triggerCourseStreamRefresh()
+    }
+
+    private fun triggerCourseStreamRefresh() {
         _state.update {
             it.copy(
                 isSyncingStream = true,
+                isSyncingCourses = false,
+                isSyncingClasswork = false,
+                isSyncingTodo = false,
                 needsLogin = false,
                 streamSyncTrigger = it.streamSyncTrigger + 1,
             )
@@ -173,9 +189,13 @@ class ClassroomViewModel(
     }
 
     fun refreshCourseClasswork() {
+        refreshJob?.cancel()
         _state.update {
             it.copy(
                 isSyncingClasswork = true,
+                isSyncingCourses = false,
+                isSyncingStream = false,
+                isSyncingTodo = false,
                 needsLogin = false,
                 classworkSyncTrigger = it.classworkSyncTrigger + 1,
             )
@@ -183,10 +203,14 @@ class ClassroomViewModel(
     }
 
     fun selectTodoTab(tab: ClassroomTab) {
+        refreshJob?.cancel()
         _state.update {
             it.copy(
                 selectedTab = tab,
                 isSyncingTodo = true,
+                isSyncingCourses = false,
+                isSyncingStream = false,
+                isSyncingClasswork = false,
                 needsLogin = false,
                 todoSyncTrigger = it.todoSyncTrigger + 1,
             )
@@ -194,11 +218,26 @@ class ClassroomViewModel(
     }
 
     fun refreshTodo() {
+        refreshJob?.cancel()
         _state.update {
             it.copy(
                 isSyncingTodo = true,
+                isSyncingCourses = false,
+                isSyncingStream = false,
+                isSyncingClasswork = false,
                 needsLogin = false,
                 todoSyncTrigger = it.todoSyncTrigger + 1,
+            )
+        }
+    }
+
+    fun refreshDetail() {
+        refreshJob?.cancel()
+        _state.update {
+            it.copy(
+                isLoadingDetail = true,
+                needsLogin = false,
+                detailSyncTrigger = it.detailSyncTrigger + 1,
             )
         }
     }
@@ -232,7 +271,8 @@ class ClassroomViewModel(
     }
 
     fun onCoursesExtracted(rawJson: String) {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             val parsed = parseCoursesJson(rawJson)
             if (parsed.isEmpty()) {
                 _state.update { it.copy(isSyncingCourses = false) }
@@ -265,7 +305,8 @@ class ClassroomViewModel(
     }
 
     fun onCourseStreamExtracted(courseId: String, rawJson: String) {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             val (rawMeetUrl, posts) = parseCourseStreamJson(courseId, rawJson)
             val meetUrl = ClassroomUrlUtils.normalizeMeetUrl(rawMeetUrl)
             val current = _state.value
@@ -314,7 +355,8 @@ class ClassroomViewModel(
     }
 
     fun onCourseClassworkExtracted(courseId: String, rawJson: String) {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             val course = _state.value.courseById(courseId)
             val courseTitle = course?.title.orEmpty().ifBlank { "Google Classroom" }
             val parsed = parseCourseClassworkJson(courseId, courseTitle, rawJson)
@@ -360,7 +402,8 @@ class ClassroomViewModel(
     }
 
     fun onAssignmentsExtracted(tab: ClassroomTab, rawJson: String) {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             val parsed = parseAssignmentsJson(tab, rawJson)
             val current = _state.value
             val existingByUrl = current.assignments.associateBy { normalizeAssignmentKey(it.url) }
@@ -434,7 +477,8 @@ class ClassroomViewModel(
     }
 
     fun onDetailExtracted(assignmentId: String, rawJson: String) {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             val detail = parseDetailJson(rawJson)
             val current = _state.value
             val updated = current.assignments.map { item ->
@@ -565,7 +609,7 @@ class ClassroomViewModel(
                 val imgsArr = o.optJSONArray("imageUrls") ?: JSONArray()
                 val imageUrls = ArrayList<String>(imgsArr.length())
                 for (j in 0 until imgsArr.length()) {
-                    val u = imgsArr.optString(j).trim()
+                    val u = ClassroomUrlUtils.upgradeClassroomImageUrl(imgsArr.optString(j))
                     if (u.isNotEmpty() && u !in imageUrls) imageUrls.add(u)
                 }
 
@@ -764,7 +808,7 @@ class ClassroomViewModel(
             val a = arr.optJSONObject(i) ?: continue
             val url = a.optString("url").trim()
             val rawTitle = a.optString("title").trim()
-            val thumbnailUrl = a.optString("thumbnailUrl").trim()
+            val thumbnailUrl = ClassroomUrlUtils.upgradeClassroomImageUrl(a.optString("thumbnailUrl"))
             if (url.isEmpty() || !seen.add(url)) continue
             val cleanedTitle = cleanAttachmentTitle(rawTitle)
             list.add(
@@ -943,12 +987,22 @@ class ClassroomViewModel(
             } else {
                 title
             }
+            val upgradedImages = post.imageUrls
+                .map { ClassroomUrlUtils.upgradeClassroomImageUrl(it) }
+                .filter { it.isNotBlank() }
+                .distinct()
+            val upgradedAttachments = post.attachments.map { att ->
+                val upgradedThumb = ClassroomUrlUtils.upgradeClassroomImageUrl(att.thumbnailUrl)
+                if (upgradedThumb == att.thumbnailUrl) att else att.copy(thumbnailUrl = upgradedThumb)
+            }
             return post.copy(
                 type = type,
                 author = author,
                 dateText = dateText,
                 title = finalTitle,
                 text = cleanedText,
+                imageUrls = upgradedImages,
+                attachments = upgradedAttachments,
             )
         }
 

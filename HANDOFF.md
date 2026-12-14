@@ -1,7 +1,11 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.6.2`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.6.3`**.
+
+Реалізовано в релізі `v2.6.3`:
+- **Зображення високої роздільної здатності та cookies (`ClassroomUrlUtils.kt`, `RemoteImage.kt`, `HiddenClassroomScraper.kt`, `HiddenDetailExtractor.kt`, `ClassroomViewModel.kt`, `ClassroomCache.kt`, `ClassroomCourseScreen.kt`, `ClassroomPostDetailScreen.kt`):** додано `upgradeClassroomImageUrl()` (`=s1600` для `googleusercontent.com` / `ggpht.com`, `sz=w1600` для `drive.google.com/thumbnail`), вибір `srcset` і батьківських `<a href>` у DOM, передачу об'єднаних cookies із `CookieManager` (включно з редіректами) в `RemoteImage`, а також pinch-to-zoom і double-tap zoom у `FullScreenImageDialog`.
+- **Швидкий таргетований скрейпінг (`HiddenClassroomScraper.kt`, `HiddenDetailExtractor.kt`, `ClassroomViewModel.kt`, `ClassroomScreen.kt`, `ClassroomCourseScreen.kt`, `ClassroomDetailScreen.kt`):** впроваджено спільний прогрітий `SharedClassroomScraperWebView` із `stopLoading()`, блокуванням зображень/шрифтів/CSS/аналітики через `shouldInterceptRequest` та `blockNetworkImage`, швидкий 75 мс DOM-полінг із кепом 2500 мс і миттєвим скасуванням попереднього `refreshJob` при новому оновленні чи навігації.
 
 Реалізовано в релізі `v2.6.2`:
 - **Мінімалістичні плитки курсів (`ClassroomScreen.kt`, `HiddenClassroomScraper.kt`):** перероблено громіздкі банери на компактні плитки (`CourseTileCard`, ~76.dp) з акцентною смужкою, основним заголовком (`назва • предмет`) та окремим рядком викладача (`teacherName`) без підміни назви курсу.
@@ -26,7 +30,15 @@
 Попередній реліз `v2.5.4`:
 - Надійні фонові сповіщення про оцінки (`AlarmManager` + `WorkManager`).
 
-## 2. Змінені файли та ключова логіка (`v2.6.2`)
+## 2. Змінені файли та ключова логіка (`v2.6.3`)
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/ClassroomUrlUtils.kt`: додано `upgradeClassroomImageUrl()`.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/components/RemoteImage.kt`: об'єднані Google cookies із `CookieManager` та обробка редіректів.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/HiddenClassroomScraper.kt`, `HiddenDetailExtractor.kt`: `SharedClassroomScraperWebView`, блокування зайвих ресурсів, 75 мс опитування DOM, екстракція `srcset` / `<a href>`.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/viewmodel/ClassroomViewModel.kt`, `ClassroomCache.kt`: `refreshJob?.cancel()`, апгрейд URL зображень при парсингу та читанні з кешу.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/ClassroomCourseScreen.kt`, `ClassroomDetailScreen.kt`, `ClassroomScreen.kt`: зум у `FullScreenImageDialog`, миттєвий таргетований refresh.
+- `AGENTS.md`: зафіксовано правило автокоміту, push і реліз-тегу після кожного виправлення.
+
+Попередня версія (`v2.6.2`):
 - `school-today/app/src/main/kotlin/com/schooltoday/app/model/Classroom.kt`: додано `StreamPost.status` і `ClassroomAssignment.pointsText`.
 - `school-today/app/src/main/kotlin/com/schooltoday/app/data/local/ClassroomCache.kt`: `CACHE_VERSION = 4` (зворотна сумісність з v3), додано `loadCourseStream` / `saveCourseStream` для per-course кешу.
 - `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/ClassroomUrlUtils.kt`: нормалізація `intent://` та `meet.app.goo.gl` у `https://meet.google.com/...` і запуск через `ACTION_VIEW`.

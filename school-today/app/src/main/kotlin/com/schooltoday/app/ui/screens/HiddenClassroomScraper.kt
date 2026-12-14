@@ -1,11 +1,14 @@
 package com.schooltoday.app.ui.screens
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.size
@@ -19,6 +22,75 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.schooltoday.app.model.ClassroomTab
+import java.io.ByteArrayInputStream
+import java.util.concurrent.atomic.AtomicInteger
+
+private const val POLL_INTERVAL_MS = 75L
+private const val POST_FINISH_MAX_ATTEMPTS = 34
+private const val POST_FINISH_TIMEOUT_MS = 2_500L
+private const val OVERALL_LOAD_TIMEOUT_MS = 6_000L
+
+/**
+ * Спільний прогрітий offscreen WebView для швидкого скрейпінгу Classroom без cold-start затримки.
+ * Блокує зображення, шрифти, CSS та аналітику, щоб виконувались лише HTML і core JS.
+ */
+internal object SharedClassroomScraperWebView {
+    private val BLOCKED_EXTENSIONS = listOf(
+        ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg",
+        ".woff", ".woff2", ".ttf", ".otf", ".css",
+    )
+    private val BLOCKED_DOMAINS = listOf(
+        "google-analytics.com",
+        "doubleclick.net",
+        "play.google.com/log",
+    )
+
+    private var cachedWebView: WebView? = null
+    private val requestSeq = AtomicInteger(0)
+
+    fun nextRequestToken(): Int = requestSeq.incrementAndGet()
+
+    fun isCurrentToken(token: Int): Boolean = requestSeq.get() == token
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun acquire(context: Context): WebView {
+        val wv = cachedWebView ?: WebView(context.applicationContext).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadsImagesAutomatically = false
+            settings.blockNetworkImage = true
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+        }.also { cachedWebView = it }
+
+        (wv.parent as? ViewGroup)?.removeView(wv)
+        wv.stopLoading()
+        return wv
+    }
+
+    fun release(webView: WebView) {
+        requestSeq.incrementAndGet()
+        webView.stopLoading()
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        CookieManager.getInstance().flush()
+    }
+
+    fun shouldInterceptRequest(request: WebResourceRequest?): WebResourceResponse? {
+        if (request == null || request.isForMainFrame) return null
+        val urlStr = request.url?.toString()?.lowercase().orEmpty()
+        if (BLOCKED_DOMAINS.any { it in urlStr }) {
+            return emptyResponse()
+        }
+        val path = request.url?.path?.lowercase().orEmpty()
+        if (BLOCKED_EXTENSIONS.any { path.endsWith(it) }) {
+            return emptyResponse()
+        }
+        return null
+    }
+
+    private fun emptyResponse(): WebResourceResponse =
+        WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+}
 
 @Immutable
 sealed interface ClassroomScrapeMode {
@@ -56,20 +128,12 @@ fun HiddenClassroomScraper(
     val handler = remember { Handler(Looper.getMainLooper()) }
     val lastKey = remember { arrayOf<String?>(null) }
 
-    val webView = remember {
-        WebView(context).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-        }
-    }
+    val webView = remember { SharedClassroomScraperWebView.acquire(context) }
 
     DisposableEffect(Unit) {
         onDispose {
             handler.removeCallbacksAndMessages(null)
-            CookieManager.getInstance().flush()
-            webView.destroy()
+            SharedClassroomScraperWebView.release(webView)
         }
     }
 
@@ -98,34 +162,44 @@ fun HiddenClassroomScraper(
             if (lastKey[0] == requestKey) return@AndroidView
             lastKey[0] = requestKey
             handler.removeCallbacksAndMessages(null)
+            view.stopLoading()
+            val token = SharedClassroomScraperWebView.nextRequestToken()
             var finished = false
 
+            fun isStale(): Boolean = finished || !SharedClassroomScraperWebView.isCurrentToken(token)
+
             fun finishWith(json: String) {
-                if (finished) return
+                if (isStale()) return
                 finished = true
                 handler.removeCallbacksAndMessages(null)
                 onExtracted(json)
             }
 
             fun finishLogin() {
-                if (finished) return
+                if (isStale()) return
                 finished = true
                 handler.removeCallbacksAndMessages(null)
                 onLoginRequired()
             }
 
             fun finishTimeout() {
-                if (finished) return
+                if (isStale()) return
                 finished = true
                 handler.removeCallbacksAndMessages(null)
                 onTimeout()
             }
 
             view.webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    v: WebView?,
+                    request: WebResourceRequest?,
+                ): WebResourceResponse? = SharedClassroomScraperWebView.shouldInterceptRequest(request)
+
                 override fun shouldOverrideUrlLoading(
                     v: WebView?,
                     request: WebResourceRequest?,
                 ): Boolean {
+                    if (isStale()) return true
                     val target = request?.url?.toString().orEmpty()
                     if ("accounts.google.com" in target) {
                         finishLogin()
@@ -148,7 +222,7 @@ fun HiddenClassroomScraper(
                 }
 
                 override fun onPageFinished(v: WebView?, loadedUrl: String?) {
-                    if (finished) return
+                    if (isStale()) return
                     val currentUrl = loadedUrl.orEmpty()
                     if ("accounts.google.com" in currentUrl) {
                         finishLogin()
@@ -157,37 +231,32 @@ fun HiddenClassroomScraper(
                     if ("classroom.google.com" !in currentUrl) return
 
                     handler.removeCallbacksAndMessages(null)
-                    val maxAttempts = when (mode) {
-                        ClassroomScrapeMode.Courses -> 40
-                        is ClassroomScrapeMode.CourseStream -> 40
-                        is ClassroomScrapeMode.CourseClasswork -> 40
-                        is ClassroomScrapeMode.GlobalAssignments -> 35
-                    }
 
                     fun attemptExtract(attempt: Int) {
-                        if (finished) return
+                        if (isStale()) return
                         v?.evaluateJavascript(script) { result ->
+                            if (isStale()) return@evaluateJavascript
                             val hasContent = hasNonEmptyPayload(mode, result)
                             if (hasContent) {
                                 finishWith(result.orEmpty())
-                            } else if (attempt >= maxAttempts) {
+                            } else if (attempt >= POST_FINISH_MAX_ATTEMPTS) {
                                 if (result != null && result != "null") {
                                     finishWith(result)
                                 } else {
                                     finishTimeout()
                                 }
                             } else {
-                                handler.postDelayed({ attemptExtract(attempt + 1) }, 150L)
+                                handler.postDelayed({ attemptExtract(attempt + 1) }, POLL_INTERVAL_MS)
                             }
                         }
                     }
 
-                    handler.postDelayed({ attemptExtract(1) }, 100L)
-                    handler.postDelayed({ finishTimeout() }, 12_000L)
+                    attemptExtract(1)
+                    handler.postDelayed({ finishTimeout() }, POST_FINISH_TIMEOUT_MS)
                 }
             }
 
-            handler.postDelayed({ finishTimeout() }, 15_000L)
+            handler.postDelayed({ finishTimeout() }, OVERALL_LOAD_TIMEOUT_MS)
             view.loadUrl(targetUrl)
         },
     )
@@ -353,6 +422,49 @@ private const val COURSE_STREAM_EXTRACTOR_JS = """
       return href;
     }
 
+    function pickBestSrcsetUrl(srcset) {
+      if (!srcset) return '';
+      var parts = srcset.split(',');
+      var bestUrl = '';
+      var bestScore = -1;
+      for (var i = 0; i < parts.length; i++) {
+        var seg = parts[i].trim();
+        if (!seg) continue;
+        var tokens = seg.split(/\s+/);
+        var url = tokens[0] || '';
+        if (!url || url.indexOf('http') !== 0) continue;
+        var score = 1;
+        if (tokens[1]) {
+          var wm = tokens[1].match(/^(\d+)w$/i);
+          var xm = tokens[1].match(/^(\d+(?:\.\d+)?)x$/i);
+          if (wm) score = parseInt(wm[1], 10);
+          else if (xm) score = Math.round(parseFloat(xm[1]) * 1000);
+        }
+        if (score >= bestScore) {
+          bestScore = score;
+          bestUrl = url;
+        }
+      }
+      return bestUrl;
+    }
+
+    function pickBestImgUrl(img) {
+      if (!img) return '';
+      var parentLink = img.closest ? img.closest('a[href]') : null;
+      if (parentLink && parentLink.href) {
+        var ph = parentLink.href;
+        if (ph.indexOf('lh3.googleusercontent.com') !== -1 ||
+            (ph.indexOf('drive.google.com') !== -1 &&
+             (ph.indexOf('/thumbnail') !== -1 || ph.indexOf('/uc') !== -1 ||
+              ph.indexOf('export=view') !== -1 || ph.indexOf('export=download') !== -1))) {
+          return ph;
+        }
+      }
+      var srcsetUrl = pickBestSrcsetUrl(img.getAttribute('srcset') || img.srcset || '');
+      if (srcsetUrl) return srcsetUrl;
+      return img.currentSrc || img.src || img.getAttribute('data-src') || '';
+    }
+
     var meetUrl = '';
     var meetLink = document.querySelector('a[href*="meet.google.com"], a[href*="meet.app.goo.gl"], a[href*="classroom.google.com/lookup/"]');
     if (meetLink && meetLink.href) {
@@ -427,8 +539,8 @@ private const val COURSE_STREAM_EXTRACTOR_JS = """
         }
         if (skip) continue;
         seenAtt[ah] = true;
-        var imgInLink = aTag.querySelector('img[src]');
-        var thumbSrc = imgInLink ? (imgInLink.src || '') : '';
+        var imgInLink = aTag.querySelector('img[src], img[srcset], img[data-src]');
+        var thumbSrc = pickBestImgUrl(imgInLink);
         var imgAlt = imgInLink ? (imgInLink.getAttribute('alt') || '') : '';
         var at = (aTag.getAttribute('aria-label') || aTag.getAttribute('title') || aTag.innerText || imgAlt || '').trim().split('\n')[0].trim();
         if (at) attTitles[at] = true;
@@ -445,10 +557,10 @@ private const val COURSE_STREAM_EXTRACTOR_JS = """
         }
       }
 
-      var imgs = post.querySelectorAll('img[src]');
+      var imgs = post.querySelectorAll('img[src], img[srcset], img[data-src]');
       for (var m = 0; m < imgs.length; m++) {
         var img = imgs[m];
-        var src = img.src || '';
+        var src = pickBestImgUrl(img);
         if (!src || seenImgs[src]) continue;
         if (src.indexOf('http') !== 0) continue;
         if (src.indexOf('googleusercontent.com/a/') !== -1 || src.indexOf('lh3.googleusercontent.com/a-') !== -1) continue;

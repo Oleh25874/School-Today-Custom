@@ -104,6 +104,51 @@ object ClassroomUrlUtils {
     private fun decodeUrlSafe(value: String): String =
         runCatching { URLDecoder.decode(value, Charsets.UTF_8.name()) }.getOrDefault(value)
 
+    private val GOOGLE_IMAGE_SIZE_SUFFIX_REGEX =
+        Regex("""=([swh]\d+(?:-[a-zA-Z0-9]+)*)(?=[?#]|$)""")
+    private val GOOGLE_IMAGE_PATH_SIZE_REGEX =
+        Regex("""/([swh]\d+(?:-[a-zA-Z0-9]+)*)(?=/)""")
+    private val DRIVE_SZ_PARAM_REGEX =
+        Regex("""([?&])sz=[ws]\d+(?:-[a-zA-Z0-9]+)*""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Підвищує якість URL-ів зображень Google Classroom / Drive / GoogleUserContent
+     * до високої роздільної здатності (`=s1600` або `sz=w1600`).
+     */
+    fun upgradeClassroomImageUrl(rawUrl: String): String {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty() || trimmed.startsWith("data:", ignoreCase = true)) {
+            return trimmed
+        }
+
+        val uri = runCatching { Uri.parse(trimmed) }.getOrNull() ?: return trimmed
+        val host = uri.host?.lowercase().orEmpty()
+        val path = uri.path?.lowercase().orEmpty()
+
+        if (host.endsWith("googleusercontent.com") || host.endsWith("ggpht.com")) {
+            var upgraded = GOOGLE_IMAGE_SIZE_SUFFIX_REGEX.replace(trimmed, "=s1600")
+            if (upgraded == trimmed) {
+                upgraded = GOOGLE_IMAGE_PATH_SIZE_REGEX.replace(upgraded, "/s1600")
+            }
+            if (DRIVE_SZ_PARAM_REGEX.containsMatchIn(upgraded)) {
+                upgraded = DRIVE_SZ_PARAM_REGEX.replace(upgraded, "$1sz=w1600")
+            }
+            return upgraded
+        }
+
+        if (host == "drive.google.com" || host.endsWith(".drive.google.com")) {
+            if (DRIVE_SZ_PARAM_REGEX.containsMatchIn(trimmed)) {
+                return DRIVE_SZ_PARAM_REGEX.replace(trimmed, "$1sz=w1600")
+            }
+            if (path.startsWith("/thumbnail")) {
+                val sep = if ('?' in trimmed) "&" else "?"
+                return "${trimmed}${sep}sz=w1600"
+            }
+        }
+
+        return trimmed
+    }
+
     /**
      * Запускає Google Meet (або інший зовнішній URL) через системний `ACTION_VIEW`.
      * Якщо Meet не встановлено, Android відкриє чистий `https://meet.google.com/...` у браузері.
@@ -133,3 +178,6 @@ object ClassroomUrlUtils {
         return false
     }
 }
+
+fun upgradeClassroomImageUrl(rawUrl: String): String =
+    ClassroomUrlUtils.upgradeClassroomImageUrl(rawUrl)

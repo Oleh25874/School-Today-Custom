@@ -3,9 +3,9 @@ package com.schooltoday.app.ui.screens
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
-import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.size
@@ -19,37 +19,37 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.schooltoday.app.ui.viewmodel.ClassroomViewModel
 
+private const val DETAIL_POLL_INTERVAL_MS = 75L
+private const val DETAIL_MAX_ATTEMPTS = 34
+private const val DETAIL_POST_FINISH_TIMEOUT_MS = 2_500L
+private const val DETAIL_OVERALL_TIMEOUT_MS = 6_000L
+
 /**
  * Прихований WebView-екстрактор деталей окремого завдання Google Classroom.
- * Повністю ізольований від шкільного щоденника, використовує сесію WebView [CookieManager].
+ * Повністю ізольований від шкільного щоденника, використовує спільний прогрітий WebView.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun HiddenDetailExtractor(
     url: String,
+    syncTrigger: Int = 0,
     onExtracted: (String) -> Unit,
     onAuthRequired: () -> Unit,
 ) {
     val context = LocalContext.current
     val handler = remember { Handler(Looper.getMainLooper()) }
-    val lastUrl = remember { arrayOf<String?>(null) }
+    val lastKey = remember { arrayOf<String?>(null) }
 
-    val webView = remember {
-        WebView(context).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-        }
-    }
+    val webView = remember { SharedClassroomScraperWebView.acquire(context) }
 
     DisposableEffect(Unit) {
         onDispose {
             handler.removeCallbacksAndMessages(null)
-            CookieManager.getInstance().flush()
-            webView.destroy()
+            SharedClassroomScraperWebView.release(webView)
         }
     }
+
+    val requestKey = "$url#$syncTrigger"
 
     AndroidView(
         factory = { webView },
@@ -57,30 +57,40 @@ fun HiddenDetailExtractor(
             .size(1.dp)
             .alpha(0f),
         update = { view ->
-            if (lastUrl[0] == url) return@AndroidView
-            lastUrl[0] = url
+            if (lastKey[0] == requestKey) return@AndroidView
+            lastKey[0] = requestKey
             handler.removeCallbacksAndMessages(null)
+            view.stopLoading()
+            val token = SharedClassroomScraperWebView.nextRequestToken()
             var finished = false
 
+            fun isStale(): Boolean = finished || !SharedClassroomScraperWebView.isCurrentToken(token)
+
             fun finishWith(json: String) {
-                if (finished) return
+                if (isStale()) return
                 finished = true
                 handler.removeCallbacksAndMessages(null)
                 onExtracted(json)
             }
 
             fun finishAuthRequired() {
-                if (finished) return
+                if (isStale()) return
                 finished = true
                 handler.removeCallbacksAndMessages(null)
                 onAuthRequired()
             }
 
             view.webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    v: WebView?,
+                    request: WebResourceRequest?,
+                ): WebResourceResponse? = SharedClassroomScraperWebView.shouldInterceptRequest(request)
+
                 override fun shouldOverrideUrlLoading(
                     v: WebView?,
                     request: WebResourceRequest?,
                 ): Boolean {
+                    if (isStale()) return true
                     val target = request?.url?.toString().orEmpty()
                     if ("accounts.google.com" in target) {
                         finishAuthRequired()
@@ -100,7 +110,7 @@ fun HiddenDetailExtractor(
                 }
 
                 override fun onPageFinished(v: WebView?, loadedUrl: String?) {
-                    if (finished) return
+                    if (isStale()) return
                     val currentUrl = loadedUrl.orEmpty()
                     if ("accounts.google.com" in currentUrl) {
                         finishAuthRequired()
@@ -110,20 +120,22 @@ fun HiddenDetailExtractor(
 
                     handler.removeCallbacksAndMessages(null)
                     fun attemptExtract(attempt: Int) {
-                        if (finished) return
+                        if (isStale()) return
                         v?.evaluateJavascript(DETAIL_EXTRACTOR_JS) { json ->
+                            if (isStale()) return@evaluateJavascript
                             val raw = json ?: "{}"
-                            if (ClassroomViewModel.hasDetailContent(raw) || attempt >= 35) {
+                            if (ClassroomViewModel.hasDetailContent(raw) || attempt >= DETAIL_MAX_ATTEMPTS) {
                                 finishWith(raw)
                             } else {
-                                handler.postDelayed({ attemptExtract(attempt + 1) }, 150L)
+                                handler.postDelayed({ attemptExtract(attempt + 1) }, DETAIL_POLL_INTERVAL_MS)
                             }
                         }
                     }
-                    handler.postDelayed({ attemptExtract(1) }, 100L)
+                    attemptExtract(1)
+                    handler.postDelayed({ finishWith("{}") }, DETAIL_POST_FINISH_TIMEOUT_MS)
                 }
             }
-            handler.postDelayed({ finishWith("{}") }, 10_000L)
+            handler.postDelayed({ finishWith("{}") }, DETAIL_OVERALL_TIMEOUT_MS)
             view.loadUrl(url)
         },
     )
@@ -182,9 +194,34 @@ private const val DETAIL_EXTRACTOR_JS = """
         if (href.indexOf(blockedHosts[h]) !== -1) { skipHost = true; break; }
       }
       if (skipHost) continue;
-      var imgEl = a.querySelector('img[alt], img[src]');
+      var imgEl = a.querySelector('img[alt], img[src], img[srcset], img[data-src]');
       var imgAlt = imgEl ? (imgEl.getAttribute('alt') || '') : '';
-      var thumbUrl = imgEl ? (imgEl.src || '') : '';
+      var thumbUrl = '';
+      if (imgEl) {
+        var srcset = imgEl.getAttribute('srcset') || imgEl.srcset || '';
+        if (srcset) {
+          var sParts = srcset.split(',');
+          var bestScore = -1;
+          for (var si = 0; si < sParts.length; si++) {
+            var seg = sParts[si].trim();
+            if (!seg) continue;
+            var toks = seg.split(/\s+/);
+            var cand = toks[0] || '';
+            if (!cand || cand.indexOf('http') !== 0) continue;
+            var sc = 1;
+            if (toks[1]) {
+              var wm = toks[1].match(/^(\d+)w$/i);
+              var xm = toks[1].match(/^(\d+(?:\.\d+)?)x$/i);
+              if (wm) sc = parseInt(wm[1], 10);
+              else if (xm) sc = Math.round(parseFloat(xm[1]) * 1000);
+            }
+            if (sc >= bestScore) { bestScore = sc; thumbUrl = cand; }
+          }
+        }
+        if (!thumbUrl) {
+          thumbUrl = imgEl.currentSrc || imgEl.src || imgEl.getAttribute('data-src') || '';
+        }
+      }
       var rawAttTitle = (a.getAttribute('aria-label') || a.getAttribute('title') || a.innerText || imgAlt || '').trim().split('\n')[0].trim();
       var low = rawAttTitle.toLowerCase();
       var skipTitle = false;

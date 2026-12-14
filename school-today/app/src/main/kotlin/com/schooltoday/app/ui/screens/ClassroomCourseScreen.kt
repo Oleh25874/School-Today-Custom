@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -63,7 +66,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -158,7 +163,6 @@ fun ClassroomCourseScreen(
                                 CourseSectionTab.CLASSWORK -> viewModel.refreshCourseClasswork()
                             }
                         },
-                        enabled = !isSyncing,
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
@@ -686,7 +690,7 @@ internal fun StreamImagesGallery(
     val imgShape = RoundedCornerShape(spec.controlRadius)
 
     if (imageUrls.size == 1) {
-        val imgUrl = imageUrls[0]
+        val imgUrl = ClassroomUrlUtils.upgradeClassroomImageUrl(imageUrls[0])
         RemoteImage(
             url = imgUrl,
             contentDescription = stringResource(R.string.classroom_image_preview),
@@ -722,7 +726,8 @@ internal fun StreamImagesGallery(
                 itemsIndexed(
                     items = imageUrls,
                     key = { index, url -> "${index}_$url" },
-                ) { _, imgUrl ->
+                ) { _, rawImgUrl ->
+                    val imgUrl = ClassroomUrlUtils.upgradeClassroomImageUrl(rawImgUrl)
                     RemoteImage(
                         url = imgUrl,
                         contentDescription = stringResource(R.string.classroom_image_preview),
@@ -1048,6 +1053,12 @@ internal fun FullScreenImageDialog(
     onDismiss: () -> Unit,
     onOpenInBrowser: () -> Unit,
 ) {
+    val highResUrl = remember(imageUrl) {
+        ClassroomUrlUtils.upgradeClassroomImageUrl(imageUrl)
+    }
+    var scale by remember(highResUrl) { mutableFloatStateOf(1f) }
+    var offset by remember(highResUrl) { mutableStateOf(Offset.Zero) }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -1055,15 +1066,49 @@ internal fun FullScreenImageDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.94f)),
+                .background(Color.Black.copy(alpha = 0.94f))
+                .pointerInput(highResUrl) {
+                    detectTapGestures(
+                        onDoubleTap = {
+                            if (scale > 1.2f) {
+                                scale = 1f
+                                offset = Offset.Zero
+                            } else {
+                                scale = 2.5f
+                            }
+                        },
+                    )
+                }
+                .pointerInput(highResUrl) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        val nextScale = (scale * zoom).coerceIn(1f, 4f)
+                        scale = nextScale
+                        offset = if (nextScale > 1f) {
+                            val maxX = size.width * (nextScale - 1f) / 2f
+                            val maxY = size.height * (nextScale - 1f) / 2f
+                            Offset(
+                                x = (offset.x + pan.x).coerceIn(-maxX, maxX),
+                                y = (offset.y + pan.y).coerceIn(-maxY, maxY),
+                            )
+                        } else {
+                            Offset.Zero
+                        }
+                    }
+                },
         ) {
             RemoteImage(
-                url = imageUrl,
+                url = highResUrl,
                 contentDescription = stringResource(R.string.classroom_image_preview),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(AppSpacing.lg),
+                    .padding(AppSpacing.lg)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    },
             )
             Row(
                 modifier = Modifier

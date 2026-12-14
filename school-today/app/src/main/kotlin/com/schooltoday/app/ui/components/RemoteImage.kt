@@ -129,39 +129,82 @@ private suspend fun loadBitmap(context: Context, url: String): ImageBitmap? =
 
             RemoteImageCache.readDisk(context, url)?.let { return@runCatching it }
 
-            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10_000
-                readTimeout = 15_000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", ApiClient.USER_AGENT)
-                setRequestProperty("Accept", "image/webp,image/apng,image/*,*/*;q=0.8")
-                val host = runCatching { URL(url).host.orEmpty() }.getOrDefault("")
-                if (host.endsWith("school-today.com", ignoreCase = true)) {
-                    CookieJar(context).header()?.let { setRequestProperty("Cookie", it) }
-                } else if (
-                    host.endsWith("google.com", ignoreCase = true) ||
-                    host.endsWith("googleusercontent.com", ignoreCase = true) ||
-                    host.endsWith("ggpht.com", ignoreCase = true)
-                ) {
-                    runCatching { CookieManager.getInstance().getCookie(url) }
-                        .getOrNull()
-                        ?.takeIf { it.isNotBlank() }
-                        ?.let { setRequestProperty("Cookie", it) }
-                }
+            val bytes = fetchImageBytesWithRedirects(context, url) ?: return@runCatching null
+            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            if (decoded != null) {
+                RemoteImageCache.writeDisk(context, url, bytes)
             }
-            try {
-                val code = connection.responseCode
-                if (code !in 200..299) {
-                    return@runCatching null
-                }
-                val bytes = connection.inputStream.use { it.readBytes() }
-                val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                if (decoded != null) {
-                    RemoteImageCache.writeDisk(context, url, bytes)
-                }
-                decoded
-            } finally {
-                connection.disconnect()
-            }
+            decoded
         }.getOrNull()
     }
+
+private fun isGoogleImageHost(host: String): Boolean =
+    host.endsWith("google.com", ignoreCase = true) ||
+        host.endsWith("googleusercontent.com", ignoreCase = true) ||
+        host.endsWith("ggpht.com", ignoreCase = true)
+
+private fun buildGoogleCookieHeader(url: String): String? {
+    val cookieManager = runCatching { CookieManager.getInstance() }.getOrNull() ?: return null
+    val merged = LinkedHashMap<String, String>()
+    val sources = listOf(
+        "https://google.com",
+        "https://drive.google.com",
+        "https://classroom.google.com",
+        url,
+    )
+    for (source in sources) {
+        val raw = runCatching { cookieManager.getCookie(source) }.getOrNull().orEmpty()
+        if (raw.isBlank()) continue
+        for (pair in raw.split(';')) {
+            val idx = pair.indexOf('=')
+            if (idx <= 0) continue
+            val name = pair.substring(0, idx).trim()
+            val value = pair.substring(idx + 1).trim()
+            if (name.isNotEmpty()) {
+                merged[name] = value
+            }
+        }
+    }
+    if (merged.isEmpty()) return null
+    return merged.entries.joinToString("; ") { "${it.key}=${it.value}" }
+}
+
+private fun fetchImageBytesWithRedirects(
+    context: Context,
+    startUrl: String,
+    maxRedirects: Int = 5,
+): ByteArray? {
+    var currentUrl = startUrl
+    for (hop in 0..maxRedirects) {
+        val parsed = URL(currentUrl)
+        val connection = (parsed.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10_000
+            readTimeout = 15_000
+            instanceFollowRedirects = false
+            setRequestProperty("User-Agent", ApiClient.USER_AGENT)
+            setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+            val host = parsed.host.orEmpty()
+            if (host.endsWith("school-today.com", ignoreCase = true)) {
+                CookieJar(context).header()?.let { setRequestProperty("Cookie", it) }
+            } else if (isGoogleImageHost(host)) {
+                buildGoogleCookieHeader(currentUrl)?.let { setRequestProperty("Cookie", it) }
+            }
+        }
+        try {
+            val code = connection.responseCode
+            if (code in 300..399) {
+                val location = connection.getHeaderField("Location")?.trim().orEmpty()
+                if (location.isBlank()) return null
+                currentUrl = URL(parsed, location).toString()
+                continue
+            }
+            if (code !in 200..299) {
+                return null
+            }
+            return connection.inputStream.use { it.readBytes() }
+        } finally {
+            connection.disconnect()
+        }
+    }
+    return null
+}

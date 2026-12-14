@@ -9,6 +9,7 @@ import com.schooltoday.app.model.ClassroomCourse
 import com.schooltoday.app.model.ClassroomTab
 import com.schooltoday.app.model.StreamPost
 import com.schooltoday.app.model.StreamPostType
+import com.schooltoday.app.ui.screens.ClassroomUrlUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -198,8 +199,8 @@ class ClassroomCache(context: Context) {
             val imgsArr = po.optJSONArray("imageUrls") ?: JSONArray()
             val imageUrls = ArrayList<String>(imgsArr.length())
             for (j in 0 until imgsArr.length()) {
-                val img = imgsArr.optString(j)
-                if (img.isNotBlank()) imageUrls.add(img)
+                val img = ClassroomUrlUtils.upgradeClassroomImageUrl(imgsArr.optString(j))
+                if (img.isNotBlank() && img !in imageUrls) imageUrls.add(img)
             }
             posts.add(
                 StreamPost(
@@ -260,7 +261,7 @@ class ClassroomCache(context: Context) {
                     title = ao.optString("title"),
                     url = ao.optString("url"),
                     type = type,
-                    thumbnailUrl = ao.optString("thumbnailUrl"),
+                    thumbnailUrl = ClassroomUrlUtils.upgradeClassroomImageUrl(ao.optString("thumbnailUrl")),
                 ),
             )
         }

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material3.Button
@@ -111,6 +112,12 @@ fun ClassroomDetailScreen(
                     modifier = Modifier.weight(1f),
                 )
                 if (assignment != null) {
+                    IconButton(onClick = { viewModel.refreshDetail() }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Refresh,
+                            contentDescription = stringResource(R.string.classroom_refresh),
+                        )
+                    }
                     IconButton(onClick = { onOpenWeb(assignment.url, assignment.title) }) {
                         Icon(
                             imageVector = Icons.Outlined.OpenInBrowser,
@@ -309,6 +316,7 @@ fun ClassroomDetailScreen(
         if (assignment != null && state.isLoadingDetail) {
             HiddenDetailExtractor(
                 url = assignment.url,
+                syncTrigger = state.detailSyncTrigger,
                 onExtracted = { json -> viewModel.onDetailExtracted(assignment.id, json) },
                 onAuthRequired = { viewModel.onDetailAuthRequired() },
             )

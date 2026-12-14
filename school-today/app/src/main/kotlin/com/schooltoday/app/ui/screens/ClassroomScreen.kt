@@ -93,7 +93,6 @@ fun ClassroomScreen(
                 Row {
                     IconButton(
                         onClick = { viewModel.refreshCourses() },
-                        enabled = !state.isSyncingCourses,
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
