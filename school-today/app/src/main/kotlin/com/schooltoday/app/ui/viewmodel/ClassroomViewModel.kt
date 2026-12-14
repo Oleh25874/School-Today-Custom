@@ -106,7 +106,11 @@ class ClassroomViewModel(
             val mergedForTab = parsed.map { item ->
                 val prev = existingById[item.id]
                 if (prev != null && (prev.description.isNotBlank() || prev.attachments.isNotEmpty())) {
-                    item.copy(description = prev.description, attachments = prev.attachments)
+                    item.copy(
+                        publishedDate = item.publishedDate.ifBlank { prev.publishedDate },
+                        description = prev.description,
+                        attachments = prev.attachments,
+                    )
                 } else {
                     item
                 }
@@ -183,12 +187,16 @@ class ClassroomViewModel(
 
     fun onDetailExtracted(assignmentId: String, rawJson: String) {
         viewModelScope.launch {
-            val (desc, attachments) = parseDetailJson(rawJson)
+            val detail = parseDetailJson(rawJson)
             val updated = _state.value.assignments.map { item ->
                 if (item.id == assignmentId) {
                     item.copy(
-                        description = desc.ifBlank { item.description },
-                        attachments = if (attachments.isNotEmpty()) attachments else item.attachments,
+                        title = detail.title.ifBlank { item.title },
+                        courseName = detail.courseName.ifBlank { item.courseName },
+                        publishedDate = detail.publishedDate.ifBlank { item.publishedDate },
+                        dueText = detail.dueText.ifBlank { item.dueText },
+                        description = detail.description.ifBlank { item.description },
+                        attachments = if (detail.attachments.isNotEmpty()) detail.attachments else item.attachments,
                     )
                 } else {
                     item
@@ -204,6 +212,15 @@ class ClassroomViewModel(
         }
     }
 
+    private data class DetailPayload(
+        val title: String = "",
+        val courseName: String = "",
+        val publishedDate: String = "",
+        val dueText: String = "",
+        val description: String = "",
+        val attachments: List<ClassroomAttachment> = emptyList(),
+    )
+
     private fun parseAssignmentsJson(tab: ClassroomTab, rawJson: String): List<ClassroomAssignment> {
         val clean = unwrapJsString(rawJson)
         if (clean.isBlank() || clean == "null") return emptyList()
@@ -214,16 +231,24 @@ class ClassroomViewModel(
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val url = o.optString("url").trim()
-                val title = cleanTitle(o.optString("title"))
-                if (url.isEmpty() || title.isEmpty()) continue
+                val rawTitle = cleanTitle(o.optString("title"))
+                if (url.isEmpty() || rawTitle.isEmpty()) continue
+                val (title, course, publishedDate, due) = splitConcatenatedMeta(
+                    rawTitle = rawTitle,
+                    rawCourse = o.optString("course").trim(),
+                    rawPublished = o.optString("publishedDate").trim(),
+                    rawDue = o.optString("due").trim(),
+                )
+                if (title.isEmpty()) continue
                 val id = "${tab.name}_${url.hashCode()}"
                 if (!seen.add(id)) continue
                 result.add(
                     ClassroomAssignment(
                         id = id,
                         title = title,
-                        courseName = o.optString("course").trim().ifEmpty { "Google Classroom" },
-                        dueText = o.optString("due").trim(),
+                        courseName = course.ifEmpty { "Google Classroom" },
+                        publishedDate = publishedDate,
+                        dueText = due,
                         url = url,
                         tab = tab,
                     ),
@@ -233,11 +258,64 @@ class ClassroomViewModel(
         }.getOrDefault(emptyList())
     }
 
-    private fun parseDetailJson(rawJson: String): Pair<String, List<ClassroomAttachment>> {
+    private data class NormalizedAssignmentMeta(
+        val title: String,
+        val courseName: String,
+        val publishedDate: String,
+        val dueText: String,
+    )
+
+    private fun splitConcatenatedMeta(
+        rawTitle: String,
+        rawCourse: String,
+        rawPublished: String,
+        rawDue: String,
+    ): NormalizedAssignmentMeta {
+        var title = rawTitle.trim()
+        var course = rawCourse.trim()
+        var published = rawPublished.trim()
+        var due = rawDue.trim()
+
+        val postedRegex = Regex("""(Опубліковано|Posted|Оновлено|Edited)\b.*$""", RegexOption.IGNORE_CASE)
+        if (published.isEmpty()) {
+            val dueMatch = postedRegex.find(due)
+            if (dueMatch != null && dueMatch.range.first == 0) {
+                published = due
+                due = ""
+            }
+        }
+        val titlePostedMatch = postedRegex.find(title)
+        if (titlePostedMatch != null) {
+            if (published.isEmpty()) {
+                published = titlePostedMatch.value.trim()
+            }
+            title = title.substring(0, titlePostedMatch.range.first).trim()
+            // Якщо перед "Опубліковано" прилип код класу/групи на кшталт "10-Б" або "9-А"
+            val gluedClassMatch = Regex("""(\d{1,2}-[А-ЯІЇЄҐA-Z])$""").find(title)
+            if (gluedClassMatch != null) {
+                if (course.isEmpty() || course == "Google Classroom") {
+                    course = gluedClassMatch.value
+                }
+                title = title.substring(0, gluedClassMatch.range.first).trim()
+            }
+        }
+        return NormalizedAssignmentMeta(
+            title = title,
+            courseName = course,
+            publishedDate = published,
+            dueText = due,
+        )
+    }
+
+    private fun parseDetailJson(rawJson: String): DetailPayload {
         val clean = unwrapJsString(rawJson)
-        if (clean.isBlank() || clean == "null") return "" to emptyList()
+        if (clean.isBlank() || clean == "null") return DetailPayload()
         return runCatching {
             val obj = JSONObject(clean)
+            val title = cleanTitle(obj.optString("title"))
+            val courseName = obj.optString("courseName").trim()
+            val publishedDate = obj.optString("publishedDate").trim()
+            val dueText = obj.optString("dueText").trim()
             val desc = obj.optString("description").trim()
             val arr = obj.optJSONArray("attachments") ?: JSONArray()
             val list = ArrayList<ClassroomAttachment>(arr.length())
@@ -245,18 +323,26 @@ class ClassroomViewModel(
             for (i in 0 until arr.length()) {
                 val a = arr.optJSONObject(i) ?: continue
                 val url = a.optString("url").trim()
-                val title = a.optString("title").trim()
+                val rawTitle = a.optString("title").trim()
                 if (url.isEmpty() || !seen.add(url)) continue
+                val cleanedTitle = cleanAttachmentTitle(rawTitle)
                 list.add(
                     ClassroomAttachment(
-                        title = title.ifEmpty { guessAttachmentTitle(url) },
+                        title = cleanedTitle.ifEmpty { guessAttachmentTitle(url) },
                         url = url,
-                        type = detectAttachmentType(url, title),
+                        type = detectAttachmentType(url, rawTitle),
                     ),
                 )
             }
-            desc to list
-        }.getOrDefault("" to emptyList())
+            DetailPayload(
+                title = title,
+                courseName = courseName,
+                publishedDate = publishedDate,
+                dueText = dueText,
+                description = desc,
+                attachments = list,
+            )
+        }.getOrDefault(DetailPayload())
     }
 
     private fun parseAnnouncementsJson(
@@ -282,13 +368,14 @@ class ClassroomViewModel(
                 for (j in 0 until attArr.length()) {
                     val ao = attArr.optJSONObject(j) ?: continue
                     val aUrl = ao.optString("url").trim()
-                    val aTitle = ao.optString("title").trim()
+                    val rawAttTitle = ao.optString("title").trim()
                     if (aUrl.isEmpty()) continue
+                    val cleanedAttTitle = cleanAttachmentTitle(rawAttTitle)
                     attachments.add(
                         ClassroomAttachment(
-                            title = aTitle.ifEmpty { guessAttachmentTitle(aUrl) },
+                            title = cleanedAttTitle.ifEmpty { guessAttachmentTitle(aUrl) },
                             url = aUrl,
-                            type = detectAttachmentType(aUrl, aTitle),
+                            type = detectAttachmentType(aUrl, rawAttTitle),
                         ),
                     )
                 }
@@ -345,6 +432,21 @@ class ClassroomViewModel(
             )
             .replace(Regex("(Estigfend|Завантаження відомостей).*$", RegexOption.IGNORE_CASE), "")
             .trim()
+
+    private fun cleanAttachmentTitle(raw: String): String {
+        var cleaned = raw.trim()
+        val ariaPrefix = Regex(
+            "^(Вкладений файл|Прикріплений файл|Вкладення|Attachment)\\s*:\\s*",
+            RegexOption.IGNORE_CASE,
+        )
+        val typePrefix = Regex(
+            "^(PDF|Документ Google|Документ|Google Docs|Document|Презентація Google|Презентація|Google Slides|Slides|Presentation|Таблиця Google|Таблиця|Google Sheets|Spreadsheet|Форма Google|Форма|Google Forms|Form|Відео YouTube|Відео|YouTube video|Video|Посилання|Link|Веб-сторінка|Web page|Зображення|Image|Файл|File|Невідомий файл|Unknown file|Архів|Archive|Аудіо|Audio|Малюнок|Drawing)\\s*:\\s*",
+            RegexOption.IGNORE_CASE,
+        )
+        cleaned = cleaned.replace(ariaPrefix, "").trim()
+        cleaned = cleaned.replace(typePrefix, "").trim()
+        return cleaned
+    }
 
     private fun unwrapJsString(raw: String): String {
         val trimmed = raw.trim()

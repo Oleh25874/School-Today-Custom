@@ -36,6 +36,7 @@ data class ClassroomAssignment(
     val id: String,
     val title: String,
     val courseName: String,
+    val publishedDate: String = "",
     val dueText: String,
     val url: String,
     val tab: ClassroomTab,

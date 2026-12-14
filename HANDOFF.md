@@ -1,18 +1,20 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.5.4`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.5.5`**.
 
-Реалізовано в релізі `v2.5.4`:
-- **Надійні фонові сповіщення про оцінки:** переведено планування перевірок на гібридну схему `AlarmManager.setAndAllowWhileIdle` (`GradeCheckAlarmReceiver`) + expedited `OneTimeWorkRequest` із резервним `PeriodicWorkRequest` (`KEEP` при старті застосунку, щоб відкриття не скидало таймер). Додано відновлення розкладу після `BOOT_COMPLETED` / `MY_PACKAGE_REPLACED`, дедуплікацію частих перевірок (`lastCheckAtMs`), `getForegroundInfo()` у `GradeCheckWorker` та кнопку «Дозволити роботу у фоні» (`BatteryOptimizationHint`) у налаштуваннях профілю.
+Реалізовано в релізі `v2.5.5`:
+- **Виправлення парсингу та UI деталей Google Classroom:** розділено назву завдання (`title`), предмет (`courseName`) і дату публікації (`publishedDate`) у `ASSIGNMENTS_EXTRACTOR_JS` / `DETAIL_EXTRACTOR_JS` через `TreeWalker` без злиття сусідніх текстових вузлів; виправлено витяг тексту умови завдання (`Умова завдання`) із повторними спробами для SPA; очищено назви вкладень від префіксів доступності (`"Вкладений файл:"`) та типів (`"PDF:"`, `"Документ:"` тощо); піднято `ClassroomCache` (`CACHE_VERSION = 2`) для автоматичного оновлення кешу.
+
+Попередній реліз `v2.5.4`:
+- Надійні фонові сповіщення про оцінки (`AlarmManager` + `WorkManager`).
 
 ## 2. Змінені файли та ключова логіка
-- `school-today/app/src/main/kotlin/com/schooltoday/app/data/notifications/GradeCheckAlarmReceiver.kt`: ресивер для `ACTION_CHECK_GRADES`, `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`.
-- `school-today/app/src/main/kotlin/com/schooltoday/app/data/notifications/GradeNotificationScheduler.kt`: гібридний планувальник (`AlarmManager.setAndAllowWhileIdle` + `WorkManager` `KEEP` при `syncIfEnabled()` + `OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST`).
-- `school-today/app/src/main/kotlin/com/schooltoday/app/data/notifications/GradeCheckWorker.kt`: `KEY_FORCE`, дедуплікація за `lastCheckAtMs` (`wasCheckedRecently()`), `getForegroundInfo()`.
-- `school-today/app/src/main/kotlin/com/schooltoday/app/data/settings/GradeNotificationStore.kt`: збереження `lastCheckAtMs`.
-- `school-today/app/src/main/AndroidManifest.xml`: дозволи `RECEIVE_BOOT_COMPLETED`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` та реєстрація `GradeCheckAlarmReceiver`.
-- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/SettingsScreen.kt`, `school-today/app/src/main/res/values/strings.xml`: `BatteryOptimizationHint` у `GradeNotificationsSection`.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/model/Classroom.kt`: додано `publishedDate` у `ClassroomAssignment`.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/data/local/ClassroomCache.kt`: додано `CACHE_VERSION = 2` та збереження/читання `publishedDate`.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/ClassroomScreen.kt`: оновлено `ASSIGNMENTS_EXTRACTOR_JS` (`TreeWalker` + роздільні поля) та `ClassroomAssignmentCard`.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/ClassroomDetailScreen.kt`: оновлено `HiddenDetailExtractor` (повторні спроби), `DETAIL_EXTRACTOR_JS` (витяг `title`, `courseName`, `publishedDate`, `dueText`, `description`), та UI-відображення окремих полів.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/viewmodel/ClassroomViewModel.kt`: додано `splitConcatenatedMeta()`, `cleanAttachmentTitle()` та оновлено `parseDetailJson()` / `onDetailExtracted()`.
 
 ## 3. Архітектурні рішення та обмеження
 - **Один таск — одна сесія:** щойно фіча зібрана й закомічена, потрібно коротко оновити `HANDOFF.md`; постійні правила проєкту зафіксовані в `AGENTS.md`.
@@ -22,6 +24,6 @@
 - **Доменне правило (`AGENTS.md`):** домашнє завдання на урок `L_i` береться з `L_{i-1}.homework`; основний акаунт і «Розклад Насті» не змішувати.
 
 ## 4. Точний наступний крок
-1. Перевірити статус CI-білду для тегу `v2.5.4` на GitHub Actions і переконатися, що APK зібрався без помилок.
-2. Перевірити на пристрої, що фонові сповіщення приходять за розкладом (кожні 2 години) при вимкненому екрані, а також роботу кнопки «Дозволити роботу у фоні».
+1. Перевірити статус CI-білду для тегу `v2.5.5` на GitHub Actions і переконатися, що APK зібрався без помилок.
+2. Перевірити на пристрої екран списку й деталей Google Classroom (розділення `title`/`courseName`/`publishedDate`, текст умови завдання та очищені назви вкладень).
 3. Якщо буде запит на подальшу оптимізацію мережі — почати з `school-today/app/src/main/kotlin/com/schooltoday/app/data/remote/ApiClient.kt` (переведення з `HttpURLConnection` на спільний `OkHttpClient`).

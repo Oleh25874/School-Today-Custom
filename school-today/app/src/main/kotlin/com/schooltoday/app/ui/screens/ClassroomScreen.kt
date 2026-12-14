@@ -324,12 +324,13 @@ private fun ClassroomAssignmentCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
                     shape = RoundedCornerShape(spec.badgeRadius),
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                    modifier = Modifier.weight(1f, fill = false),
                 ) {
                     Text(
                         text = assignment.courseName,
@@ -340,7 +341,8 @@ private fun ClassroomAssignmentCard(
                         modifier = Modifier.padding(horizontal = AppSpacing.sm, vertical = AppSpacing.xs),
                     )
                 }
-                if (assignment.dueText.isNotBlank()) {
+                val metaDate = assignment.dueText.ifBlank { assignment.publishedDate }
+                if (metaDate.isNotBlank()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
@@ -356,7 +358,7 @@ private fun ClassroomAssignmentCard(
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = assignment.dueText,
+                            text = metaDate,
                             style = MaterialTheme.typography.labelSmall,
                             color = if (assignment.tab == ClassroomTab.MISSING) {
                                 MaterialTheme.colorScheme.error
@@ -805,9 +807,36 @@ private fun buildCoursePostsJs(courseName: String, courseUrl: String): String {
 private const val ASSIGNMENTS_EXTRACTOR_JS = """
 (function() {
   try {
-    var iconPrefix = /^(assignment(?:_turned_in|_late)?|quiz|description|menu_book|book|folder|help_outline|info)\s*/i;
+    var iconPrefix = /^(assignment(?:_turned_in|_late)?|quiz|description|menu_book|book|folder|help_outline|info|more_vert)\s*/i;
+    var junkExact = /^(Estigfend|Завантаження відомостей|More options|Інші дії|Додаткові дії)$/i;
     var junkTail = /(Estigfend|Завантаження відомостей).*$/i;
-    var dateRegex = /(\d{1,2}:\d{2}|завтра|сьогодні|строк|термін|due|опубліковано|posted|січ|лют|бер|квіт|трав|черв|лип|серп|вер|жовт|лист|груд)/i;
+    var postedRegex = /^(опубліковано|posted|оновлено|edited)\b/i;
+    var dateRegex = /(\d{1,2}:\d{2}|завтра|сьогодні|строк|термін|без строку|no due date|due|опубліковано|posted|січ|лют|бер|квіт|трав|черв|лип|серп|вер|жовт|лист|груд)/i;
+
+    function collectParts(root) {
+      var parts = [];
+      if (!root) return parts;
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+      var node;
+      while ((node = walker.nextNode())) {
+        var el = node.parentElement;
+        if (!el) continue;
+        var tag = (el.tagName || '').toLowerCase();
+        if (tag === 'script' || tag === 'style' || tag === 'noscript') continue;
+        if (el.closest('[aria-hidden="true"], .material-icons, .google-material-icons')) continue;
+        var raw = (node.nodeValue || '').split('\n');
+        for (var r = 0; r < raw.length; r++) {
+          var s = raw[r].trim().replace(iconPrefix, '').replace(junkTail, '').trim();
+          if (s.length > 0 && !junkExact.test(s)) {
+            if (parts.length === 0 || parts[parts.length - 1] !== s) {
+              parts.push(s);
+            }
+          }
+        }
+      }
+      return parts;
+    }
+
     var items = [];
     var seen = {};
     var links = document.querySelectorAll('a[href*="/c/"][href*="/a/"]');
@@ -817,26 +846,35 @@ private const val ASSIGNMENTS_EXTRACTOR_JS = """
       if (!href || seen[href]) continue;
       seen[href] = true;
       var card = a.closest('[role="listitem"]') || a.closest('li') || a.parentElement;
-      var rawText = (card ? card.innerText : a.innerText) || '';
-      var lines = rawText.split('\n').map(function(s) {
-        return s.trim().replace(iconPrefix, '').replace(junkTail, '').trim();
-      }).filter(function(s) { return s.length > 0; });
+      var aParts = collectParts(a);
+      var cardParts = collectParts(card);
+      var lines = cardParts.length > 0 ? cardParts : aParts;
       if (lines.length === 0) continue;
-      var aLines = (a.innerText || '').split('\n').map(function(s) {
-        return s.trim().replace(iconPrefix, '').replace(junkTail, '').trim();
-      }).filter(function(s) { return s.length > 0; });
-      var title = aLines[0] || lines[0];
+
+      var title = aParts[0] || lines[0];
+      var publishedDate = '';
       var due = '';
-      var course = 'Google Classroom';
+      var course = '';
+
       for (var j = 0; j < lines.length; j++) {
-        if (lines[j] === title) continue;
-        if (!due && dateRegex.test(lines[j])) {
-          due = lines[j];
-        } else if (course === 'Google Classroom' && !dateRegex.test(lines[j])) {
-          course = lines[j];
+        var line = lines[j];
+        if (line === title) continue;
+        if (!publishedDate && postedRegex.test(line)) {
+          publishedDate = line;
+        } else if (!due && dateRegex.test(line)) {
+          due = line;
+        } else if (!course && !dateRegex.test(line)) {
+          course = line;
         }
       }
-      items.push({ title: title, course: course, due: due, url: href });
+
+      items.push({
+        title: title,
+        course: course || 'Google Classroom',
+        publishedDate: publishedDate,
+        due: due,
+        url: href
+      });
     }
     return JSON.stringify(items);
   } catch (e) {

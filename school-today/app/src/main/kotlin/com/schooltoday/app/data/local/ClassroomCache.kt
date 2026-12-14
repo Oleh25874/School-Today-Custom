@@ -20,6 +20,10 @@ class ClassroomCache(context: Context) {
 
     private val file = File(context.filesDir, "classroom_cache.json")
 
+    companion object {
+        private const val CACHE_VERSION = 2
+    }
+
     data class Snapshot(
         val assignments: List<ClassroomAssignment>,
         val announcements: List<ClassroomAnnouncement>,
@@ -30,6 +34,9 @@ class ClassroomCache(context: Context) {
         if (!file.exists()) return@withContext null
         runCatching {
             val root = JSONObject(file.readText(Charsets.UTF_8))
+            if (root.optInt("version", 1) < CACHE_VERSION) {
+                return@withContext null
+            }
             val arr = root.optJSONArray("assignments") ?: JSONArray()
             val list = ArrayList<ClassroomAssignment>(arr.length())
             for (i in 0 until arr.length()) {
@@ -57,6 +64,7 @@ class ClassroomCache(context: Context) {
                         id = o.optString("id"),
                         title = o.optString("title"),
                         courseName = o.optString("courseName"),
+                        publishedDate = o.optString("publishedDate"),
                         dueText = o.optString("dueText"),
                         url = o.optString("url"),
                         tab = tab,
@@ -113,6 +121,7 @@ class ClassroomCache(context: Context) {
         announcements: List<ClassroomAnnouncement> = emptyList(),
     ) = withContext(Dispatchers.IO) {
         val root = JSONObject().apply {
+            put("version", CACHE_VERSION)
             put("savedAtMs", System.currentTimeMillis())
             put(
                 "announcements",
@@ -155,6 +164,7 @@ class ClassroomCache(context: Context) {
                                 put("id", item.id)
                                 put("title", item.title)
                                 put("courseName", item.courseName)
+                                put("publishedDate", item.publishedDate)
                                 put("dueText", item.dueText)
                                 put("url", item.url)
                                 put("tab", item.tab.name)
