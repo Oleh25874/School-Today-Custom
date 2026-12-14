@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.BorderStroke
@@ -25,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -91,10 +94,17 @@ fun ClassroomDetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val assignment = state.assignments.firstOrNull { it.id == assignmentId }
+    val hasAssignment = assignment != null
 
-    LaunchedEffect(assignmentId) {
-        if (assignment != null && assignment.description.isBlank() && assignment.attachments.isEmpty()) {
-            viewModel.setDetailLoading(true)
+    LaunchedEffect(assignmentId, hasAssignment) {
+        val current = assignment ?: return@LaunchedEffect
+        val needsFetch = current.description.isBlank() && current.attachments.isEmpty()
+        viewModel.setDetailLoading(needsFetch)
+    }
+
+    DisposableEffect(assignmentId) {
+        onDispose {
+            viewModel.setDetailLoading(false)
         }
     }
 
@@ -265,6 +275,7 @@ fun ClassroomDetailScreen(
             HiddenDetailExtractor(
                 url = assignment.url,
                 onExtracted = { json -> viewModel.onDetailExtracted(assignment.id, json) },
+                onAuthRequired = { viewModel.onDetailAuthRequired() },
             )
         }
     }
@@ -326,6 +337,7 @@ private fun attachmentMeta(type: ClassroomAttachmentType): Pair<ImageVector, Str
     ClassroomAttachmentType.PDF -> Icons.Outlined.PictureAsPdf to stringResource(R.string.classroom_type_pdf)
     ClassroomAttachmentType.FORM -> Icons.Outlined.Quiz to stringResource(R.string.classroom_type_form)
     ClassroomAttachmentType.VIDEO -> Icons.Outlined.PlayCircleOutline to stringResource(R.string.classroom_type_video)
+    ClassroomAttachmentType.IMAGE -> Icons.Outlined.Image to stringResource(R.string.classroom_type_image)
     ClassroomAttachmentType.LINK -> Icons.Outlined.Link to stringResource(R.string.classroom_type_link)
 }
 
@@ -334,6 +346,7 @@ private fun attachmentMeta(type: ClassroomAttachmentType): Pair<ImageVector, Str
 private fun HiddenDetailExtractor(
     url: String,
     onExtracted: (String) -> Unit,
+    onAuthRequired: () -> Unit,
 ) {
     val context = LocalContext.current
     val handler = remember { Handler(Looper.getMainLooper()) }
@@ -364,17 +377,61 @@ private fun HiddenDetailExtractor(
             if (lastUrl[0] == url) return@AndroidView
             lastUrl[0] = url
             handler.removeCallbacksAndMessages(null)
+            var finished = false
+
+            fun finishWith(json: String) {
+                if (finished) return
+                finished = true
+                handler.removeCallbacksAndMessages(null)
+                onExtracted(json)
+            }
+
+            fun finishAuthRequired() {
+                if (finished) return
+                finished = true
+                handler.removeCallbacksAndMessages(null)
+                onAuthRequired()
+            }
 
             view.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    v: WebView?,
+                    request: WebResourceRequest?,
+                ): Boolean {
+                    val target = request?.url?.toString().orEmpty()
+                    if ("accounts.google.com" in target) {
+                        finishAuthRequired()
+                        return true
+                    }
+                    return false
+                }
+
+                override fun onReceivedError(
+                    v: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?,
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        finishWith("{}")
+                    }
+                }
+
                 override fun onPageFinished(v: WebView?, loadedUrl: String?) {
+                    if (finished) return
+                    val currentUrl = loadedUrl.orEmpty()
+                    if ("accounts.google.com" in currentUrl) {
+                        finishAuthRequired()
+                        return
+                    }
+                    if ("classroom.google.com" !in currentUrl) return
+
+                    handler.removeCallbacksAndMessages(null)
                     fun attemptExtract(attempt: Int) {
+                        if (finished) return
                         v?.evaluateJavascript(DETAIL_EXTRACTOR_JS) { json ->
                             val raw = json ?: "{}"
-                            val hasContent = raw.contains("\"description\":\"") &&
-                                !raw.contains("\"description\":\"\"") ||
-                                (raw.contains("\"attachments\":[") && !raw.contains("\"attachments\":[]"))
-                            if (hasContent || attempt >= 3) {
-                                onExtracted(raw)
+                            if (ClassroomViewModel.hasDetailContent(raw) || attempt >= 4) {
+                                finishWith(raw)
                             } else {
                                 handler.postDelayed({ attemptExtract(attempt + 1) }, 1200L)
                             }
@@ -383,6 +440,7 @@ private fun HiddenDetailExtractor(
                     handler.postDelayed({ attemptExtract(1) }, 1400L)
                 }
             }
+            handler.postDelayed({ finishWith("{}") }, 15_000L)
             view.loadUrl(url)
         },
     )
@@ -430,7 +488,9 @@ private const val DETAIL_EXTRACTOR_JS = """
         if (href.indexOf(blockedHosts[h]) !== -1) { skipHost = true; break; }
       }
       if (skipHost) continue;
-      var rawAttTitle = (a.getAttribute('aria-label') || a.innerText || '').trim().split('\n')[0].trim();
+      var imgEl = a.querySelector('img[alt]');
+      var imgAlt = imgEl ? (imgEl.getAttribute('alt') || '') : '';
+      var rawAttTitle = (a.getAttribute('aria-label') || a.getAttribute('title') || a.innerText || imgAlt || '').trim().split('\n')[0].trim();
       var low = rawAttTitle.toLowerCase();
       var skipTitle = false;
       for (var k = 0; k < blockedTitles.length; k++) {

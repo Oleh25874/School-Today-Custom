@@ -185,6 +185,10 @@ class ClassroomViewModel(
         _state.update { it.copy(isLoadingDetail = loading) }
     }
 
+    fun onDetailAuthRequired() {
+        _state.update { it.copy(isLoadingDetail = false, needsLogin = true) }
+    }
+
     fun onDetailExtracted(assignmentId: String, rawJson: String) {
         viewModelScope.launch {
             val detail = parseDetailJson(rawJson)
@@ -448,14 +452,6 @@ class ClassroomViewModel(
         return cleaned
     }
 
-    private fun unwrapJsString(raw: String): String {
-        val trimmed = raw.trim()
-        if (trimmed.startsWith("\"") && trimmed.endsWith("\"")) {
-            return runCatching { JSONObject("{\"v\":$trimmed}").getString("v") }.getOrDefault(trimmed)
-        }
-        return trimmed
-    }
-
     private fun detectAttachmentType(url: String, title: String): ClassroomAttachmentType {
         val u = url.lowercase()
         val t = title.lowercase()
@@ -465,6 +461,8 @@ class ClassroomViewModel(
             "docs.google.com/forms" in u || "forms.gle" in u -> ClassroomAttachmentType.FORM
             ".pdf" in u || ".pdf" in t -> ClassroomAttachmentType.PDF
             "youtube.com" in u || "youtu.be" in u -> ClassroomAttachmentType.VIDEO
+            IMAGE_PREFIX_REGEX.containsMatchIn(t) || IMAGE_EXTENSIONS.any { it in u || it in t } ->
+                ClassroomAttachmentType.IMAGE
             else -> ClassroomAttachmentType.LINK
         }
     }
@@ -475,5 +473,29 @@ class ClassroomViewModel(
         "docs.google.com/forms" in url || "forms.gle" in url -> "Форма / Тест"
         "drive.google.com" in url -> "Файл Google Drive"
         else -> "Матеріал"
+    }
+
+    companion object {
+        private val IMAGE_EXTENSIONS = listOf(".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic")
+        private val IMAGE_PREFIX_REGEX = Regex("""(?:^|:\s*)(зображення|image)\s*:""", RegexOption.IGNORE_CASE)
+
+        internal fun unwrapJsString(raw: String): String {
+            val trimmed = raw.trim()
+            if (trimmed.startsWith("\"") && trimmed.endsWith("\"")) {
+                return runCatching { JSONObject("{\"v\":$trimmed}").getString("v") }.getOrDefault(trimmed)
+            }
+            return trimmed
+        }
+
+        internal fun hasDetailContent(rawJson: String?): Boolean {
+            val clean = unwrapJsString(rawJson.orEmpty())
+            if (clean.isBlank() || clean == "null") return false
+            return runCatching {
+                val obj = JSONObject(clean)
+                val desc = obj.optString("description").trim()
+                val attachments = obj.optJSONArray("attachments")
+                desc.isNotEmpty() || (attachments != null && attachments.length() > 0)
+            }.getOrDefault(false)
+        }
     }
 }

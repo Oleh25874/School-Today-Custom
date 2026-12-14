@@ -400,6 +400,7 @@
     <string name="classroom_type_pdf">PDF • Відкрити у переглядачі</string>
     <string name="classroom_type_form">Форма / Тест • Відкрити у переглядачі</string>
     <string name="classroom_type_video">Відео • Відкрити у переглядачі</string>
+    <string name="classroom_type_image">Зображення • Відкрити у переглядачі</string>
     <string name="classroom_type_link">Посилання • Відкрити у переглядачі</string>
     <string name="style_classic">Класичний</string>
     <string name="style_editorial">Папір і Чорнило</string>

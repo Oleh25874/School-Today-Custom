@@ -21,6 +21,7 @@ enum class ClassroomAttachmentType {
     PDF,
     FORM,
     VIDEO,
+    IMAGE,
     LINK,
 }
 

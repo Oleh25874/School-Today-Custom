@@ -84,6 +84,11 @@ fun SchoolTodayApp(
     val session by container.auth.session.collectAsStateWithLifecycle()
     val mainCache by container.mainSnapshotStatus.collectAsStateWithLifecycle()
     val nastyaCache by container.nastyaSnapshotStatus.collectAsStateWithLifecycle()
+    val classroomViewModel: ClassroomViewModel? = if (classroomEnabled) {
+        viewModel(factory = AppViewModelProvider.Factory)
+    } else {
+        null
+    }
 
     SchoolTodayTheme(
         themeMode = designSettings.themeMode,
@@ -238,9 +243,8 @@ fun SchoolTodayApp(
                     )
                 }
                 composable(Destination.Classroom.route) {
-                    if (classroomEnabled) {
-                        val classroomViewModel: ClassroomViewModel =
-                            viewModel(factory = AppViewModelProvider.Factory)
+                    val activeClassroomViewModel = classroomViewModel
+                    if (classroomEnabled && activeClassroomViewModel != null) {
                         ClassroomScreen(
                             onOpenAssignment = { assignment ->
                                 navController.navigate(Routes.classroomDetail(assignment.id))
@@ -248,7 +252,7 @@ fun SchoolTodayApp(
                             onOpenWeb = { url, title ->
                                 navController.navigate(Routes.classroomWeb(url, title))
                             },
-                            viewModel = classroomViewModel,
+                            viewModel = activeClassroomViewModel,
                         )
                     }
                 }
@@ -259,15 +263,15 @@ fun SchoolTodayApp(
                     val assignmentId = android.net.Uri.decode(
                         entry.arguments?.getString("assignmentId").orEmpty(),
                     )
-                    val classroomViewModel: ClassroomViewModel =
-                        viewModel(factory = AppViewModelProvider.Factory)
+                    val activeClassroomViewModel =
+                        classroomViewModel ?: viewModel(factory = AppViewModelProvider.Factory)
                     ClassroomDetailScreen(
                         assignmentId = assignmentId,
                         onBack = { navController.popBackStack() },
                         onOpenWeb = { url, title ->
                             navController.navigate(Routes.classroomWeb(url, title))
                         },
-                        viewModel = classroomViewModel,
+                        viewModel = activeClassroomViewModel,
                     )
                 }
                 composable(
@@ -285,11 +289,6 @@ fun SchoolTodayApp(
                 ) { entry ->
                     val url = android.net.Uri.decode(entry.arguments?.getString("url").orEmpty())
                     val title = android.net.Uri.decode(entry.arguments?.getString("title").orEmpty())
-                    val classroomViewModel: ClassroomViewModel? = if (classroomEnabled) {
-                        viewModel(factory = AppViewModelProvider.Factory)
-                    } else {
-                        null
-                    }
                     ClassroomWebViewScreen(
                         url = url,
                         title = title,

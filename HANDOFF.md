@@ -1,20 +1,22 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.5.5`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.5.6`**.
 
-Реалізовано в релізі `v2.5.5`:
+Реалізовано в релізі `v2.5.6`:
+- **Виправлення завантаження деталей завдання Google Classroom:** використано спільний `ClassroomViewModel` для `ClassroomScreen`, `ClassroomDetailScreen` і `ClassroomWebViewScreen`; виправлено перезапуск `LaunchedEffect` при асинхронному завантаженні кешу та скидання `isLoadingDetail` при виході; виправлено перевірку `hasDetailContent` через `JSONObject` після розпаковки JS-рядка; додано обробку редіректів на `accounts.google.com`, `onReceivedError`, таймаут 15 с та підтримку типу вкладень `IMAGE`.
+
+Попередній реліз `v2.5.5`:
 - **Виправлення парсингу та UI деталей Google Classroom:** розділено назву завдання (`title`), предмет (`courseName`) і дату публікації (`publishedDate`) у `ASSIGNMENTS_EXTRACTOR_JS` / `DETAIL_EXTRACTOR_JS` через `TreeWalker` без злиття сусідніх текстових вузлів; виправлено витяг тексту умови завдання (`Умова завдання`) із повторними спробами для SPA; очищено назви вкладень від префіксів доступності (`"Вкладений файл:"`) та типів (`"PDF:"`, `"Документ:"` тощо); піднято `ClassroomCache` (`CACHE_VERSION = 2`) для автоматичного оновлення кешу.
 
 Попередній реліз `v2.5.4`:
 - Надійні фонові сповіщення про оцінки (`AlarmManager` + `WorkManager`).
 
 ## 2. Змінені файли та ключова логіка
-- `school-today/app/src/main/kotlin/com/schooltoday/app/model/Classroom.kt`: додано `publishedDate` у `ClassroomAssignment`.
-- `school-today/app/src/main/kotlin/com/schooltoday/app/data/local/ClassroomCache.kt`: додано `CACHE_VERSION = 2` та збереження/читання `publishedDate`.
-- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/ClassroomScreen.kt`: оновлено `ASSIGNMENTS_EXTRACTOR_JS` (`TreeWalker` + роздільні поля) та `ClassroomAssignmentCard`.
-- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/ClassroomDetailScreen.kt`: оновлено `HiddenDetailExtractor` (повторні спроби), `DETAIL_EXTRACTOR_JS` (витяг `title`, `courseName`, `publishedDate`, `dueText`, `description`), та UI-відображення окремих полів.
-- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/viewmodel/ClassroomViewModel.kt`: додано `splitConcatenatedMeta()`, `cleanAttachmentTitle()` та оновлено `parseDetailJson()` / `onDetailExtracted()`.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/SchoolTodayApp.kt`: спільний `ClassroomViewModel` для екранів `Classroom`, `ClassroomDetail` і `ClassroomWeb`.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/ClassroomDetailScreen.kt`: виправлено `LaunchedEffect`/`DisposableEffect` завантаження деталей, обробку редіректів/помилок/таймауту в `HiddenDetailExtractor`, fallback заголовка `img[alt]` у `DETAIL_EXTRACTOR_JS`, додано іконку для `ClassroomAttachmentType.IMAGE`.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/viewmodel/ClassroomViewModel.kt`: додано `onDetailAuthRequired()`, `hasDetailContent()`, розпізнавання зображень у `detectAttachmentType()`.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/model/Classroom.kt` і `school-today/app/src/main/res/values/strings.xml`: додано `ClassroomAttachmentType.IMAGE` та локалізований рядок `classroom_type_image`.
 
 ## 3. Архітектурні рішення та обмеження
 - **Один таск — одна сесія:** щойно фіча зібрана й закомічена, потрібно коротко оновити `HANDOFF.md`; постійні правила проєкту зафіксовані в `AGENTS.md`.
@@ -24,6 +26,6 @@
 - **Доменне правило (`AGENTS.md`):** домашнє завдання на урок `L_i` береться з `L_{i-1}.homework`; основний акаунт і «Розклад Насті» не змішувати.
 
 ## 4. Точний наступний крок
-1. Перевірити статус CI-білду для тегу `v2.5.5` на GitHub Actions і переконатися, що APK зібрався без помилок.
-2. Перевірити на пристрої екран списку й деталей Google Classroom (розділення `title`/`courseName`/`publishedDate`, текст умови завдання та очищені назви вкладень).
+1. Перевірити статус CI-білду для тегу `v2.5.6` на GitHub Actions і переконатися, що lint та збірка APK пройшли без помилок.
+2. Перевірити на пристрої відкриття деталей завдання Google Classroom (текст умови та вкладені зображення).
 3. Якщо буде запит на подальшу оптимізацію мережі — почати з `school-today/app/src/main/kotlin/com/schooltoday/app/data/remote/ApiClient.kt` (переведення з `HttpURLConnection` на спільний `OkHttpClient`).
