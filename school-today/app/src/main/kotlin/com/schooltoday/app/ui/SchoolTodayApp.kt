@@ -46,8 +46,10 @@ import com.schooltoday.app.ui.screens.CalendarScreen
 import com.schooltoday.app.ui.screens.ChatListScreen
 import com.schooltoday.app.ui.screens.ChatThreadScreen
 import com.schooltoday.app.ui.screens.ClassScreen
+import com.schooltoday.app.ui.screens.ClassroomCourseScreen
 import com.schooltoday.app.ui.screens.ClassroomDetailScreen
 import com.schooltoday.app.ui.screens.ClassroomScreen
+import com.schooltoday.app.ui.screens.ClassroomTodoScreen
 import com.schooltoday.app.ui.screens.ClassroomWebViewScreen
 import com.schooltoday.app.ui.screens.DiaryScreen
 import com.schooltoday.app.ui.screens.EvaluationDetailScreen
@@ -246,8 +248,11 @@ fun SchoolTodayApp(
                     val activeClassroomViewModel = classroomViewModel
                     if (classroomEnabled && activeClassroomViewModel != null) {
                         ClassroomScreen(
-                            onOpenAssignment = { assignment ->
-                                navController.navigate(Routes.classroomDetail(assignment.id))
+                            onOpenCourse = { course ->
+                                navController.navigate(Routes.classroomCourse(course.id))
+                            },
+                            onOpenTodo = {
+                                navController.navigate(Routes.ClassroomTodo)
                             },
                             onOpenWeb = { url, title ->
                                 navController.navigate(Routes.classroomWeb(url, title))
@@ -255,6 +260,41 @@ fun SchoolTodayApp(
                             viewModel = activeClassroomViewModel,
                         )
                     }
+                }
+                composable(
+                    route = Routes.ClassroomCourse,
+                    arguments = listOf(navArgument("courseId") { type = NavType.StringType }),
+                ) { entry ->
+                    val courseId = android.net.Uri.decode(
+                        entry.arguments?.getString("courseId").orEmpty(),
+                    )
+                    val activeClassroomViewModel =
+                        classroomViewModel ?: viewModel(factory = AppViewModelProvider.Factory)
+                    ClassroomCourseScreen(
+                        courseId = courseId,
+                        onBack = { navController.popBackStack() },
+                        onOpenAssignment = { assignment ->
+                            navController.navigate(Routes.classroomDetail(assignment.id))
+                        },
+                        onOpenWeb = { url, title ->
+                            navController.navigate(Routes.classroomWeb(url, title))
+                        },
+                        viewModel = activeClassroomViewModel,
+                    )
+                }
+                composable(Routes.ClassroomTodo) {
+                    val activeClassroomViewModel =
+                        classroomViewModel ?: viewModel(factory = AppViewModelProvider.Factory)
+                    ClassroomTodoScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenAssignment = { assignment ->
+                            navController.navigate(Routes.classroomDetail(assignment.id))
+                        },
+                        onOpenWeb = { url, title ->
+                            navController.navigate(Routes.classroomWeb(url, title))
+                        },
+                        viewModel = activeClassroomViewModel,
+                    )
                 }
                 composable(
                     route = Routes.ClassroomDetail,

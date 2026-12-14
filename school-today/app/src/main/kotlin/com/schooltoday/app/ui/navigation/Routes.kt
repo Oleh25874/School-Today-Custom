@@ -8,6 +8,8 @@ object Routes {
     const val StudySchedule = "study-schedule"
     const val Homework = "homework"
     const val Outages = "outages"
+    const val ClassroomCourse = "classroom-course/{courseId}"
+    const val ClassroomTodo = "classroom-todo"
     const val ClassroomDetail = "classroom-detail/{assignmentId}"
     const val ClassroomWeb = "classroom-web?url={url}&title={title}"
     const val Rewards = "rewards"
@@ -35,6 +37,9 @@ object Routes {
 
     /** Маршрут перегляду табеля з ID документа в аргументі. */
     fun evaluationDetail(documentId: Int): String = "evaluation-detail/$documentId"
+
+    fun classroomCourse(courseId: String): String =
+        "classroom-course/${android.net.Uri.encode(courseId)}"
 
     fun classroomDetail(assignmentId: String): String =
         "classroom-detail/${android.net.Uri.encode(assignmentId)}"

@@ -1,199 +1,276 @@
 package com.schooltoday.app.data.local
 
 import android.content.Context
-import com.schooltoday.app.model.AnnouncementCategory
-import com.schooltoday.app.model.ClassroomAnnouncement
+import androidx.compose.runtime.Immutable
 import com.schooltoday.app.model.ClassroomAssignment
 import com.schooltoday.app.model.ClassroomAttachment
 import com.schooltoday.app.model.ClassroomAttachmentType
+import com.schooltoday.app.model.ClassroomCourse
 import com.schooltoday.app.model.ClassroomTab
+import com.schooltoday.app.model.StreamPost
+import com.schooltoday.app.model.StreamPostType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
 /**
- * Локальний дисковий кеш завдань Google Classroom (ізольований від шкільного щоденника).
+ * Локальний дисковий кеш Google Classroom (ізольований від шкільного щоденника).
+ * Потокобезпечний через [Mutex] і виконує I/O строго на [Dispatchers.IO].
  */
 class ClassroomCache(context: Context) {
 
     private val file = File(context.filesDir, "classroom_cache.json")
+    private val mutex = Mutex()
 
     companion object {
-        private const val CACHE_VERSION = 2
+        private const val CACHE_VERSION = 3
     }
 
+    @Immutable
     data class Snapshot(
+        val courses: List<ClassroomCourse>,
+        val streamsByCourse: Map<String, List<StreamPost>>,
         val assignments: List<ClassroomAssignment>,
-        val announcements: List<ClassroomAnnouncement>,
         val savedAtMs: Long,
     )
 
-    suspend fun load(): Snapshot? = withContext(Dispatchers.IO) {
-        if (!file.exists()) return@withContext null
-        runCatching {
-            val root = JSONObject(file.readText(Charsets.UTF_8))
-            if (root.optInt("version", 1) < CACHE_VERSION) {
-                return@withContext null
-            }
-            val arr = root.optJSONArray("assignments") ?: JSONArray()
-            val list = ArrayList<ClassroomAssignment>(arr.length())
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val tab = runCatching {
-                    ClassroomTab.valueOf(o.optString("tab", "ASSIGNED"))
-                }.getOrDefault(ClassroomTab.ASSIGNED)
-                val attArr = o.optJSONArray("attachments") ?: JSONArray()
-                val attachments = ArrayList<ClassroomAttachment>(attArr.length())
-                for (j in 0 until attArr.length()) {
-                    val ao = attArr.optJSONObject(j) ?: continue
-                    val type = runCatching {
-                        ClassroomAttachmentType.valueOf(ao.optString("type", "LINK"))
-                    }.getOrDefault(ClassroomAttachmentType.LINK)
-                    attachments.add(
-                        ClassroomAttachment(
-                            title = ao.optString("title"),
-                            url = ao.optString("url"),
-                            type = type,
-                        ),
-                    )
+    suspend fun load(): Snapshot? = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            if (!file.exists()) return@withContext null
+            runCatching {
+                val root = JSONObject(file.readText(Charsets.UTF_8))
+                if (root.optInt("version", 1) < CACHE_VERSION) {
+                    return@withContext null
                 }
-                list.add(
-                    ClassroomAssignment(
-                        id = o.optString("id"),
-                        title = o.optString("title"),
-                        courseName = o.optString("courseName"),
-                        publishedDate = o.optString("publishedDate"),
-                        dueText = o.optString("dueText"),
-                        url = o.optString("url"),
-                        tab = tab,
-                        description = o.optString("description"),
-                        attachments = attachments,
-                    ),
+
+                val courses = parseCourses(root.optJSONArray("courses"))
+                val streamsByCourse = parseStreams(root.optJSONObject("streamsByCourse"))
+                val assignments = parseAssignments(root.optJSONArray("assignments"))
+
+                Snapshot(
+                    courses = courses,
+                    streamsByCourse = streamsByCourse,
+                    assignments = assignments,
+                    savedAtMs = root.optLong("savedAtMs", 0L),
                 )
-            }
-            val annArr = root.optJSONArray("announcements") ?: JSONArray()
-            val announcements = ArrayList<ClassroomAnnouncement>(annArr.length())
-            for (i in 0 until annArr.length()) {
-                val ao = annArr.optJSONObject(i) ?: continue
-                val cat = runCatching {
-                    AnnouncementCategory.valueOf(ao.optString("category", "GENERAL"))
-                }.getOrDefault(AnnouncementCategory.GENERAL)
-                val attArr = ao.optJSONArray("attachments") ?: JSONArray()
-                val attachments = ArrayList<ClassroomAttachment>(attArr.length())
-                for (j in 0 until attArr.length()) {
-                    val atto = attArr.optJSONObject(j) ?: continue
-                    val type = runCatching {
-                        ClassroomAttachmentType.valueOf(atto.optString("type", "LINK"))
-                    }.getOrDefault(ClassroomAttachmentType.LINK)
-                    attachments.add(
-                        ClassroomAttachment(
-                            title = atto.optString("title"),
-                            url = atto.optString("url"),
-                            type = type,
-                        ),
-                    )
-                }
-                announcements.add(
-                    ClassroomAnnouncement(
-                        id = ao.optString("id"),
-                        courseName = ao.optString("courseName"),
-                        author = ao.optString("author"),
-                        dateText = ao.optString("dateText"),
-                        text = ao.optString("text"),
-                        category = cat,
-                        courseUrl = ao.optString("courseUrl"),
-                        attachments = attachments,
-                    ),
-                )
-            }
-            Snapshot(
-                assignments = list,
-                announcements = announcements,
-                savedAtMs = root.optLong("savedAtMs", 0L),
-            )
-        }.getOrNull()
+            }.getOrNull()
+        }
     }
 
     suspend fun save(
+        courses: List<ClassroomCourse>,
+        streamsByCourse: Map<String, List<StreamPost>>,
         assignments: List<ClassroomAssignment>,
-        announcements: List<ClassroomAnnouncement> = emptyList(),
-    ) = withContext(Dispatchers.IO) {
-        val root = JSONObject().apply {
-            put("version", CACHE_VERSION)
-            put("savedAtMs", System.currentTimeMillis())
-            put(
-                "announcements",
-                JSONArray().apply {
-                    announcements.forEach { a ->
-                        put(
-                            JSONObject().apply {
-                                put("id", a.id)
-                                put("courseName", a.courseName)
-                                put("author", a.author)
-                                put("dateText", a.dateText)
-                                put("text", a.text)
-                                put("category", a.category.name)
-                                put("courseUrl", a.courseUrl)
-                                put(
-                                    "attachments",
-                                    JSONArray().apply {
-                                        a.attachments.forEach { att ->
-                                            put(
-                                                JSONObject().apply {
-                                                    put("title", att.title)
-                                                    put("url", att.url)
-                                                    put("type", att.type.name)
-                                                },
-                                            )
-                                        }
-                                    },
-                                )
-                            },
-                        )
-                    }
-                },
-            )
-            put(
-                "assignments",
-                JSONArray().apply {
-                    assignments.forEach { item ->
-                        put(
-                            JSONObject().apply {
-                                put("id", item.id)
-                                put("title", item.title)
-                                put("courseName", item.courseName)
-                                put("publishedDate", item.publishedDate)
-                                put("dueText", item.dueText)
-                                put("url", item.url)
-                                put("tab", item.tab.name)
-                                put("description", item.description)
-                                put(
-                                    "attachments",
-                                    JSONArray().apply {
-                                        item.attachments.forEach { att ->
-                                            put(
-                                                JSONObject().apply {
-                                                    put("title", att.title)
-                                                    put("url", att.url)
-                                                    put("type", att.type.name)
-                                                },
-                                            )
-                                        }
-                                    },
-                                )
-                            },
-                        )
-                    }
-                },
-            )
-        }
-        val tmp = File(file.parentFile, "${file.name}.tmp")
-        tmp.writeText(root.toString(), Charsets.UTF_8)
-        if (!tmp.renameTo(file)) {
-            file.writeText(root.toString(), Charsets.UTF_8)
-            tmp.delete()
+    ) = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val root = JSONObject().apply {
+                put("version", CACHE_VERSION)
+                put("savedAtMs", System.currentTimeMillis())
+                put("courses", serializeCourses(courses))
+                put("streamsByCourse", serializeStreams(streamsByCourse))
+                put("assignments", serializeAssignments(assignments))
+            }
+            val tmp = File(file.parentFile, "${file.name}.tmp")
+            tmp.writeText(root.toString(), Charsets.UTF_8)
+            if (!tmp.renameTo(file)) {
+                file.writeText(root.toString(), Charsets.UTF_8)
+                tmp.delete()
+            }
         }
     }
+
+    private fun parseCourses(arr: JSONArray?): List<ClassroomCourse> {
+        if (arr == null) return emptyList()
+        val list = ArrayList<ClassroomCourse>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val id = o.optString("id")
+            val title = o.optString("title")
+            val url = o.optString("courseUrl")
+            if (id.isBlank() || title.isBlank() || url.isBlank()) continue
+            list.add(
+                ClassroomCourse(
+                    id = id,
+                    title = title,
+                    subtitle = o.optString("subtitle"),
+                    teacherName = o.optString("teacherName"),
+                    courseUrl = url,
+                    meetUrl = o.optString("meetUrl"),
+                    bannerColorIndex = o.optInt("bannerColorIndex", 0),
+                ),
+            )
+        }
+        return list
+    }
+
+    private fun parseStreams(obj: JSONObject?): Map<String, List<StreamPost>> {
+        if (obj == null) return emptyMap()
+        val result = LinkedHashMap<String, List<StreamPost>>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val courseId = keys.next()
+            val arr = obj.optJSONArray(courseId) ?: continue
+            val posts = ArrayList<StreamPost>(arr.length())
+            for (i in 0 until arr.length()) {
+                val po = arr.optJSONObject(i) ?: continue
+                val type = runCatching {
+                    StreamPostType.valueOf(po.optString("type", "ANNOUNCEMENT"))
+                }.getOrDefault(StreamPostType.ANNOUNCEMENT)
+                val imgsArr = po.optJSONArray("imageUrls") ?: JSONArray()
+                val imageUrls = ArrayList<String>(imgsArr.length())
+                for (j in 0 until imgsArr.length()) {
+                    val img = imgsArr.optString(j)
+                    if (img.isNotBlank()) imageUrls.add(img)
+                }
+                posts.add(
+                    StreamPost(
+                        id = po.optString("id"),
+                        courseId = po.optString("courseId", courseId),
+                        type = type,
+                        author = po.optString("author"),
+                        dateText = po.optString("dateText"),
+                        title = po.optString("title"),
+                        text = po.optString("text"),
+                        assignmentUrl = po.optString("assignmentUrl"),
+                        imageUrls = imageUrls,
+                        attachments = parseAttachments(po.optJSONArray("attachments")),
+                    ),
+                )
+            }
+            result[courseId] = posts
+        }
+        return result
+    }
+
+    private fun parseAssignments(arr: JSONArray?): List<ClassroomAssignment> {
+        if (arr == null) return emptyList()
+        val list = ArrayList<ClassroomAssignment>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val tab = runCatching {
+                ClassroomTab.valueOf(o.optString("tab", "ASSIGNED"))
+            }.getOrDefault(ClassroomTab.ASSIGNED)
+            list.add(
+                ClassroomAssignment(
+                    id = o.optString("id"),
+                    title = o.optString("title"),
+                    courseName = o.optString("courseName"),
+                    courseId = o.optString("courseId"),
+                    publishedDate = o.optString("publishedDate"),
+                    dueText = o.optString("dueText"),
+                    url = o.optString("url"),
+                    tab = tab,
+                    description = o.optString("description"),
+                    attachments = parseAttachments(o.optJSONArray("attachments")),
+                ),
+            )
+        }
+        return list
+    }
+
+    private fun parseAttachments(arr: JSONArray?): List<ClassroomAttachment> {
+        if (arr == null) return emptyList()
+        val attachments = ArrayList<ClassroomAttachment>(arr.length())
+        for (j in 0 until arr.length()) {
+            val ao = arr.optJSONObject(j) ?: continue
+            val type = runCatching {
+                ClassroomAttachmentType.valueOf(ao.optString("type", "LINK"))
+            }.getOrDefault(ClassroomAttachmentType.LINK)
+            attachments.add(
+                ClassroomAttachment(
+                    title = ao.optString("title"),
+                    url = ao.optString("url"),
+                    type = type,
+                    thumbnailUrl = ao.optString("thumbnailUrl"),
+                ),
+            )
+        }
+        return attachments
+    }
+
+    private fun serializeCourses(courses: List<ClassroomCourse>): JSONArray = JSONArray().apply {
+        courses.forEach { c ->
+            put(
+                JSONObject().apply {
+                    put("id", c.id)
+                    put("title", c.title)
+                    put("subtitle", c.subtitle)
+                    put("teacherName", c.teacherName)
+                    put("courseUrl", c.courseUrl)
+                    put("meetUrl", c.meetUrl)
+                    put("bannerColorIndex", c.bannerColorIndex)
+                },
+            )
+        }
+    }
+
+    private fun serializeStreams(streamsByCourse: Map<String, List<StreamPost>>): JSONObject =
+        JSONObject().apply {
+            streamsByCourse.forEach { (courseId, posts) ->
+                put(
+                    courseId,
+                    JSONArray().apply {
+                        posts.forEach { post ->
+                            put(
+                                JSONObject().apply {
+                                    put("id", post.id)
+                                    put("courseId", post.courseId)
+                                    put("type", post.type.name)
+                                    put("author", post.author)
+                                    put("dateText", post.dateText)
+                                    put("title", post.title)
+                                    put("text", post.text)
+                                    put("assignmentUrl", post.assignmentUrl)
+                                    put(
+                                        "imageUrls",
+                                        JSONArray().apply {
+                                            post.imageUrls.forEach { put(it) }
+                                        },
+                                    )
+                                    put("attachments", serializeAttachments(post.attachments))
+                                },
+                            )
+                        }
+                    },
+                )
+            }
+        }
+
+    private fun serializeAssignments(assignments: List<ClassroomAssignment>): JSONArray =
+        JSONArray().apply {
+            assignments.forEach { item ->
+                put(
+                    JSONObject().apply {
+                        put("id", item.id)
+                        put("title", item.title)
+                        put("courseName", item.courseName)
+                        put("courseId", item.courseId)
+                        put("publishedDate", item.publishedDate)
+                        put("dueText", item.dueText)
+                        put("url", item.url)
+                        put("tab", item.tab.name)
+                        put("description", item.description)
+                        put("attachments", serializeAttachments(item.attachments))
+                    },
+                )
+            }
+        }
+
+    private fun serializeAttachments(attachments: List<ClassroomAttachment>): JSONArray =
+        JSONArray().apply {
+            attachments.forEach { att ->
+                put(
+                    JSONObject().apply {
+                        put("title", att.title)
+                        put("url", att.url)
+                        put("type", att.type.name)
+                        put("thumbnailUrl", att.thumbnailUrl)
+                    },
+                )
+            }
+        }
 }

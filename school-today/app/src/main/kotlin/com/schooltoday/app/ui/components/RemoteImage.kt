@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.util.LruCache
+import android.webkit.CookieManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -137,6 +138,15 @@ private suspend fun loadBitmap(context: Context, url: String): ImageBitmap? =
                 val host = runCatching { URL(url).host.orEmpty() }.getOrDefault("")
                 if (host.endsWith("school-today.com", ignoreCase = true)) {
                     CookieJar(context).header()?.let { setRequestProperty("Cookie", it) }
+                } else if (
+                    host.endsWith("google.com", ignoreCase = true) ||
+                    host.endsWith("googleusercontent.com", ignoreCase = true) ||
+                    host.endsWith("ggpht.com", ignoreCase = true)
+                ) {
+                    runCatching { CookieManager.getInstance().getCookie(url) }
+                        .getOrNull()
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { setRequestProperty("Cookie", it) }
                 }
             }
             try {

@@ -5,12 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.schooltoday.app.data.AppContainer
 import com.schooltoday.app.data.local.ClassroomCache
-import com.schooltoday.app.model.AnnouncementCategory
-import com.schooltoday.app.model.ClassroomAnnouncement
 import com.schooltoday.app.model.ClassroomAssignment
 import com.schooltoday.app.model.ClassroomAttachment
 import com.schooltoday.app.model.ClassroomAttachmentType
+import com.schooltoday.app.model.ClassroomCourse
 import com.schooltoday.app.model.ClassroomTab
+import com.schooltoday.app.model.StreamPost
+import com.schooltoday.app.model.StreamPostType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,36 +19,56 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
 
 @Immutable
 data class ClassroomUiState(
-    val selectedTab: ClassroomTab = ClassroomTab.ASSIGNED,
+    val courses: List<ClassroomCourse> = emptyList(),
+    val streamsByCourse: Map<String, List<StreamPost>> = emptyMap(),
     val assignments: List<ClassroomAssignment> = emptyList(),
-    val announcements: List<ClassroomAnnouncement> = emptyList(),
-    val selectedAnnCategory: AnnouncementCategory? = null,
-    val selectedAnnCourse: String? = null,
-    val isSyncing: Boolean = false,
+    val selectedTab: ClassroomTab = ClassroomTab.ASSIGNED,
+    val isSyncingCourses: Boolean = false,
+    val coursesSyncTrigger: Int = 0,
+    val isSyncingStream: Boolean = false,
+    val streamSyncTrigger: Int = 0,
+    val isSyncingClasswork: Boolean = false,
+    val classworkSyncTrigger: Int = 0,
+    val isSyncingTodo: Boolean = false,
+    val todoSyncTrigger: Int = 0,
     val needsLogin: Boolean = false,
-    val syncTrigger: Int = 0,
     val lastSyncedAtMs: Long? = null,
     val isLoadingDetail: Boolean = false,
 ) {
-    val visibleAssignments: List<ClassroomAssignment>
+    val visibleTodoAssignments: List<ClassroomAssignment>
         get() = assignments.filter { it.tab == selectedTab }
 
-    val availableCourses: List<String>
-        get() = announcements.map { it.courseName }.distinct().sorted()
+    fun courseById(courseId: String): ClassroomCourse? =
+        courses.firstOrNull { it.id == courseId }
 
-    val visibleAnnouncements: List<ClassroomAnnouncement>
-        get() = announcements.filter { ann ->
-            (selectedAnnCategory == null || ann.category == selectedAnnCategory) &&
-                (selectedAnnCourse == null || ann.courseName == selectedAnnCourse)
+    fun streamForCourse(courseId: String): List<StreamPost> =
+        streamsByCourse[courseId].orEmpty()
+
+    fun assignmentsForCourse(courseId: String): List<ClassroomAssignment> {
+        val course = courseById(courseId)
+        val matchNames = buildSet {
+            if (course != null) {
+                if (course.title.isNotBlank()) add(course.title.lowercase())
+                if (course.subtitle.isNotBlank()) add(course.subtitle.lowercase())
+            }
         }
+        return assignments.filter { item ->
+            item.courseId == courseId ||
+                (item.courseId.isBlank() && item.courseName.lowercase() in matchNames)
+        }.distinctBy { normalizeAssignmentKey(it.url) }
+    }
 }
 
 /**
- * ViewModel гібридного Google Classroom: кешує завдання на диску та оновлює
- * дані через авторизовану веб-сесію (працює навіть при блокуванні OAuth адміном).
+ * ViewModel гібридного Google Classroom:
+ * - Головний екран: активні курси (`ClassroomCourse`)
+ * - Екран курсу: стрічка (`StreamPost`) + завдання курсу (`ClassroomAssignment`)
+ * - Швидкий доступ: глобальний список завдань (To-Do)
+ * - Кешування через потокобезпечний [ClassroomCache] на `Dispatchers.IO`.
  */
 class ClassroomViewModel(
     container: AppContainer,
@@ -55,18 +76,24 @@ class ClassroomViewModel(
 
     private val cache = ClassroomCache(container.appContext)
 
-    private val _state = MutableStateFlow(ClassroomUiState(isSyncing = true))
+    private val _state = MutableStateFlow(ClassroomUiState(isSyncingCourses = true))
     val state: StateFlow<ClassroomUiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
             val cached = cache.load()
             if (cached != null) {
-                val cleanedAssignments = cached.assignments.map { it.copy(title = cleanTitle(it.title)) }
+                val cleanedAssignments = cached.assignments.map {
+                    it.copy(
+                        title = cleanTitle(it.title),
+                        courseId = it.courseId.ifBlank { extractCourseIdFromUrl(it.url) },
+                    )
+                }
                 _state.update {
                     it.copy(
+                        courses = cached.courses,
+                        streamsByCourse = cached.streamsByCourse,
                         assignments = cleanedAssignments,
-                        announcements = cached.announcements,
                         lastSyncedAtMs = cached.savedAtMs,
                     )
                 }
@@ -74,37 +101,216 @@ class ClassroomViewModel(
         }
     }
 
-    fun selectTab(tab: ClassroomTab) {
+    fun refresh() {
+        refreshCourses()
+    }
+
+    fun refreshCourses() {
         _state.update {
             it.copy(
-                selectedTab = tab,
-                isSyncing = true,
-                syncTrigger = it.syncTrigger + 1,
+                isSyncingCourses = true,
+                needsLogin = false,
+                coursesSyncTrigger = it.coursesSyncTrigger + 1,
             )
         }
     }
 
-    fun refresh() {
+    fun refreshCourseStream() {
         _state.update {
             it.copy(
-                isSyncing = true,
+                isSyncingStream = true,
                 needsLogin = false,
-                syncTrigger = it.syncTrigger + 1,
+                streamSyncTrigger = it.streamSyncTrigger + 1,
+            )
+        }
+    }
+
+    fun refreshCourseClasswork() {
+        _state.update {
+            it.copy(
+                isSyncingClasswork = true,
+                needsLogin = false,
+                classworkSyncTrigger = it.classworkSyncTrigger + 1,
+            )
+        }
+    }
+
+    fun selectTodoTab(tab: ClassroomTab) {
+        _state.update {
+            it.copy(
+                selectedTab = tab,
+                isSyncingTodo = true,
+                needsLogin = false,
+                todoSyncTrigger = it.todoSyncTrigger + 1,
+            )
+        }
+    }
+
+    fun refreshTodo() {
+        _state.update {
+            it.copy(
+                isSyncingTodo = true,
+                needsLogin = false,
+                todoSyncTrigger = it.todoSyncTrigger + 1,
             )
         }
     }
 
     fun onLoginRequired() {
-        _state.update { it.copy(isSyncing = false, needsLogin = true) }
+        _state.update {
+            it.copy(
+                isSyncingCourses = false,
+                isSyncingStream = false,
+                isSyncingClasswork = false,
+                isSyncingTodo = false,
+                needsLogin = true,
+            )
+        }
+    }
+
+    fun onCoursesTimeout() {
+        _state.update { it.copy(isSyncingCourses = false) }
+    }
+
+    fun onStreamTimeout() {
+        _state.update { it.copy(isSyncingStream = false) }
+    }
+
+    fun onClassworkTimeout() {
+        _state.update { it.copy(isSyncingClasswork = false) }
+    }
+
+    fun onTodoTimeout() {
+        _state.update { it.copy(isSyncingTodo = false) }
+    }
+
+    fun onCoursesExtracted(rawJson: String) {
+        viewModelScope.launch {
+            val parsed = parseCoursesJson(rawJson)
+            if (parsed.isEmpty()) {
+                _state.update { it.copy(isSyncingCourses = false) }
+                return@launch
+            }
+            val prevById = _state.value.courses.associateBy { it.id }
+            val merged = parsed.map { course ->
+                val prev = prevById[course.id]
+                if (prev != null && prev.meetUrl.isNotBlank() && course.meetUrl.isBlank()) {
+                    course.copy(meetUrl = prev.meetUrl)
+                } else {
+                    course
+                }
+            }
+            val currentState = _state.value
+            cache.save(
+                courses = merged,
+                streamsByCourse = currentState.streamsByCourse,
+                assignments = currentState.assignments,
+            )
+            _state.update {
+                it.copy(
+                    courses = merged,
+                    isSyncingCourses = false,
+                    needsLogin = false,
+                    lastSyncedAtMs = System.currentTimeMillis(),
+                )
+            }
+        }
+    }
+
+    fun onCourseStreamExtracted(courseId: String, rawJson: String) {
+        viewModelScope.launch {
+            val (meetUrl, posts) = parseCourseStreamJson(courseId, rawJson)
+            val current = _state.value
+            val updatedCourses = if (meetUrl.isNotBlank()) {
+                current.courses.map { c ->
+                    if (c.id == courseId) c.copy(meetUrl = meetUrl) else c
+                }
+            } else {
+                current.courses
+            }
+            val updatedStreams = current.streamsByCourse.toMutableMap().apply {
+                if (posts.isNotEmpty() || !containsKey(courseId)) {
+                    put(courseId, posts)
+                }
+            }
+            val courseTitle = updatedCourses.firstOrNull { it.id == courseId }?.title.orEmpty()
+            val updatedAssignments = mergeAssignmentsFromStream(
+                existing = current.assignments,
+                courseId = courseId,
+                courseTitle = courseTitle,
+                posts = posts,
+            )
+            cache.save(
+                courses = updatedCourses,
+                streamsByCourse = updatedStreams,
+                assignments = updatedAssignments,
+            )
+            _state.update {
+                it.copy(
+                    courses = updatedCourses,
+                    streamsByCourse = updatedStreams,
+                    assignments = updatedAssignments,
+                    isSyncingStream = false,
+                    needsLogin = false,
+                    lastSyncedAtMs = System.currentTimeMillis(),
+                )
+            }
+        }
+    }
+
+    fun onCourseClassworkExtracted(courseId: String, rawJson: String) {
+        viewModelScope.launch {
+            val course = _state.value.courseById(courseId)
+            val courseTitle = course?.title.orEmpty().ifBlank { "Google Classroom" }
+            val parsed = parseCourseClassworkJson(courseId, courseTitle, rawJson)
+            if (parsed.isEmpty()) {
+                _state.update { it.copy(isSyncingClasswork = false) }
+                return@launch
+            }
+            val current = _state.value
+            val existingByUrl = current.assignments.associateBy { normalizeAssignmentKey(it.url) }
+            val mergedFromClasswork = parsed.map { item ->
+                val prev = existingByUrl[normalizeAssignmentKey(item.url)]
+                if (prev != null) {
+                    item.copy(
+                        id = prev.id,
+                        publishedDate = item.publishedDate.ifBlank { prev.publishedDate },
+                        dueText = item.dueText.ifBlank { prev.dueText },
+                        description = prev.description,
+                        attachments = prev.attachments,
+                    )
+                } else {
+                    item
+                }
+            }
+            val newKeys = mergedFromClasswork.mapTo(HashSet()) { normalizeAssignmentKey(it.url) }
+            val preserved = current.assignments.filterNot {
+                it.courseId == courseId && normalizeAssignmentKey(it.url) in newKeys
+            }
+            val updatedAll = preserved + mergedFromClasswork
+            cache.save(
+                courses = current.courses,
+                streamsByCourse = current.streamsByCourse,
+                assignments = updatedAll,
+            )
+            _state.update {
+                it.copy(
+                    assignments = updatedAll,
+                    isSyncingClasswork = false,
+                    needsLogin = false,
+                    lastSyncedAtMs = System.currentTimeMillis(),
+                )
+            }
+        }
     }
 
     fun onAssignmentsExtracted(tab: ClassroomTab, rawJson: String) {
         viewModelScope.launch {
             val parsed = parseAssignmentsJson(tab, rawJson)
-            val current = _state.value.assignments
-            val existingById = current.associateBy { it.id }
+            val current = _state.value
+            val existingByUrl = current.assignments.associateBy { normalizeAssignmentKey(it.url) }
             val mergedForTab = parsed.map { item ->
-                val prev = existingById[item.id]
+                val prev = existingByUrl[normalizeAssignmentKey(item.url)]
                 if (prev != null && (prev.description.isNotBlank() || prev.attachments.isNotEmpty())) {
                     item.copy(
                         publishedDate = item.publishedDate.ifBlank { prev.publishedDate },
@@ -115,12 +321,19 @@ class ClassroomViewModel(
                     item
                 }
             }
-            val updatedAll = current.filter { it.tab != tab } + mergedForTab
-            cache.save(updatedAll, _state.value.announcements)
+            val newKeys = mergedForTab.mapTo(HashSet()) { normalizeAssignmentKey(it.url) }
+            val updatedAll = current.assignments.filter {
+                it.tab != tab && normalizeAssignmentKey(it.url) !in newKeys
+            } + mergedForTab
+            cache.save(
+                courses = current.courses,
+                streamsByCourse = current.streamsByCourse,
+                assignments = updatedAll,
+            )
             _state.update {
                 it.copy(
                     assignments = updatedAll,
-                    isSyncing = false,
+                    isSyncingTodo = false,
                     needsLogin = false,
                     lastSyncedAtMs = System.currentTimeMillis(),
                 )
@@ -128,58 +341,33 @@ class ClassroomViewModel(
         }
     }
 
-    fun selectAnnouncementCategory(category: AnnouncementCategory?) {
-        _state.update { it.copy(selectedAnnCategory = category) }
-    }
-
-    fun selectAnnouncementCourse(course: String?) {
-        _state.update { it.copy(selectedAnnCourse = course) }
-    }
-
-    fun onCourseAnnouncementsExtracted(courseName: String, rawJson: String, isLastCourse: Boolean) {
-        viewModelScope.launch {
-            val parsed = parseAnnouncementsJson(rawJson, fallbackCourse = courseName)
-            val updated = (_state.value.announcements.filter { it.courseName != courseName } + parsed)
-                .sortedBy {
-                    when (it.category) {
-                        AnnouncementCategory.SCHEDULE_CHANGE -> 0
-                        AnnouncementCategory.HOMEWORK -> 1
-                        AnnouncementCategory.GENERAL -> 2
-                    }
-                }
-            cache.save(_state.value.assignments, updated)
-            _state.update {
-                it.copy(
-                    announcements = updated,
-                    isSyncing = !isLastCourse,
-                    needsLogin = false,
-                    lastSyncedAtMs = System.currentTimeMillis(),
-                )
-            }
+    /**
+     * Повертає існуючий [ClassroomAssignment] для поста-завдання зі стрічки або створює
+     * та додає його у стейт, щоб `ClassroomDetailScreen` міг одразу відкрити його й довантажити деталі.
+     */
+    fun ensureAssignmentForStreamPost(post: StreamPost, courseTitle: String): ClassroomAssignment {
+        val urlKey = normalizeAssignmentKey(post.assignmentUrl)
+        val existing = _state.value.assignments.firstOrNull {
+            normalizeAssignmentKey(it.url) == urlKey
         }
-    }
+        if (existing != null) return existing
 
-    fun onAnnouncementsExtracted(rawJson: String) {
-        viewModelScope.launch {
-            val parsed = parseAnnouncementsJson(rawJson)
-            cache.save(_state.value.assignments, parsed)
-            _state.update {
-                it.copy(
-                    announcements = parsed,
-                    isSyncing = false,
-                    needsLogin = false,
-                    lastSyncedAtMs = System.currentTimeMillis(),
-                )
-            }
-        }
+        val created = ClassroomAssignment(
+            id = "STREAM_${post.assignmentUrl.hashCode()}",
+            title = post.title.ifBlank { post.text.lineSequence().firstOrNull().orEmpty() }
+                .ifBlank { "Завдання" },
+            courseName = courseTitle.ifBlank { "Google Classroom" },
+            courseId = post.courseId.ifBlank { extractCourseIdFromUrl(post.assignmentUrl) },
+            publishedDate = post.dateText,
+            dueText = "",
+            url = post.assignmentUrl,
+            tab = ClassroomTab.ASSIGNED,
+            description = post.text,
+            attachments = post.attachments,
+        )
+        _state.update { it.copy(assignments = it.assignments + created) }
+        return created
     }
-
-    fun onExtractionTimeout() {
-        _state.update { it.copy(isSyncing = false) }
-    }
-
-    fun assignmentById(id: String): ClassroomAssignment? =
-        _state.value.assignments.firstOrNull { it.id == id }
 
     fun setDetailLoading(loading: Boolean) {
         _state.update { it.copy(isLoadingDetail = loading) }
@@ -192,7 +380,8 @@ class ClassroomViewModel(
     fun onDetailExtracted(assignmentId: String, rawJson: String) {
         viewModelScope.launch {
             val detail = parseDetailJson(rawJson)
-            val updated = _state.value.assignments.map { item ->
+            val current = _state.value
+            val updated = current.assignments.map { item ->
                 if (item.id == assignmentId) {
                     item.copy(
                         title = detail.title.ifBlank { item.title },
@@ -206,7 +395,11 @@ class ClassroomViewModel(
                     item
                 }
             }
-            cache.save(updated, _state.value.announcements)
+            cache.save(
+                courses = current.courses,
+                streamsByCourse = current.streamsByCourse,
+                assignments = updated,
+            )
             _state.update {
                 it.copy(
                     assignments = updated,
@@ -214,6 +407,166 @@ class ClassroomViewModel(
                 )
             }
         }
+    }
+
+    private fun mergeAssignmentsFromStream(
+        existing: List<ClassroomAssignment>,
+        courseId: String,
+        courseTitle: String,
+        posts: List<StreamPost>,
+    ): List<ClassroomAssignment> {
+        val existingKeys = existing.mapTo(HashSet()) { normalizeAssignmentKey(it.url) }
+        val additions = ArrayList<ClassroomAssignment>()
+        for (post in posts) {
+            if (post.type != StreamPostType.ASSIGNMENT || post.assignmentUrl.isBlank()) continue
+            val key = normalizeAssignmentKey(post.assignmentUrl)
+            if (!existingKeys.add(key)) continue
+            additions.add(
+                ClassroomAssignment(
+                    id = "STREAM_${post.assignmentUrl.hashCode()}",
+                    title = post.title.ifBlank { post.text.lineSequence().firstOrNull().orEmpty() }
+                        .ifBlank { "Завдання" },
+                    courseName = courseTitle.ifBlank { "Google Classroom" },
+                    courseId = courseId,
+                    publishedDate = post.dateText,
+                    dueText = "",
+                    url = post.assignmentUrl,
+                    tab = ClassroomTab.ASSIGNED,
+                    description = post.text,
+                    attachments = post.attachments,
+                ),
+            )
+        }
+        return if (additions.isEmpty()) existing else existing + additions
+    }
+
+    private fun parseCoursesJson(rawJson: String): List<ClassroomCourse> {
+        val clean = unwrapJsString(rawJson)
+        if (clean.isBlank() || clean == "null") return emptyList()
+        return runCatching {
+            val arr = JSONArray(clean)
+            val result = ArrayList<ClassroomCourse>(arr.length())
+            val seen = HashSet<String>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val id = o.optString("id").trim()
+                val title = o.optString("title").trim()
+                val courseUrl = o.optString("courseUrl").trim()
+                if (id.isEmpty() || title.isEmpty() || courseUrl.isEmpty()) continue
+                if (!seen.add(id)) continue
+                result.add(
+                    ClassroomCourse(
+                        id = id,
+                        title = title,
+                        subtitle = o.optString("subtitle").trim(),
+                        teacherName = o.optString("teacherName").trim(),
+                        courseUrl = courseUrl,
+                        bannerColorIndex = abs(id.hashCode()) % COURSE_BANNER_PALETTE_SIZE,
+                    ),
+                )
+            }
+            result
+        }.getOrDefault(emptyList())
+    }
+
+    private fun parseCourseStreamJson(
+        courseId: String,
+        rawJson: String,
+    ): Pair<String, List<StreamPost>> {
+        val clean = unwrapJsString(rawJson)
+        if (clean.isBlank() || clean == "null") return "" to emptyList()
+        return runCatching {
+            val root = JSONObject(clean)
+            val meetUrl = root.optString("meetUrl").trim()
+            val arr = root.optJSONArray("posts") ?: JSONArray()
+            val posts = ArrayList<StreamPost>(arr.length())
+            val seen = HashSet<String>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val type = runCatching {
+                    StreamPostType.valueOf(o.optString("type", "ANNOUNCEMENT"))
+                }.getOrDefault(StreamPostType.ANNOUNCEMENT)
+                val author = o.optString("author").trim()
+                val dateText = o.optString("dateText").trim()
+                val title = cleanTitle(o.optString("title"))
+                val text = o.optString("text").trim()
+                val assignmentUrl = o.optString("assignmentUrl").trim()
+
+                val imgsArr = o.optJSONArray("imageUrls") ?: JSONArray()
+                val imageUrls = ArrayList<String>(imgsArr.length())
+                for (j in 0 until imgsArr.length()) {
+                    val u = imgsArr.optString(j).trim()
+                    if (u.isNotEmpty() && u !in imageUrls) imageUrls.add(u)
+                }
+
+                val attArr = o.optJSONArray("attachments") ?: JSONArray()
+                val attachments = parseAttachmentsArray(attArr)
+
+                if (title.isEmpty() && text.isEmpty() && imageUrls.isEmpty() && attachments.isEmpty()) {
+                    continue
+                }
+
+                val rawId = o.optString("id").trim()
+                val id = rawId.ifEmpty {
+                    "POST_${courseId}_${type.name}_${(title + text + assignmentUrl).take(60).hashCode()}"
+                }
+                if (!seen.add(id)) continue
+
+                posts.add(
+                    StreamPost(
+                        id = id,
+                        courseId = courseId,
+                        type = type,
+                        author = author,
+                        dateText = dateText,
+                        title = title,
+                        text = text,
+                        assignmentUrl = assignmentUrl,
+                        imageUrls = imageUrls,
+                        attachments = attachments,
+                    ),
+                )
+            }
+            meetUrl to posts
+        }.getOrDefault("" to emptyList())
+    }
+
+    private fun parseCourseClassworkJson(
+        courseId: String,
+        courseTitle: String,
+        rawJson: String,
+    ): List<ClassroomAssignment> {
+        val clean = unwrapJsString(rawJson)
+        if (clean.isBlank() || clean == "null") return emptyList()
+        return runCatching {
+            val arr = JSONArray(clean)
+            val result = ArrayList<ClassroomAssignment>(arr.length())
+            val seen = HashSet<String>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val url = o.optString("url").trim()
+                val title = cleanTitle(o.optString("title"))
+                if (url.isEmpty() || title.isEmpty()) continue
+                val key = normalizeAssignmentKey(url)
+                if (!seen.add(key)) continue
+                val tab = runCatching {
+                    ClassroomTab.valueOf(o.optString("status", "ASSIGNED"))
+                }.getOrDefault(ClassroomTab.ASSIGNED)
+                result.add(
+                    ClassroomAssignment(
+                        id = "CW_${courseId}_${key.hashCode()}",
+                        title = title,
+                        courseName = courseTitle,
+                        courseId = courseId,
+                        publishedDate = o.optString("publishedDate").trim(),
+                        dueText = o.optString("due").trim(),
+                        url = url,
+                        tab = tab,
+                    ),
+                )
+            }
+            result
+        }.getOrDefault(emptyList())
     }
 
     private data class DetailPayload(
@@ -251,6 +604,7 @@ class ClassroomViewModel(
                         id = id,
                         title = title,
                         courseName = course.ifEmpty { "Google Classroom" },
+                        courseId = extractCourseIdFromUrl(url),
                         publishedDate = publishedDate,
                         dueText = due,
                         url = url,
@@ -294,7 +648,6 @@ class ClassroomViewModel(
                 published = titlePostedMatch.value.trim()
             }
             title = title.substring(0, titlePostedMatch.range.first).trim()
-            // Якщо перед "Опубліковано" прилип код класу/групи на кшталт "10-Б" або "9-А"
             val gluedClassMatch = Regex("""(\d{1,2}-[А-ЯІЇЄҐA-Z])$""").find(title)
             if (gluedClassMatch != null) {
                 if (course.isEmpty() || course == "Google Classroom") {
@@ -316,116 +669,38 @@ class ClassroomViewModel(
         if (clean.isBlank() || clean == "null") return DetailPayload()
         return runCatching {
             val obj = JSONObject(clean)
-            val title = cleanTitle(obj.optString("title"))
-            val courseName = obj.optString("courseName").trim()
-            val publishedDate = obj.optString("publishedDate").trim()
-            val dueText = obj.optString("dueText").trim()
-            val desc = obj.optString("description").trim()
-            val arr = obj.optJSONArray("attachments") ?: JSONArray()
-            val list = ArrayList<ClassroomAttachment>(arr.length())
-            val seen = HashSet<String>()
-            for (i in 0 until arr.length()) {
-                val a = arr.optJSONObject(i) ?: continue
-                val url = a.optString("url").trim()
-                val rawTitle = a.optString("title").trim()
-                if (url.isEmpty() || !seen.add(url)) continue
-                val cleanedTitle = cleanAttachmentTitle(rawTitle)
-                list.add(
-                    ClassroomAttachment(
-                        title = cleanedTitle.ifEmpty { guessAttachmentTitle(url) },
-                        url = url,
-                        type = detectAttachmentType(url, rawTitle),
-                    ),
-                )
-            }
             DetailPayload(
-                title = title,
-                courseName = courseName,
-                publishedDate = publishedDate,
-                dueText = dueText,
-                description = desc,
-                attachments = list,
+                title = cleanTitle(obj.optString("title")),
+                courseName = obj.optString("courseName").trim(),
+                publishedDate = obj.optString("publishedDate").trim(),
+                dueText = obj.optString("dueText").trim(),
+                description = obj.optString("description").trim(),
+                attachments = parseAttachmentsArray(obj.optJSONArray("attachments")),
             )
         }.getOrDefault(DetailPayload())
     }
 
-    private fun parseAnnouncementsJson(
-        rawJson: String,
-        fallbackCourse: String = "",
-    ): List<ClassroomAnnouncement> {
-        val clean = unwrapJsString(rawJson)
-        if (clean.isBlank() || clean == "null") return emptyList()
-        return runCatching {
-            val arr = JSONArray(clean)
-            val result = ArrayList<ClassroomAnnouncement>(arr.length())
-            val seen = HashSet<String>()
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val courseName = o.optString("courseName").trim().ifEmpty { fallbackCourse }
-                val text = o.optString("text").trim()
-                val courseUrl = o.optString("courseUrl").trim()
-                val author = o.optString("author").trim()
-                val dateText = o.optString("date").trim()
-                if (courseName.isEmpty() || text.isEmpty()) continue
-                val attArr = o.optJSONArray("attachments") ?: JSONArray()
-                val attachments = ArrayList<ClassroomAttachment>(attArr.length())
-                for (j in 0 until attArr.length()) {
-                    val ao = attArr.optJSONObject(j) ?: continue
-                    val aUrl = ao.optString("url").trim()
-                    val rawAttTitle = ao.optString("title").trim()
-                    if (aUrl.isEmpty()) continue
-                    val cleanedAttTitle = cleanAttachmentTitle(rawAttTitle)
-                    attachments.add(
-                        ClassroomAttachment(
-                            title = cleanedAttTitle.ifEmpty { guessAttachmentTitle(aUrl) },
-                            url = aUrl,
-                            type = detectAttachmentType(aUrl, rawAttTitle),
-                        ),
-                    )
-                }
-                val id = "ANN_${courseUrl.hashCode()}_${text.take(40).hashCode()}"
-                if (!seen.add(id)) continue
-                result.add(
-                    ClassroomAnnouncement(
-                        id = id,
-                        courseName = courseName,
-                        author = author,
-                        dateText = dateText,
-                        text = text,
-                        category = classifyAnnouncement(text, attachments.isNotEmpty()),
-                        courseUrl = courseUrl,
-                        attachments = attachments,
-                    ),
-                )
-            }
-            // Спочатку заміни розкладу, далі завдання, далі загальні
-            result.sortedBy {
-                when (it.category) {
-                    AnnouncementCategory.SCHEDULE_CHANGE -> 0
-                    AnnouncementCategory.HOMEWORK -> 1
-                    AnnouncementCategory.GENERAL -> 2
-                }
-            }
-        }.getOrDefault(emptyList())
-    }
-
-    private fun classifyAnnouncement(text: String, hasAttachments: Boolean): AnnouncementCategory {
-        val low = text.lowercase()
-        val isSchedule = listOf(
-            "розклад", "заміна", "замість", "перенос", "не буде", "кабінет",
-            "урок о", "1, 2 урок", "2 урок", "фізика замість", "математика замість",
-        ).any { it in low }
-        if (isSchedule) return AnnouncementCategory.SCHEDULE_CHANGE
-
-        val isHomework = listOf(
-            "д/з", "дз", "домашн", "вправа", "вправи", "завдання",
-            "параграф", "§", "№", "конспект", "розв'язати", "розвязати",
-            "повторити", "підручник", "варіант", "контрольна", "тест",
-            "стор.", "ст.", "читати", "вивчити",
-        ).any { it in low }
-        if (isHomework || hasAttachments) return AnnouncementCategory.HOMEWORK
-
-        return AnnouncementCategory.GENERAL
+    private fun parseAttachmentsArray(arr: JSONArray?): List<ClassroomAttachment> {
+        if (arr == null) return emptyList()
+        val list = ArrayList<ClassroomAttachment>(arr.length())
+        val seen = HashSet<String>()
+        for (i in 0 until arr.length()) {
+            val a = arr.optJSONObject(i) ?: continue
+            val url = a.optString("url").trim()
+            val rawTitle = a.optString("title").trim()
+            val thumbnailUrl = a.optString("thumbnailUrl").trim()
+            if (url.isEmpty() || !seen.add(url)) continue
+            val cleanedTitle = cleanAttachmentTitle(rawTitle)
+            list.add(
+                ClassroomAttachment(
+                    title = cleanedTitle.ifEmpty { guessAttachmentTitle(url) },
+                    url = url,
+                    type = detectAttachmentType(url, rawTitle),
+                    thumbnailUrl = thumbnailUrl,
+                ),
+            )
+        }
+        return list
     }
 
     private fun cleanTitle(raw: String): String =
@@ -476,8 +751,16 @@ class ClassroomViewModel(
     }
 
     companion object {
+        const val COURSE_BANNER_PALETTE_SIZE = 8
         private val IMAGE_EXTENSIONS = listOf(".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic")
         private val IMAGE_PREFIX_REGEX = Regex("""(?:^|:\s*)(зображення|image)\s*:""", RegexOption.IGNORE_CASE)
+        private val COURSE_ID_REGEX = Regex("""/c/([^/?#]+)""")
+
+        internal fun extractCourseIdFromUrl(url: String): String =
+            COURSE_ID_REGEX.find(url)?.groupValues?.getOrNull(1).orEmpty()
+
+        internal fun normalizeAssignmentKey(url: String): String =
+            url.substringBefore("?").substringBefore("#").trimEnd('/')
 
         internal fun unwrapJsString(raw: String): String {
             val trimmed = raw.trim()

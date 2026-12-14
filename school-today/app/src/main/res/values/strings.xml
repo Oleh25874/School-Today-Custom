@@ -350,8 +350,28 @@
 
     <!-- Google Classroom -->
     <string name="tab_classroom">Класрум</string>
-    <string name="classroom_refresh">Оновити завдання</string>
+    <string name="classroom_refresh">Оновити</string>
     <string name="classroom_open_web">Відкрити веб-версію</string>
+    <string name="classroom_todo_quick">Список завдань</string>
+    <string name="classroom_todo_title">Список завдань</string>
+    <string name="classroom_courses_empty_title">Курсів поки немає</string>
+    <string name="classroom_courses_empty_body">Активні курси Google Classroom з\'являться тут після синхронізації.</string>
+    <string name="classroom_course_not_found">Курс не знайдено</string>
+    <string name="classroom_section_stream">Потік</string>
+    <string name="classroom_section_classwork">Завдання</string>
+    <string name="classroom_meet_join">Приєднатися до Meet</string>
+    <string name="classroom_stream_empty_title">У потоці поки порожньо</string>
+    <string name="classroom_stream_empty_body">Оголошення вчителя та нові завдання курсу з\'являться тут.</string>
+    <string name="classroom_classwork_empty_title">Завдань курсу немає</string>
+    <string name="classroom_classwork_empty_body">Усі завдання цього предмета з\'являться тут після оновлення.</string>
+    <string name="classroom_new_assignment_prefix">Нове завдання</string>
+    <string name="classroom_read_more">Читати далі</string>
+    <string name="classroom_read_less">Згорнути</string>
+    <string name="classroom_status_assigned">Призначено</string>
+    <string name="classroom_status_missing">Пропущено</string>
+    <string name="classroom_status_done">Здано</string>
+    <string name="classroom_image_preview">Перегляд зображення</string>
+    <string name="classroom_open_in_browser">Відкрити оригінал</string>
     <string name="classroom_tab_assigned">Призначені</string>
     <string name="classroom_tab_missing">Пропущені</string>
     <string name="classroom_tab_done">Здані</string>
