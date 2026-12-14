@@ -26,9 +26,9 @@ import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val POLL_INTERVAL_MS = 75L
-private const val POST_FINISH_MAX_ATTEMPTS = 34
-private const val POST_FINISH_TIMEOUT_MS = 2_500L
-private const val OVERALL_LOAD_TIMEOUT_MS = 6_000L
+private const val POST_FINISH_MAX_ATTEMPTS = 60
+private const val POST_FINISH_TIMEOUT_MS = 4_500L
+private const val OVERALL_LOAD_TIMEOUT_MS = 10_000L
 
 /**
  * Спільний прогрітий offscreen WebView для швидкого скрейпінгу Classroom без cold-start затримки.
@@ -68,7 +68,8 @@ internal object SharedClassroomScraperWebView {
         return wv
     }
 
-    fun release(webView: WebView) {
+    fun release(webView: WebView, ownerToken: Int) {
+        if (requestSeq.get() != ownerToken) return
         requestSeq.incrementAndGet()
         webView.stopLoading()
         (webView.parent as? ViewGroup)?.removeView(webView)
@@ -127,13 +128,14 @@ fun HiddenClassroomScraper(
     val context = LocalContext.current
     val handler = remember { Handler(Looper.getMainLooper()) }
     val lastKey = remember { arrayOf<String?>(null) }
+    val activeToken = remember { intArrayOf(0) }
 
     val webView = remember { SharedClassroomScraperWebView.acquire(context) }
 
     DisposableEffect(Unit) {
         onDispose {
             handler.removeCallbacksAndMessages(null)
-            SharedClassroomScraperWebView.release(webView)
+            SharedClassroomScraperWebView.release(webView, activeToken[0])
         }
     }
 
@@ -164,6 +166,7 @@ fun HiddenClassroomScraper(
             handler.removeCallbacksAndMessages(null)
             view.stopLoading()
             val token = SharedClassroomScraperWebView.nextRequestToken()
+            activeToken[0] = token
             var finished = false
 
             fun isStale(): Boolean = finished || !SharedClassroomScraperWebView.isCurrentToken(token)

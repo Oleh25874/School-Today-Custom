@@ -1,9 +1,12 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.6.3`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.6.4`**.
 
-Реалізовано в релізі `v2.6.3`:
+Реалізовано в релізі `v2.6.4`:
+- **Виправлення зависання завантаження в `SharedClassroomScraperWebView` (`HiddenClassroomScraper.kt`, `HiddenDetailExtractor.kt`):** `release(webView, ownerToken)` тепер зупиняє/від'єднує спільний `WebView` лише якщо `requestSeq == ownerToken`, тож `onDispose` попереднього екрана під час навігаційної анімації більше не скасовує завантаження нового екрана; збільшено запасний таймаут SPA-рендерингу (`4500ms` після `onPageFinished`, `10000ms` загальний) при збереженні `75ms` опитування DOM.
+
+Попередній реліз `v2.6.3`:
 - **Зображення високої роздільної здатності та cookies (`ClassroomUrlUtils.kt`, `RemoteImage.kt`, `HiddenClassroomScraper.kt`, `HiddenDetailExtractor.kt`, `ClassroomViewModel.kt`, `ClassroomCache.kt`, `ClassroomCourseScreen.kt`, `ClassroomPostDetailScreen.kt`):** додано `upgradeClassroomImageUrl()` (`=s1600` для `googleusercontent.com` / `ggpht.com`, `sz=w1600` для `drive.google.com/thumbnail`), вибір `srcset` і батьківських `<a href>` у DOM, передачу об'єднаних cookies із `CookieManager` (включно з редіректами) в `RemoteImage`, а також pinch-to-zoom і double-tap zoom у `FullScreenImageDialog`.
 - **Швидкий таргетований скрейпінг (`HiddenClassroomScraper.kt`, `HiddenDetailExtractor.kt`, `ClassroomViewModel.kt`, `ClassroomScreen.kt`, `ClassroomCourseScreen.kt`, `ClassroomDetailScreen.kt`):** впроваджено спільний прогрітий `SharedClassroomScraperWebView` із `stopLoading()`, блокуванням зображень/шрифтів/CSS/аналітики через `shouldInterceptRequest` та `blockNetworkImage`, швидкий 75 мс DOM-полінг із кепом 2500 мс і миттєвим скасуванням попереднього `refreshJob` при новому оновленні чи навігації.
 

@@ -20,9 +20,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.schooltoday.app.ui.viewmodel.ClassroomViewModel
 
 private const val DETAIL_POLL_INTERVAL_MS = 75L
-private const val DETAIL_MAX_ATTEMPTS = 34
-private const val DETAIL_POST_FINISH_TIMEOUT_MS = 2_500L
-private const val DETAIL_OVERALL_TIMEOUT_MS = 6_000L
+private const val DETAIL_MAX_ATTEMPTS = 60
+private const val DETAIL_POST_FINISH_TIMEOUT_MS = 4_500L
+private const val DETAIL_OVERALL_TIMEOUT_MS = 10_000L
 
 /**
  * Прихований WebView-екстрактор деталей окремого завдання Google Classroom.
@@ -39,13 +39,14 @@ fun HiddenDetailExtractor(
     val context = LocalContext.current
     val handler = remember { Handler(Looper.getMainLooper()) }
     val lastKey = remember { arrayOf<String?>(null) }
+    val activeToken = remember { intArrayOf(0) }
 
     val webView = remember { SharedClassroomScraperWebView.acquire(context) }
 
     DisposableEffect(Unit) {
         onDispose {
             handler.removeCallbacksAndMessages(null)
-            SharedClassroomScraperWebView.release(webView)
+            SharedClassroomScraperWebView.release(webView, activeToken[0])
         }
     }
 
@@ -62,6 +63,7 @@ fun HiddenDetailExtractor(
             handler.removeCallbacksAndMessages(null)
             view.stopLoading()
             val token = SharedClassroomScraperWebView.nextRequestToken()
+            activeToken[0] = token
             var finished = false
 
             fun isStale(): Boolean = finished || !SharedClassroomScraperWebView.isCurrentToken(token)
