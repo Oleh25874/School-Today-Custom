@@ -57,6 +57,7 @@ data class StreamPost(
     val title: String = "",
     val text: String = "",
     val assignmentUrl: String = "",
+    val status: ClassroomTab? = null,
     val imageUrls: List<String> = emptyList(),
     val attachments: List<ClassroomAttachment> = emptyList(),
 )
@@ -69,6 +70,7 @@ data class ClassroomAssignment(
     val courseId: String = "",
     val publishedDate: String = "",
     val dueText: String = "",
+    val pointsText: String = "",
     val url: String,
     val tab: ClassroomTab,
     val description: String = "",

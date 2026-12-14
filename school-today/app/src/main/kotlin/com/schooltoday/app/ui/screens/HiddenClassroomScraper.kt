@@ -131,6 +131,9 @@ fun HiddenClassroomScraper(
                         finishLogin()
                         return true
                     }
+                    if (ClassroomUrlUtils.isIntentScheme(target)) {
+                        return true
+                    }
                     return false
                 }
 
@@ -155,10 +158,10 @@ fun HiddenClassroomScraper(
 
                     handler.removeCallbacksAndMessages(null)
                     val maxAttempts = when (mode) {
-                        ClassroomScrapeMode.Courses -> 4
-                        is ClassroomScrapeMode.CourseStream -> 4
-                        is ClassroomScrapeMode.CourseClasswork -> 4
-                        is ClassroomScrapeMode.GlobalAssignments -> 3
+                        ClassroomScrapeMode.Courses -> 40
+                        is ClassroomScrapeMode.CourseStream -> 40
+                        is ClassroomScrapeMode.CourseClasswork -> 40
+                        is ClassroomScrapeMode.GlobalAssignments -> 35
                     }
 
                     fun attemptExtract(attempt: Int) {
@@ -174,17 +177,17 @@ fun HiddenClassroomScraper(
                                     finishTimeout()
                                 }
                             } else {
-                                handler.postDelayed({ attemptExtract(attempt + 1) }, 1400L)
+                                handler.postDelayed({ attemptExtract(attempt + 1) }, 150L)
                             }
                         }
                     }
 
-                    handler.postDelayed({ attemptExtract(1) }, 1500L)
-                    handler.postDelayed({ finishTimeout() }, 18_000L)
+                    handler.postDelayed({ attemptExtract(1) }, 100L)
+                    handler.postDelayed({ finishTimeout() }, 12_000L)
                 }
             }
 
-            handler.postDelayed({ finishTimeout() }, 20_000L)
+            handler.postDelayed({ finishTimeout() }, 15_000L)
             view.loadUrl(targetUrl)
         },
     )
@@ -240,7 +243,7 @@ private const val COURSES_EXTRACTOR_JS = """
       if (card.closest('nav, [role="navigation"]')) continue;
       var link = card.tagName && card.tagName.toLowerCase() === 'a'
         ? card
-        : card.querySelector('a[href*="/c/"]');
+        : (card.querySelector('h2 a[href*="/c/"]') || card.querySelector('a[href*="/c/"]'));
       if (!link) continue;
       var href = link.href || '';
       var m = href.match(/(https:\/\/classroom\.google\.com(?:\/u\/\d+)?\/c\/([^\/?#]+))/);
@@ -249,30 +252,41 @@ private const val COURSES_EXTRACTOR_JS = """
       var courseId = card.getAttribute('data-course-id') || m[2];
       if (!courseId || seen[courseId]) continue;
 
+      var h2 = card.querySelector('h2');
+      var h2Lines = h2 ? collectLines(h2) : [];
       var linkLines = collectLines(link);
       var cardLines = collectLines(card);
-      if (linkLines.length === 0 && cardLines.length === 0) continue;
+      if (h2Lines.length === 0 && linkLines.length === 0 && cardLines.length === 0) continue;
 
-      var title = linkLines[0] || cardLines[0] || '';
+      var title = h2Lines[0] || linkLines[0] || cardLines[0] || '';
       var subtitle = '';
       var teacherName = '';
 
-      if (linkLines.length >= 2) {
+      if (h2Lines.length >= 2) {
+        subtitle = h2Lines[1];
+        if (h2Lines.length >= 3) {
+          teacherName = h2Lines[2];
+        }
+      } else if (h2Lines.length === 1 && linkLines.length >= 2 && linkLines[0] === h2Lines[0]) {
+        teacherName = linkLines[1];
+      } else if (linkLines.length >= 2) {
         subtitle = linkLines[1];
+        if (linkLines.length >= 3) {
+          teacherName = linkLines[2];
+        }
       }
 
-      var headerLines = [];
-      for (var j = 0; j < cardLines.length; j++) {
-        var line = cardLines[j];
-        if (line === title || line === subtitle) continue;
-        if (/^(термін здачі|due |завтра|сьогодні|понеділок|вівторок|середа|четвер|п'ятниця|субота|неділя|\d{1,2}:\d{2})/i.test(line)) {
+      if (!teacherName) {
+        var dueOrUpcomingNoise = /^(термін здачі|дата здачі|строк|due |завтра|сьогодні|понеділок|вівторок|середа|четвер|п'ятниця|субота|неділя|найближчі|наступні|upcoming|немає завдань|woohoo|\d{1,2}:\d{2})/i;
+        for (var j = 0; j < cardLines.length; j++) {
+          var line = cardLines[j];
+          if (line === title || line === subtitle) continue;
+          if (dueOrUpcomingNoise.test(line)) {
+            break;
+          }
+          teacherName = line;
           break;
         }
-        headerLines.push(line);
-      }
-
-      if (headerLines.length > 0) {
-        teacherName = headerLines[0];
       }
 
       if (!title) continue;
@@ -320,12 +334,29 @@ private const val COURSE_STREAM_EXTRACTOR_JS = """
   try {
     var blockedHosts = ['accounts.google.com', 'workspace.google.com', 'myaccount.google.com', 'support.google.com', 'policies.google.com', 'about.google', 'play.google.com'];
     var iconNoise = /^(assignment(?:_turned_in|_late)?|quiz|description|menu_book|book|folder|help_outline|info|more_vert|close|arrow_back|person|attach_file|send|add|check|videocam|content_copy|share|comment|chat_bubble_outline)$/i;
-    var uiNoise = /^(додати коментар(\s+курсу)?|add class comment|коментарі курсу|class comments|інші дії|more options|копіювати посилання|copy link|оголосіть щось своєму класу|announce something to your class|приєднатися|join|посилання на зустріч|meet link)$/i;
+    var uiNoise = /^(додати коментар(\s+курсу)?|add class comment|коментарі курсу|class comments|немає коментарів(\s+до\s+курсу)?|no class comments|інші дії|more options|копіювати посилання|copy link|оголосіть щось своєму класу|announce something to your class|приєднатися|join|посилання на зустріч|meet link|створено|created|видалені|deleted|–|—|-)$/i;
+    var authorLabelPrefix = /^(автор допису|posted by|author)\s*:\s*/i;
+    var assignmentActionRegex = /(публікує|опублікува[вл]?|posted|дода[вл]?)\s+(нове\s+|новий\s+)?(завдання|матеріал|запитання|assignment|material|question)/i;
+    var doneStatusRegex = /^(здано|turned in|оцінено|graded|виконано|done)$/i;
+    var missingStatusRegex = /^(пропущено|missing|не здано)$/i;
+    var assignedStatusRegex = /^(призначено|assigned)$/i;
+
+    function normalizeMeetHref(raw) {
+      if (!raw) return '';
+      var href = raw.trim();
+      if (href.indexOf('intent://') === 0 || href.indexOf('meet.app.goo.gl') !== -1) {
+        var lm = href.match(/[?&]link=([^&#]+)/i);
+        if (lm && lm[1]) {
+          try { return decodeURIComponent(lm[1]); } catch (e) { return lm[1]; }
+        }
+      }
+      return href;
+    }
 
     var meetUrl = '';
-    var meetLink = document.querySelector('a[href*="meet.google.com"], a[href*="classroom.google.com/lookup/"]');
+    var meetLink = document.querySelector('a[href*="meet.google.com"], a[href*="meet.app.goo.gl"], a[href*="classroom.google.com/lookup/"]');
     if (meetLink && meetLink.href) {
-      meetUrl = meetLink.href;
+      meetUrl = normalizeMeetHref(meetLink.href);
     }
 
     function collectPostLines(root) {
@@ -341,7 +372,7 @@ private const val COURSE_STREAM_EXTRACTOR_JS = """
         if (el.closest('[aria-hidden="true"], .material-icons, .google-material-icons, button, [role="button"], [role="textbox"], input, textarea, [contenteditable="true"]')) continue;
         var parts = (node.nodeValue || '').split('\n');
         for (var i = 0; i < parts.length; i++) {
-          var s = parts[i].trim();
+          var s = parts[i].trim().replace(authorLabelPrefix, '').trim();
           if (!s || iconNoise.test(s) || uiNoise.test(s)) continue;
           if (/^\d+\s+(коментар|comment)/i.test(s)) continue;
           if (lines.length === 0 || lines[lines.length - 1] !== s) {
@@ -362,12 +393,20 @@ private const val COURSE_STREAM_EXTRACTOR_JS = """
       var streamId = post.getAttribute('data-stream-item-id') || '';
       if (streamId && seenIds[streamId]) continue;
 
-      var assignmentLink = post.querySelector('a[href*="/c/"][href*="/a/"], a[href*="/c/"][href*="/sa/"]');
-      var isAssignment = !!assignmentLink;
+      var assignmentLink = post.querySelector('a[href*="/c/"][href*="/a/"], a[href*="/c/"][href*="/sa/"], a[href*="/c/"][href*="/m/"], a[href*="/c/"][href*="/p/"]');
       var assignmentUrl = assignmentLink ? (assignmentLink.href || '') : '';
 
       var lines = collectPostLines(post);
       if (lines.length === 0) continue;
+
+      var hasAssignmentHeader = false;
+      for (var hl = 0; hl < Math.min(lines.length, 3); hl++) {
+        if (assignmentActionRegex.test(lines[hl])) {
+          hasAssignmentHeader = true;
+          break;
+        }
+      }
+      var isAssignment = !!assignmentLink || hasAssignmentHeader;
 
       var atts = [];
       var seenAtt = {};
@@ -431,26 +470,63 @@ private const val COURSE_STREAM_EXTRACTOR_JS = """
       var dateText = '';
       var title = '';
       var body = '';
+      var status = '';
 
       if (isAssignment) {
-        var first = cleanLines[0] || '';
+        var headerLineIdx = 0;
+        for (var ai = 0; ai < Math.min(cleanLines.length, 3); ai++) {
+          if (assignmentActionRegex.test(cleanLines[ai])) {
+            headerLineIdx = ai;
+            break;
+          }
+        }
+        var first = cleanLines[headerLineIdx] || '';
         var colonIdx = first.indexOf(':');
         if (colonIdx !== -1 && /(завдання|assignment|матеріал|material|запитання|question)/i.test(first.substring(0, colonIdx))) {
           var prefix = first.substring(0, colonIdx).trim();
-          var pubIdx = prefix.search(/\s+(опублікува|posted|дода)/i);
+          var pubIdx = prefix.search(/\s+(публікує|опублікува|posted|дода)/i);
           author = pubIdx > 0 ? prefix.substring(0, pubIdx).trim() : '';
           title = first.substring(colonIdx + 1).trim();
+        } else if (assignmentActionRegex.test(first)) {
+          var pubIdx2 = first.search(/\s+(публікує|опублікува|posted|дода)/i);
+          author = pubIdx2 > 0 ? first.substring(0, pubIdx2).trim() : '';
+          title = first.replace(assignmentActionRegex, '').replace(/^[:\s–—-]+/, '').trim();
         } else {
           title = first;
         }
-        dateText = cleanLines.length > 1 ? cleanLines[1] : '';
-        if (cleanLines.length > 2) {
-          body = cleanLines.slice(2).join('\n');
+        var restLines = [];
+        for (var r = headerLineIdx + 1; r < cleanLines.length; r++) {
+          var rl = cleanLines[r];
+          if (rl === author || rl === title) continue;
+          if (!status && doneStatusRegex.test(rl)) { status = 'DONE'; continue; }
+          if (!status && missingStatusRegex.test(rl)) { status = 'MISSING'; continue; }
+          if (!status && assignedStatusRegex.test(rl)) { status = 'ASSIGNED'; continue; }
+          if (!dateText) {
+            dateText = rl;
+            continue;
+          }
+          if (rl === dateText) continue;
+          restLines.push(rl);
         }
+        if (!title && restLines.length > 0) {
+          title = restLines.shift();
+        }
+        body = restLines.join('\n');
       } else {
         author = cleanLines[0] || '';
-        dateText = cleanLines.length > 1 ? cleanLines[1] : '';
-        body = cleanLines.length > 2 ? cleanLines.slice(2).join('\n') : '';
+        var idx = 1;
+        while (idx < cleanLines.length && cleanLines[idx] === author) {
+          idx++;
+        }
+        dateText = idx < cleanLines.length ? cleanLines[idx] : '';
+        idx++;
+        var bodyLines = [];
+        for (var bi = idx; bi < cleanLines.length; bi++) {
+          var bl = cleanLines[bi];
+          if (bl === author || bl === dateText) continue;
+          bodyLines.push(bl);
+        }
+        body = bodyLines.join('\n');
         if (!body && atts.length === 0 && imageUrls.length === 0) continue;
       }
 
@@ -463,6 +539,7 @@ private const val COURSE_STREAM_EXTRACTOR_JS = """
         title: title,
         text: body,
         assignmentUrl: assignmentUrl,
+        status: status,
         imageUrls: imageUrls,
         attachments: atts
       });

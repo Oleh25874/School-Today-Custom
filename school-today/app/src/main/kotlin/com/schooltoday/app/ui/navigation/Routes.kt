@@ -9,6 +9,7 @@ object Routes {
     const val Homework = "homework"
     const val Outages = "outages"
     const val ClassroomCourse = "classroom-course/{courseId}"
+    const val ClassroomPostDetail = "classroom-post/{courseId}/{postId}"
     const val ClassroomTodo = "classroom-todo"
     const val ClassroomDetail = "classroom-detail/{assignmentId}"
     const val ClassroomWeb = "classroom-web?url={url}&title={title}"
@@ -40,6 +41,9 @@ object Routes {
 
     fun classroomCourse(courseId: String): String =
         "classroom-course/${android.net.Uri.encode(courseId)}"
+
+    fun classroomPostDetail(courseId: String, postId: String): String =
+        "classroom-post/${android.net.Uri.encode(courseId)}/${android.net.Uri.encode(postId)}"
 
     fun classroomDetail(assignmentId: String): String =
         "classroom-detail/${android.net.Uri.encode(assignmentId)}"

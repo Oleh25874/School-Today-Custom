@@ -24,11 +24,21 @@ import java.io.File
 class ClassroomCache(context: Context) {
 
     private val file = File(context.filesDir, "classroom_cache.json")
+    private val streamsDir = File(context.filesDir, "classroom_streams")
     private val mutex = Mutex()
 
     companion object {
-        private const val CACHE_VERSION = 3
+        private const val MIN_SUPPORTED_CACHE_VERSION = 3
+        private const val CACHE_VERSION = 4
     }
+
+    @Immutable
+    data class CourseStreamSnapshot(
+        val courseId: String,
+        val meetUrl: String,
+        val posts: List<StreamPost>,
+        val savedAtMs: Long,
+    )
 
     @Immutable
     data class Snapshot(
@@ -43,7 +53,7 @@ class ClassroomCache(context: Context) {
             if (!file.exists()) return@withContext null
             runCatching {
                 val root = JSONObject(file.readText(Charsets.UTF_8))
-                if (root.optInt("version", 1) < CACHE_VERSION) {
+                if (root.optInt("version", 1) < MIN_SUPPORTED_CACHE_VERSION) {
                     return@withContext null
                 }
 
@@ -83,6 +93,58 @@ class ClassroomCache(context: Context) {
         }
     }
 
+    /**
+     * Швидке читання кешу стрічки конкретного курсу для stale-while-revalidate.
+     */
+    suspend fun loadCourseStream(courseId: String): CourseStreamSnapshot? = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val streamFile = courseStreamFile(courseId)
+            if (!streamFile.exists()) return@withContext null
+            runCatching {
+                val root = JSONObject(streamFile.readText(Charsets.UTF_8))
+                val postsArr = root.optJSONArray("posts")
+                CourseStreamSnapshot(
+                    courseId = courseId,
+                    meetUrl = root.optString("meetUrl"),
+                    posts = parseStreamPostArray(courseId, postsArr),
+                    savedAtMs = root.optLong("savedAtMs", 0L),
+                )
+            }.getOrNull()
+        }
+    }
+
+    /**
+     * Атомарне збереження кешу стрічки окремого курсу.
+     */
+    suspend fun saveCourseStream(
+        courseId: String,
+        meetUrl: String,
+        posts: List<StreamPost>,
+    ) = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            if (!streamsDir.exists()) streamsDir.mkdirs()
+            val target = courseStreamFile(courseId)
+            val root = JSONObject().apply {
+                put("version", CACHE_VERSION)
+                put("courseId", courseId)
+                put("meetUrl", meetUrl)
+                put("savedAtMs", System.currentTimeMillis())
+                put("posts", serializeStreamPostArray(posts))
+            }
+            val tmp = File(streamsDir, "${target.name}.tmp")
+            tmp.writeText(root.toString(), Charsets.UTF_8)
+            if (!tmp.renameTo(target)) {
+                target.writeText(root.toString(), Charsets.UTF_8)
+                tmp.delete()
+            }
+        }
+    }
+
+    private fun courseStreamFile(courseId: String): File {
+        val safeId = courseId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        return File(streamsDir, "stream_$safeId.json")
+    }
+
     private fun parseCourses(arr: JSONArray?): List<ClassroomCourse> {
         if (arr == null) return emptyList()
         val list = ArrayList<ClassroomCourse>(arr.length())
@@ -114,36 +176,48 @@ class ClassroomCache(context: Context) {
         while (keys.hasNext()) {
             val courseId = keys.next()
             val arr = obj.optJSONArray(courseId) ?: continue
-            val posts = ArrayList<StreamPost>(arr.length())
-            for (i in 0 until arr.length()) {
-                val po = arr.optJSONObject(i) ?: continue
-                val type = runCatching {
-                    StreamPostType.valueOf(po.optString("type", "ANNOUNCEMENT"))
-                }.getOrDefault(StreamPostType.ANNOUNCEMENT)
-                val imgsArr = po.optJSONArray("imageUrls") ?: JSONArray()
-                val imageUrls = ArrayList<String>(imgsArr.length())
-                for (j in 0 until imgsArr.length()) {
-                    val img = imgsArr.optString(j)
-                    if (img.isNotBlank()) imageUrls.add(img)
-                }
-                posts.add(
-                    StreamPost(
-                        id = po.optString("id"),
-                        courseId = po.optString("courseId", courseId),
-                        type = type,
-                        author = po.optString("author"),
-                        dateText = po.optString("dateText"),
-                        title = po.optString("title"),
-                        text = po.optString("text"),
-                        assignmentUrl = po.optString("assignmentUrl"),
-                        imageUrls = imageUrls,
-                        attachments = parseAttachments(po.optJSONArray("attachments")),
-                    ),
-                )
-            }
-            result[courseId] = posts
+            result[courseId] = parseStreamPostArray(courseId, arr)
         }
         return result
+    }
+
+    private fun parseStreamPostArray(courseId: String, arr: JSONArray?): List<StreamPost> {
+        if (arr == null) return emptyList()
+        val posts = ArrayList<StreamPost>(arr.length())
+        for (i in 0 until arr.length()) {
+            val po = arr.optJSONObject(i) ?: continue
+            val type = runCatching {
+                StreamPostType.valueOf(po.optString("type", "ANNOUNCEMENT"))
+            }.getOrDefault(StreamPostType.ANNOUNCEMENT)
+            val statusRaw = po.optString("status")
+            val status = if (statusRaw.isNotBlank()) {
+                runCatching { ClassroomTab.valueOf(statusRaw) }.getOrNull()
+            } else {
+                null
+            }
+            val imgsArr = po.optJSONArray("imageUrls") ?: JSONArray()
+            val imageUrls = ArrayList<String>(imgsArr.length())
+            for (j in 0 until imgsArr.length()) {
+                val img = imgsArr.optString(j)
+                if (img.isNotBlank()) imageUrls.add(img)
+            }
+            posts.add(
+                StreamPost(
+                    id = po.optString("id"),
+                    courseId = po.optString("courseId", courseId),
+                    type = type,
+                    author = po.optString("author"),
+                    dateText = po.optString("dateText"),
+                    title = po.optString("title"),
+                    text = po.optString("text"),
+                    assignmentUrl = po.optString("assignmentUrl"),
+                    status = status,
+                    imageUrls = imageUrls,
+                    attachments = parseAttachments(po.optJSONArray("attachments")),
+                ),
+            )
+        }
+        return posts
     }
 
     private fun parseAssignments(arr: JSONArray?): List<ClassroomAssignment> {
@@ -162,6 +236,7 @@ class ClassroomCache(context: Context) {
                     courseId = o.optString("courseId"),
                     publishedDate = o.optString("publishedDate"),
                     dueText = o.optString("dueText"),
+                    pointsText = o.optString("pointsText"),
                     url = o.optString("url"),
                     tab = tab,
                     description = o.optString("description"),
@@ -211,34 +286,34 @@ class ClassroomCache(context: Context) {
     private fun serializeStreams(streamsByCourse: Map<String, List<StreamPost>>): JSONObject =
         JSONObject().apply {
             streamsByCourse.forEach { (courseId, posts) ->
-                put(
-                    courseId,
-                    JSONArray().apply {
-                        posts.forEach { post ->
-                            put(
-                                JSONObject().apply {
-                                    put("id", post.id)
-                                    put("courseId", post.courseId)
-                                    put("type", post.type.name)
-                                    put("author", post.author)
-                                    put("dateText", post.dateText)
-                                    put("title", post.title)
-                                    put("text", post.text)
-                                    put("assignmentUrl", post.assignmentUrl)
-                                    put(
-                                        "imageUrls",
-                                        JSONArray().apply {
-                                            post.imageUrls.forEach { put(it) }
-                                        },
-                                    )
-                                    put("attachments", serializeAttachments(post.attachments))
-                                },
-                            )
-                        }
-                    },
-                )
+                put(courseId, serializeStreamPostArray(posts))
             }
         }
+
+    private fun serializeStreamPostArray(posts: List<StreamPost>): JSONArray = JSONArray().apply {
+        posts.forEach { post ->
+            put(
+                JSONObject().apply {
+                    put("id", post.id)
+                    put("courseId", post.courseId)
+                    put("type", post.type.name)
+                    put("author", post.author)
+                    put("dateText", post.dateText)
+                    put("title", post.title)
+                    put("text", post.text)
+                    put("assignmentUrl", post.assignmentUrl)
+                    put("status", post.status?.name.orEmpty())
+                    put(
+                        "imageUrls",
+                        JSONArray().apply {
+                            post.imageUrls.forEach { put(it) }
+                        },
+                    )
+                    put("attachments", serializeAttachments(post.attachments))
+                },
+            )
+        }
+    }
 
     private fun serializeAssignments(assignments: List<ClassroomAssignment>): JSONArray =
         JSONArray().apply {
@@ -251,6 +326,7 @@ class ClassroomCache(context: Context) {
                         put("courseId", item.courseId)
                         put("publishedDate", item.publishedDate)
                         put("dueText", item.dueText)
+                        put("pointsText", item.pointsText)
                         put("url", item.url)
                         put("tab", item.tab.name)
                         put("description", item.description)

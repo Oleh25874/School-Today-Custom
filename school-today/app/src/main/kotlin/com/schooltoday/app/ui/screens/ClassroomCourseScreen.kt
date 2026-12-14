@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +16,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -49,9 +49,9 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -109,10 +110,12 @@ fun ClassroomCourseScreen(
     courseId: String,
     onBack: () -> Unit,
     onOpenAssignment: (ClassroomAssignment) -> Unit,
+    onOpenPost: (courseId: String, post: StreamPost) -> Unit,
     onOpenWeb: (url: String, title: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ClassroomViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
+    val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val course = state.courseById(courseId)
     val streamPosts = state.streamForCourse(courseId)
@@ -122,7 +125,7 @@ fun ClassroomCourseScreen(
     var previewImageUrl by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(courseId) {
-        viewModel.refreshCourseStream()
+        viewModel.openCourse(courseId)
     }
 
     LaunchedEffect(courseId, selectedSection) {
@@ -147,17 +150,6 @@ fun ClassroomCourseScreen(
                     onBack = onBack,
                     modifier = Modifier.weight(1f),
                 )
-                if (course != null && course.meetUrl.isNotBlank()) {
-                    IconButton(
-                        onClick = { onOpenWeb(course.meetUrl, course.title) },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Videocam,
-                            contentDescription = stringResource(R.string.classroom_meet_join),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
                 if (course != null) {
                     IconButton(
                         onClick = {
@@ -217,16 +209,35 @@ fun ClassroomCourseScreen(
             } else {
                 when (selectedSection) {
                     CourseSectionTab.STREAM -> {
+                        val assignmentStatusByUrl = remember(courseAssignments) {
+                            courseAssignments.associate {
+                                ClassroomViewModel.normalizeAssignmentKey(it.url) to it.tab
+                            }
+                        }
                         CourseStreamList(
                             course = course,
                             posts = streamPosts,
+                            assignmentStatusByUrl = assignmentStatusByUrl,
                             isSyncing = state.isSyncingStream,
-                            onOpenMeet = { onOpenWeb(course.meetUrl, course.title) },
+                            onOpenMeet = { ClassroomUrlUtils.launchExternalUrl(context, course.meetUrl) },
+                            onOpenPost = { post -> onOpenPost(course.id, post) },
                             onOpenImage = { url -> previewImageUrl = url },
-                            onOpenAttachment = { att -> onOpenWeb(att.url, att.title) },
+                            onOpenAttachment = { att ->
+                                if (ClassroomUrlUtils.isMeetUrl(att.url) ||
+                                    ClassroomUrlUtils.isIntentScheme(att.url)
+                                ) {
+                                    ClassroomUrlUtils.launchExternalUrl(context, att.url)
+                                } else {
+                                    onOpenWeb(att.url, att.title)
+                                }
+                            },
                             onOpenStreamAssignment = { post ->
-                                val assignment = viewModel.ensureAssignmentForStreamPost(post, course.title)
-                                onOpenAssignment(assignment)
+                                if (post.assignmentUrl.isNotBlank()) {
+                                    val assignment = viewModel.ensureAssignmentForStreamPost(post, course.title)
+                                    onOpenAssignment(assignment)
+                                } else {
+                                    onOpenPost(course.id, post)
+                                }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -314,8 +325,10 @@ private fun buildClassworkUrl(courseUrl: String): String {
 private fun CourseStreamList(
     course: ClassroomCourse,
     posts: List<StreamPost>,
+    assignmentStatusByUrl: Map<String, ClassroomTab>,
     isSyncing: Boolean,
     onOpenMeet: () -> Unit,
+    onOpenPost: (StreamPost) -> Unit,
     onOpenImage: (String) -> Unit,
     onOpenAttachment: (ClassroomAttachment) -> Unit,
     onOpenStreamAssignment: (StreamPost) -> Unit,
@@ -354,8 +367,12 @@ private fun CourseStreamList(
             ) { post ->
                 when (post.type) {
                     StreamPostType.ASSIGNMENT -> {
+                        val resolvedStatus = assignmentStatusByUrl[
+                            ClassroomViewModel.normalizeAssignmentKey(post.assignmentUrl),
+                        ] ?: post.status ?: ClassroomTab.ASSIGNED
                         StreamAssignmentCard(
                             post = post,
+                            status = resolvedStatus,
                             onClick = { onOpenStreamAssignment(post) },
                             modifier = Modifier.animateItem(),
                         )
@@ -363,6 +380,7 @@ private fun CourseStreamList(
                     StreamPostType.ANNOUNCEMENT -> {
                         StreamAnnouncementCard(
                             post = post,
+                            onClick = { onOpenPost(post) },
                             onOpenImage = onOpenImage,
                             onOpenAttachment = onOpenAttachment,
                             modifier = Modifier.animateItem(),
@@ -480,9 +498,16 @@ private fun CourseDetailBanner(
 @Composable
 private fun StreamAssignmentCard(
     post: StreamPost,
+    status: ClassroomTab,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val (statusLabel, tone) = when (status) {
+        ClassroomTab.ASSIGNED -> stringResource(R.string.classroom_status_assigned) to ChipTone.Info
+        ClassroomTab.MISSING -> stringResource(R.string.classroom_status_missing) to ChipTone.Danger
+        ClassroomTab.DONE -> stringResource(R.string.classroom_status_done) to ChipTone.Success
+    }
+
     AppCard(
         onClick = onClick,
         contentPadding = PaddingValues(AppSpacing.lg),
@@ -514,11 +539,18 @@ private fun StreamAssignmentCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
             ) {
-                Text(
-                    text = stringResource(R.string.classroom_new_assignment_prefix),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.classroom_new_assignment_prefix),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    StatusChip(text = statusLabel, tone = tone)
+                }
                 Text(
                     text = post.title.ifBlank { post.text },
                     style = MaterialTheme.typography.titleSmall,
@@ -546,16 +578,16 @@ private fun StreamAssignmentCard(
 @Composable
 private fun StreamAnnouncementCard(
     post: StreamPost,
+    onClick: () -> Unit,
     onOpenImage: (String) -> Unit,
     onOpenAttachment: (ClassroomAttachment) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val spec = LocalAppDesignSpec.current
-    var expanded by rememberSaveable(post.id) { mutableStateOf(false) }
     val isLongText = post.text.length > 260 || post.text.count { it == '\n' } >= 5
     val initials = streamInitialsOf(post.author)
 
     AppCard(
+        onClick = onClick,
         contentPadding = PaddingValues(AppSpacing.lg),
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -609,63 +641,24 @@ private fun StreamAnnouncementCard(
                     Text(
                         text = post.text,
                         style = MaterialTheme.typography.bodyMedium,
-                        maxLines = if (expanded || !isLongText) Int.MAX_VALUE else 5,
+                        maxLines = if (!isLongText) Int.MAX_VALUE else 5,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (isLongText) {
-                        TextButton(
-                            onClick = { expanded = !expanded },
-                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (expanded) R.string.classroom_read_less else R.string.classroom_read_more,
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.classroom_read_more),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
             }
 
             if (post.imageUrls.isNotEmpty()) {
-                if (post.imageUrls.size == 1) {
-                    val imgUrl = post.imageUrls[0]
-                    val imgShape = RoundedCornerShape(spec.controlRadius)
-                    RemoteImage(
-                        url = imgUrl,
-                        contentDescription = stringResource(R.string.classroom_image_preview),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(184.dp)
-                            .clip(imgShape)
-                            .border(spec.borderWidth, spec.borderColor, imgShape)
-                            .clickable { onOpenImage(imgUrl) },
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
-                    ) {
-                        post.imageUrls.forEach { imgUrl ->
-                            val imgShape = RoundedCornerShape(spec.controlRadius)
-                            RemoteImage(
-                                url = imgUrl,
-                                contentDescription = stringResource(R.string.classroom_image_preview),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .width(184.dp)
-                                    .height(136.dp)
-                                    .clip(imgShape)
-                                    .border(spec.borderWidth, spec.borderColor, imgShape)
-                                    .clickable { onOpenImage(imgUrl) },
-                            )
-                        }
-                    }
-                }
+                StreamImagesGallery(
+                    imageUrls = post.imageUrls,
+                    onOpenImage = onOpenImage,
+                )
             }
 
             if (post.attachments.isNotEmpty()) {
@@ -677,6 +670,90 @@ private fun StreamAnnouncementCard(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun StreamImagesGallery(
+    imageUrls: List<String>,
+    onOpenImage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (imageUrls.isEmpty()) return
+    val spec = LocalAppDesignSpec.current
+    val imgShape = RoundedCornerShape(spec.controlRadius)
+
+    if (imageUrls.size == 1) {
+        val imgUrl = imageUrls[0]
+        RemoteImage(
+            url = imgUrl,
+            contentDescription = stringResource(R.string.classroom_image_preview),
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .fillMaxWidth()
+                .height(184.dp)
+                .clip(imgShape)
+                .border(spec.borderWidth, spec.borderColor, imgShape)
+                .clickable { onOpenImage(imgUrl) },
+        )
+    } else {
+        val listState = rememberLazyListState()
+        val currentPage by remember(imageUrls.size) {
+            derivedStateOf {
+                val layoutInfo = listState.layoutInfo
+                val firstVisible = layoutInfo.visibleItemsInfo.firstOrNull()
+                val idx = if (firstVisible != null && firstVisible.offset < -firstVisible.size / 2) {
+                    firstVisible.index + 1
+                } else {
+                    listState.firstVisibleItemIndex
+                }
+                idx.coerceIn(0, imageUrls.lastIndex) + 1
+            }
+        }
+
+        Box(modifier = modifier.fillMaxWidth()) {
+            LazyRow(
+                state = listState,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+            ) {
+                itemsIndexed(
+                    items = imageUrls,
+                    key = { index, url -> "${index}_$url" },
+                ) { _, imgUrl ->
+                    RemoteImage(
+                        url = imgUrl,
+                        contentDescription = stringResource(R.string.classroom_image_preview),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillParentMaxWidth(0.88f)
+                            .height(184.dp)
+                            .clip(imgShape)
+                            .border(spec.borderWidth, spec.borderColor, imgShape)
+                            .clickable { onOpenImage(imgUrl) },
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(spec.badgeRadius),
+                color = Color.Black.copy(alpha = 0.65f),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(AppSpacing.sm),
+            ) {
+                Text(
+                    text = "$currentPage / ${imageUrls.size}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White,
+                    modifier = Modifier.padding(
+                        horizontal = AppSpacing.sm,
+                        vertical = AppSpacing.xs,
+                    ),
+                )
             }
         }
     }
@@ -956,7 +1033,7 @@ private fun androidx.compose.foundation.layout.RowScope.CourseSwitcherItems(
     )
 }
 
-private fun streamInitialsOf(name: String): String = name
+internal fun streamInitialsOf(name: String): String = name
     .trim()
     .split(Regex("\\s+"))
     .filter { it.isNotEmpty() }
@@ -966,7 +1043,7 @@ private fun streamInitialsOf(name: String): String = name
     .ifBlank { "C" }
 
 @Composable
-private fun FullScreenImageDialog(
+internal fun FullScreenImageDialog(
     imageUrl: String,
     onDismiss: () -> Unit,
     onOpenInBrowser: () -> Unit,

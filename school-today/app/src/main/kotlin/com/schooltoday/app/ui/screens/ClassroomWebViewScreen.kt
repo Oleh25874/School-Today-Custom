@@ -3,6 +3,7 @@ package com.schooltoday.app.ui.screens
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +48,17 @@ fun ClassroomWebViewScreen(
     var progress by remember { mutableIntStateOf(0) }
     var isLoading by remember { mutableStateOf(true) }
     var wasOnLogin by remember { mutableStateOf(false) }
+
+    val isExternalMeetOrIntent = remember(url) {
+        ClassroomUrlUtils.isIntentScheme(url) || ClassroomUrlUtils.isMeetUrl(url)
+    }
+
+    LaunchedEffect(url, isExternalMeetOrIntent) {
+        if (isExternalMeetOrIntent) {
+            ClassroomUrlUtils.launchExternalUrl(context, url)
+            onBack()
+        }
+    }
 
     val webView = remember {
         WebView(context).apply {
@@ -102,6 +115,21 @@ fun ClassroomWebViewScreen(
                         }
                     }
                     webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                        ): Boolean {
+                            val target = request?.url?.toString().orEmpty()
+                            if (target.isBlank()) return false
+                            if (ClassroomUrlUtils.isIntentScheme(target) ||
+                                ClassroomUrlUtils.isMeetUrl(target)
+                            ) {
+                                ClassroomUrlUtils.launchExternalUrl(context, target)
+                                return true
+                            }
+                            return false
+                        }
+
                         override fun onPageFinished(view: WebView?, loadedUrl: String?) {
                             val current = loadedUrl.orEmpty()
                             if ("accounts.google.com" in current) {
@@ -113,7 +141,9 @@ fun ClassroomWebViewScreen(
                             }
                         }
                     }
-                    loadUrl(url)
+                    if (!isExternalMeetOrIntent) {
+                        loadUrl(url)
+                    }
                 }
             },
             modifier = Modifier

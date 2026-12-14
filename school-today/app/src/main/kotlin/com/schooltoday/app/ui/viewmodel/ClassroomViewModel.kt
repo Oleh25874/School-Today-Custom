@@ -12,6 +12,7 @@ import com.schooltoday.app.model.ClassroomCourse
 import com.schooltoday.app.model.ClassroomTab
 import com.schooltoday.app.model.StreamPost
 import com.schooltoday.app.model.StreamPostType
+import com.schooltoday.app.ui.screens.ClassroomUrlUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +49,9 @@ data class ClassroomUiState(
     fun streamForCourse(courseId: String): List<StreamPost> =
         streamsByCourse[courseId].orEmpty()
 
+    fun postById(courseId: String, postId: String): StreamPost? =
+        streamsByCourse[courseId].orEmpty().firstOrNull { it.id == postId }
+
     fun assignmentsForCourse(courseId: String): List<ClassroomAssignment> {
         val course = courseById(courseId)
         val matchNames = buildSet {
@@ -83,21 +87,64 @@ class ClassroomViewModel(
         viewModelScope.launch {
             val cached = cache.load()
             if (cached != null) {
+                val cleanedCourses = cached.courses.map { course ->
+                    sanitizeCourse(course)
+                }
+                val cleanedStreams = cached.streamsByCourse.mapValues { (_, posts) ->
+                    posts.map { sanitizeStreamPost(it) }
+                }
                 val cleanedAssignments = cached.assignments.map {
                     it.copy(
                         title = cleanTitle(it.title),
                         courseId = it.courseId.ifBlank { extractCourseIdFromUrl(it.url) },
+                        description = cleanAssignmentDescription(it.description),
                     )
                 }
                 _state.update {
                     it.copy(
-                        courses = cached.courses,
-                        streamsByCourse = cached.streamsByCourse,
+                        courses = cleanedCourses,
+                        streamsByCourse = cleanedStreams,
                         assignments = cleanedAssignments,
                         lastSyncedAtMs = cached.savedAtMs,
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Stale-while-revalidate при відкритті курсу: миттєво підвантажує закешовану стрічку
+     * з per-course кешу (якщо її ще немає в пам'яті) і паралельно запускає фонове оновлення.
+     */
+    fun openCourse(courseId: String) {
+        viewModelScope.launch {
+            val existing = _state.value.streamsByCourse[courseId]
+            if (existing.isNullOrEmpty()) {
+                val perCourse = cache.loadCourseStream(courseId)
+                if (perCourse != null && perCourse.posts.isNotEmpty()) {
+                    val cleanedPosts = perCourse.posts.map { sanitizeStreamPost(it) }
+                    val cleanMeet = ClassroomUrlUtils.normalizeMeetUrl(perCourse.meetUrl)
+                    _state.update { current ->
+                        val updatedCourses = if (cleanMeet.isNotBlank()) {
+                            current.courses.map { c ->
+                                if (c.id == courseId && c.meetUrl.isBlank()) c.copy(meetUrl = cleanMeet) else c
+                            }
+                        } else {
+                            current.courses
+                        }
+                        val updatedStreams = current.streamsByCourse.toMutableMap().apply {
+                            if (get(courseId).isNullOrEmpty()) {
+                                put(courseId, cleanedPosts)
+                            }
+                        }
+                        current.copy(
+                            courses = updatedCourses,
+                            streamsByCourse = updatedStreams,
+                        )
+                    }
+                }
+            }
+            refreshCourseStream()
         }
     }
 
@@ -219,7 +266,8 @@ class ClassroomViewModel(
 
     fun onCourseStreamExtracted(courseId: String, rawJson: String) {
         viewModelScope.launch {
-            val (meetUrl, posts) = parseCourseStreamJson(courseId, rawJson)
+            val (rawMeetUrl, posts) = parseCourseStreamJson(courseId, rawJson)
+            val meetUrl = ClassroomUrlUtils.normalizeMeetUrl(rawMeetUrl)
             val current = _state.value
             val updatedCourses = if (meetUrl.isNotBlank()) {
                 current.courses.map { c ->
@@ -239,6 +287,13 @@ class ClassroomViewModel(
                 courseId = courseId,
                 courseTitle = courseTitle,
                 posts = posts,
+            )
+            cache.saveCourseStream(
+                courseId = courseId,
+                meetUrl = meetUrl.ifBlank {
+                    updatedCourses.firstOrNull { it.id == courseId }?.meetUrl.orEmpty()
+                },
+                posts = updatedStreams[courseId].orEmpty(),
             )
             cache.save(
                 courses = updatedCourses,
@@ -352,17 +407,18 @@ class ClassroomViewModel(
         }
         if (existing != null) return existing
 
+        val cleanDesc = cleanAssignmentDescription(post.text)
         val created = ClassroomAssignment(
             id = "STREAM_${post.assignmentUrl.hashCode()}",
-            title = post.title.ifBlank { post.text.lineSequence().firstOrNull().orEmpty() }
+            title = post.title.ifBlank { cleanDesc.lineSequence().firstOrNull().orEmpty() }
                 .ifBlank { "Завдання" },
             courseName = courseTitle.ifBlank { "Google Classroom" },
             courseId = post.courseId.ifBlank { extractCourseIdFromUrl(post.assignmentUrl) },
             publishedDate = post.dateText,
             dueText = "",
             url = post.assignmentUrl,
-            tab = ClassroomTab.ASSIGNED,
-            description = post.text,
+            tab = post.status ?: ClassroomTab.ASSIGNED,
+            description = cleanDesc,
             attachments = post.attachments,
         )
         _state.update { it.copy(assignments = it.assignments + created) }
@@ -383,12 +439,17 @@ class ClassroomViewModel(
             val current = _state.value
             val updated = current.assignments.map { item ->
                 if (item.id == assignmentId) {
+                    val safeDetailTitle = detail.title.takeUnless { isStatusOrJunkTitle(it) }.orEmpty()
+                    val safeExistingTitle = item.title.takeUnless { isStatusOrJunkTitle(it) }.orEmpty()
+                    val cleanedDesc = cleanAssignmentDescription(detail.description)
+                    val fallbackDesc = cleanAssignmentDescription(item.description)
                     item.copy(
-                        title = detail.title.ifBlank { item.title },
+                        title = safeDetailTitle.ifBlank { safeExistingTitle }.ifBlank { item.title },
                         courseName = detail.courseName.ifBlank { item.courseName },
                         publishedDate = detail.publishedDate.ifBlank { item.publishedDate },
                         dueText = detail.dueText.ifBlank { item.dueText },
-                        description = detail.description.ifBlank { item.description },
+                        pointsText = detail.pointsText.ifBlank { item.pointsText },
+                        description = cleanedDesc.ifBlank { fallbackDesc },
                         attachments = if (detail.attachments.isNotEmpty()) detail.attachments else item.attachments,
                     )
                 } else {
@@ -421,18 +482,19 @@ class ClassroomViewModel(
             if (post.type != StreamPostType.ASSIGNMENT || post.assignmentUrl.isBlank()) continue
             val key = normalizeAssignmentKey(post.assignmentUrl)
             if (!existingKeys.add(key)) continue
+            val cleanDesc = cleanAssignmentDescription(post.text)
             additions.add(
                 ClassroomAssignment(
                     id = "STREAM_${post.assignmentUrl.hashCode()}",
-                    title = post.title.ifBlank { post.text.lineSequence().firstOrNull().orEmpty() }
+                    title = post.title.ifBlank { cleanDesc.lineSequence().firstOrNull().orEmpty() }
                         .ifBlank { "Завдання" },
                     courseName = courseTitle.ifBlank { "Google Classroom" },
                     courseId = courseId,
                     publishedDate = post.dateText,
                     dueText = "",
                     url = post.assignmentUrl,
-                    tab = ClassroomTab.ASSIGNED,
-                    description = post.text,
+                    tab = post.status ?: ClassroomTab.ASSIGNED,
+                    description = cleanDesc,
                     attachments = post.attachments,
                 ),
             )
@@ -455,13 +517,15 @@ class ClassroomViewModel(
                 if (id.isEmpty() || title.isEmpty() || courseUrl.isEmpty()) continue
                 if (!seen.add(id)) continue
                 result.add(
-                    ClassroomCourse(
-                        id = id,
-                        title = title,
-                        subtitle = o.optString("subtitle").trim(),
-                        teacherName = o.optString("teacherName").trim(),
-                        courseUrl = courseUrl,
-                        bannerColorIndex = abs(id.hashCode()) % COURSE_BANNER_PALETTE_SIZE,
+                    sanitizeCourse(
+                        ClassroomCourse(
+                            id = id,
+                            title = title,
+                            subtitle = o.optString("subtitle").trim(),
+                            teacherName = o.optString("teacherName").trim(),
+                            courseUrl = courseUrl,
+                            bannerColorIndex = abs(id.hashCode()) % COURSE_BANNER_PALETTE_SIZE,
+                        ),
                     ),
                 )
             }
@@ -483,13 +547,19 @@ class ClassroomViewModel(
             val seen = HashSet<String>()
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                val type = runCatching {
+                val rawType = runCatching {
                     StreamPostType.valueOf(o.optString("type", "ANNOUNCEMENT"))
                 }.getOrDefault(StreamPostType.ANNOUNCEMENT)
-                val author = o.optString("author").trim()
-                val dateText = o.optString("dateText").trim()
-                val title = cleanTitle(o.optString("title"))
-                val text = o.optString("text").trim()
+                val statusRaw = o.optString("status").trim()
+                val status = if (statusRaw.isNotEmpty()) {
+                    runCatching { ClassroomTab.valueOf(statusRaw) }.getOrNull()
+                } else {
+                    null
+                }
+                val rawAuthor = o.optString("author").trim()
+                val rawDateText = o.optString("dateText").trim()
+                val rawTitle = cleanTitle(o.optString("title"))
+                val rawText = o.optString("text").trim()
                 val assignmentUrl = o.optString("assignmentUrl").trim()
 
                 val imgsArr = o.optJSONArray("imageUrls") ?: JSONArray()
@@ -502,30 +572,34 @@ class ClassroomViewModel(
                 val attArr = o.optJSONArray("attachments") ?: JSONArray()
                 val attachments = parseAttachmentsArray(attArr)
 
-                if (title.isEmpty() && text.isEmpty() && imageUrls.isEmpty() && attachments.isEmpty()) {
-                    continue
-                }
-
-                val rawId = o.optString("id").trim()
-                val id = rawId.ifEmpty {
-                    "POST_${courseId}_${type.name}_${(title + text + assignmentUrl).take(60).hashCode()}"
-                }
-                if (!seen.add(id)) continue
-
-                posts.add(
+                val sanitized = sanitizeStreamPost(
                     StreamPost(
-                        id = id,
+                        id = o.optString("id").trim(),
                         courseId = courseId,
-                        type = type,
-                        author = author,
-                        dateText = dateText,
-                        title = title,
-                        text = text,
+                        type = rawType,
+                        author = rawAuthor,
+                        dateText = rawDateText,
+                        title = rawTitle,
+                        text = rawText,
                         assignmentUrl = assignmentUrl,
+                        status = status,
                         imageUrls = imageUrls,
                         attachments = attachments,
                     ),
                 )
+
+                if (sanitized.title.isEmpty() && sanitized.text.isEmpty() &&
+                    sanitized.imageUrls.isEmpty() && sanitized.attachments.isEmpty()
+                ) {
+                    continue
+                }
+
+                val id = sanitized.id.ifEmpty {
+                    "POST_${courseId}_${sanitized.type.name}_${(sanitized.title + sanitized.text + sanitized.assignmentUrl).take(60).hashCode()}"
+                }
+                if (!seen.add(id)) continue
+
+                posts.add(sanitized.copy(id = id))
             }
             meetUrl to posts
         }.getOrDefault("" to emptyList())
@@ -574,6 +648,7 @@ class ClassroomViewModel(
         val courseName: String = "",
         val publishedDate: String = "",
         val dueText: String = "",
+        val pointsText: String = "",
         val description: String = "",
         val attachments: List<ClassroomAttachment> = emptyList(),
     )
@@ -674,7 +749,8 @@ class ClassroomViewModel(
                 courseName = obj.optString("courseName").trim(),
                 publishedDate = obj.optString("publishedDate").trim(),
                 dueText = obj.optString("dueText").trim(),
-                description = obj.optString("description").trim(),
+                pointsText = obj.optString("pointsText").trim(),
+                description = cleanAssignmentDescription(obj.optString("description")),
                 attachments = parseAttachmentsArray(obj.optJSONArray("attachments")),
             )
         }.getOrDefault(DetailPayload())
@@ -755,6 +831,147 @@ class ClassroomViewModel(
         private val IMAGE_EXTENSIONS = listOf(".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic")
         private val IMAGE_PREFIX_REGEX = Regex("""(?:^|:\s*)(зображення|image)\s*:""", RegexOption.IGNORE_CASE)
         private val COURSE_ID_REGEX = Regex("""/c/([^/?#]+)""")
+
+        private val AUTHOR_LABEL_PREFIX_REGEX = Regex(
+            """^(автор допису|posted by|author)\s*:\s*""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val STREAM_UI_GARBAGE_REGEX = Regex(
+            """^(створено|created|видалені|deleted|немає коментарів(\s+до\s+курсу)?|no class comments|коментарі курсу|class comments|додати коментар(\s+курсу)?|add class comment|–|—|-)$""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val STANDALONE_DATE_REGEX = Regex(
+            """^\d{1,2}\s+(січ|лют|бер|квіт|трав|черв|лип|серп|вер|жовт|лист|груд|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\.?(?:\s+\d{4}\s*р?\.?)?$""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val ASSIGNMENT_ACTION_REGEX = Regex(
+            """(публікує|опублікува[вл]?|posted|дода[вл]?)\s+(нове\s+|новий\s+)?(завдання|матеріал|запитання|assignment|material|question)""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val STATUS_OR_JUNK_TITLE_REGEX = Regex(
+            """^(виконано|здано|призначено|пропущено|оцінено|ваша робота|turned in|done|assigned|missing|graded|your work|деталі завдання|assignment details|classroom)$""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val DETAIL_DESC_JUNK_LINE_REGEX = Regex(
+            """^(дата здачі|строк|термін здачі|без строку|no due date|due|опубліковано|posted|оновлено|edited|створено|created|оцінено|graded|виконано|done|здано|turned in|призначено|assigned|пропущено|missing|видалені|deleted|ваша робота|your work|немає коментарів(\s+до\s+курсу)?|no class comments|google форми|google forms|google документи|google docs|google презентації|google slides|google таблиці|google sheets|google диск|google drive|\d+(?:/\d+)?\s*(балів|бал|бали|points|pts)|без оцінки|ungraded|–|—|-)\b.*$""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        internal fun sanitizeCourse(course: ClassroomCourse): ClassroomCourse {
+            val cleanTitle = course.title.trim()
+            val cleanTeacher = course.teacherName.trim()
+            val cleanSubtitle = course.subtitle.trim().let { sub ->
+                if (sub.equals(cleanTitle, ignoreCase = true) || sub.equals(cleanTeacher, ignoreCase = true)) {
+                    ""
+                } else {
+                    sub
+                }
+            }
+            return course.copy(
+                title = cleanTitle,
+                subtitle = cleanSubtitle,
+                teacherName = cleanTeacher,
+                meetUrl = ClassroomUrlUtils.normalizeMeetUrl(course.meetUrl),
+            )
+        }
+
+        internal fun cleanStreamAuthor(rawAuthor: String): String =
+            rawAuthor.trim()
+                .replace(AUTHOR_LABEL_PREFIX_REGEX, "")
+                .trim()
+
+        internal fun cleanStreamBody(rawBody: String, author: String, dateText: String): String {
+            if (rawBody.isBlank()) return ""
+            val cleanAuthor = author.trim()
+            val cleanDate = dateText.trim()
+            val out = ArrayList<String>()
+            for (rawLine in rawBody.lineSequence()) {
+                val line = rawLine.trim().replace(AUTHOR_LABEL_PREFIX_REGEX, "").trim()
+                if (line.isEmpty()) continue
+                if (STREAM_UI_GARBAGE_REGEX.matches(line)) continue
+                if (cleanAuthor.isNotEmpty() && line.equals(cleanAuthor, ignoreCase = true)) continue
+                if (cleanDate.isNotEmpty() && line.equals(cleanDate, ignoreCase = true)) continue
+                if (out.isEmpty() && STANDALONE_DATE_REGEX.matches(line)) continue
+                if (out.lastOrNull() == line) continue
+                out.add(line)
+            }
+            return out.joinToString("\n").trim()
+        }
+
+        internal fun sanitizeStreamPost(post: StreamPost): StreamPost {
+            var type = post.type
+            var author = cleanStreamAuthor(post.author)
+            val dateText = post.dateText.trim().replace(Regex("""^(створено|created)\s*:?\s*""", RegexOption.IGNORE_CASE), "").trim()
+            var title = post.title.trim()
+            var text = post.text
+
+            val actionLine = listOf(title, author, text.lineSequence().firstOrNull().orEmpty())
+                .firstOrNull { ASSIGNMENT_ACTION_REGEX.containsMatchIn(it) }
+            if (actionLine != null) {
+                type = StreamPostType.ASSIGNMENT
+                val colonIdx = actionLine.indexOf(':')
+                if (colonIdx > 0) {
+                    val prefix = actionLine.substring(0, colonIdx).trim()
+                    val match = ASSIGNMENT_ACTION_REGEX.find(prefix)
+                    if (match != null && match.range.first > 0) {
+                        val extractedAuthor = cleanStreamAuthor(prefix.substring(0, match.range.first))
+                        if (extractedAuthor.isNotBlank()) author = extractedAuthor
+                    }
+                    val extractedTitle = actionLine.substring(colonIdx + 1).trim()
+                    if (extractedTitle.isNotBlank()) title = extractedTitle
+                } else {
+                    val match = ASSIGNMENT_ACTION_REGEX.find(actionLine)
+                    if (match != null) {
+                        if (match.range.first > 0) {
+                            val extractedAuthor = cleanStreamAuthor(actionLine.substring(0, match.range.first))
+                            if (extractedAuthor.isNotBlank()) author = extractedAuthor
+                        }
+                        val after = actionLine.substring(match.range.last + 1)
+                            .trimStart(':', ' ', '–', '—', '-')
+                            .trim()
+                        if (after.isNotBlank()) title = after
+                    }
+                }
+                if (text.lineSequence().firstOrNull()?.trim() == actionLine.trim()) {
+                    text = text.lineSequence().drop(1).joinToString("\n")
+                }
+            }
+
+            val cleanedText = cleanStreamBody(text, author, dateText)
+            val finalTitle = if (type == StreamPostType.ASSIGNMENT) {
+                title.ifBlank { cleanedText.lineSequence().firstOrNull().orEmpty() }
+            } else {
+                title
+            }
+            return post.copy(
+                type = type,
+                author = author,
+                dateText = dateText,
+                title = finalTitle,
+                text = cleanedText,
+            )
+        }
+
+        internal fun isStatusOrJunkTitle(title: String): Boolean {
+            val t = title.trim()
+            return t.isEmpty() || STATUS_OR_JUNK_TITLE_REGEX.matches(t)
+        }
+
+        internal fun cleanAssignmentDescription(raw: String): String {
+            if (raw.isBlank()) return ""
+            val out = ArrayList<String>()
+            for (rawLine in raw.lineSequence()) {
+                val line = rawLine.trim()
+                if (line.isEmpty()) continue
+                if (ASSIGNMENT_ACTION_REGEX.containsMatchIn(line)) continue
+                if (DETAIL_DESC_JUNK_LINE_REGEX.matches(line)) continue
+                if (STREAM_UI_GARBAGE_REGEX.matches(line)) continue
+                if (out.isEmpty() && STANDALONE_DATE_REGEX.matches(line)) continue
+                if (out.lastOrNull() == line) continue
+                out.add(line)
+            }
+            return out.joinToString("\n").trim()
+        }
 
         internal fun extractCourseIdFromUrl(url: String): String =
             COURSE_ID_REGEX.find(url)?.groupValues?.getOrNull(1).orEmpty()

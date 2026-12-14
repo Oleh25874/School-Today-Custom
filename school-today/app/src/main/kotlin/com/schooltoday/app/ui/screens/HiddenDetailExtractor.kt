@@ -113,17 +113,17 @@ fun HiddenDetailExtractor(
                         if (finished) return
                         v?.evaluateJavascript(DETAIL_EXTRACTOR_JS) { json ->
                             val raw = json ?: "{}"
-                            if (ClassroomViewModel.hasDetailContent(raw) || attempt >= 4) {
+                            if (ClassroomViewModel.hasDetailContent(raw) || attempt >= 35) {
                                 finishWith(raw)
                             } else {
-                                handler.postDelayed({ attemptExtract(attempt + 1) }, 1200L)
+                                handler.postDelayed({ attemptExtract(attempt + 1) }, 150L)
                             }
                         }
                     }
-                    handler.postDelayed({ attemptExtract(1) }, 1400L)
+                    handler.postDelayed({ attemptExtract(1) }, 100L)
                 }
             }
-            handler.postDelayed({ finishWith("{}") }, 15_000L)
+            handler.postDelayed({ finishWith("{}") }, 10_000L)
             view.loadUrl(url)
         },
     )
@@ -134,13 +134,24 @@ private const val DETAIL_EXTRACTOR_JS = """
   try {
     var main = document.querySelector('main, [role="main"]') || document.body;
     var iconRegex = /^(assignment(?:_turned_in|_late)?|quiz|description|menu_book|book|folder|help_outline|info|more_vert|close|arrow_back|person|attach_file|send|add|check)$/i;
-    var postedRegex = /^(опубліковано|posted|оновлено|edited)\b/i;
-    var dueRegex = /^(строк|термін|без строку|no due date|due|здати до)\b/i;
-    var pointsRegex = /^\d+\s*(балів|бал|бали|points|pts)$/i;
-    var uiNoiseRegex = /^(ваша робота|your work|призначено|assigned|здано|turned in|пропущено|missing|додати або створити|add or create|позначити як виконане|mark as done|здати|turn in|коментарі курсу|class comments|додати коментар(\s+курсу)?|add class comment|приватні коментарі|private comments|додати приватний коментар|add private comment|деталі завдання|assignment details|завантаження відомостей|estigfend|поділитися|share|копіювати посилання|copy link|без оцінки|ungraded|інші дії|more options|головне меню|main menu|додатки google|google apps)$/i;
+    var postedRegex = /^(опубліковано|posted|оновлено|edited|створено|created)\b/i;
+    var dueRegex = /^(дата здачі|строк|термін|без строку|no due date|due|здати до)\b/i;
+    var pointsRegex = /^(\d+(?:\/\d+)?\s*(балів|бал|бали|points|pts)|без оцінки|ungraded)$/i;
+    var statusTitleNoise = /^(виконано|здано|призначено|пропущено|оцінено|ваша робота|turned in|done|assigned|missing|graded|your work|деталі завдання|assignment details|classroom)$/i;
+    var assignmentActionLine = /(публікує|опублікува[вл]?|posted|дода[вл]?)\s+(нове\s+|новий\s+)?(завдання|матеріал|запитання|assignment|material|question)/i;
+    var uiNoiseRegex = /^(ваша робота|your work|призначено|assigned|здано|turned in|виконано|done|оцінено|graded|пропущено|missing|видалені|deleted|додати або створити|add or create|позначити як виконане|mark as done|здати|turn in|коментарі курсу|class comments|немає коментарів(\s+до\s+курсу)?|no class comments|додати коментар(\s+курсу)?|add class comment|приватні коментарі|private comments|додати приватний коментар|add private comment|деталі завдання|assignment details|завантаження відомостей|estigfend|поділитися|share|копіювати посилання|copy link|інші дії|more options|головне меню|main menu|додатки google|google apps|google форми|google forms|google документи|google docs|google презентації|google slides|google таблиці|google sheets|google диск|google drive|pdf|зображення|image|відео|video|–|—|-)$/i;
 
-    var titleEl = main.querySelector('h1, [role="heading"][aria-level="1"]');
-    var title = titleEl ? (titleEl.innerText || '').trim().split('\n')[0].trim() : '';
+    var titleEl = null;
+    var title = '';
+    var headingCandidates = main.querySelectorAll('h1, [role="heading"][aria-level="1"], h2, [role="heading"][aria-level="2"]');
+    for (var hi = 0; hi < headingCandidates.length; hi++) {
+      var candEl = headingCandidates[hi];
+      var candText = (candEl.innerText || '').trim().split('\n')[0].trim();
+      if (!candText || statusTitleNoise.test(candText) || uiNoiseRegex.test(candText)) continue;
+      titleEl = candEl;
+      title = candText;
+      break;
+    }
 
     var courseName = '';
     var courseLinks = document.querySelectorAll('a[href*="/c/"]');
@@ -190,6 +201,7 @@ private const val DETAIL_EXTRACTOR_JS = """
 
     var publishedDate = '';
     var dueText = '';
+    var pointsText = '';
     var descParts = [];
     var seenDesc = {};
     var hitCommentsOrWork = false;
@@ -220,7 +232,11 @@ private const val DETAIL_EXTRACTOR_JS = """
         }
         if (hitCommentsOrWork) continue;
 
-        if (uiNoiseRegex.test(t) || pointsRegex.test(t)) continue;
+        if (pointsRegex.test(t)) {
+          if (!pointsText) pointsText = t;
+          continue;
+        }
+        if (uiNoiseRegex.test(t) || assignmentActionLine.test(t)) continue;
 
         if (postedRegex.test(t)) {
           if (!publishedDate) publishedDate = t;
@@ -230,7 +246,7 @@ private const val DETAIL_EXTRACTOR_JS = """
           lastShortMetaCandidate = '';
           continue;
         }
-        if (/^•\s*(опубліковано|posted)/i.test(t)) {
+        if (/^•\s*(опубліковано|posted|оновлено|edited|створено|created)/i.test(t)) {
           var cleanPub = t.replace(/^•\s*/, '').trim();
           if (!publishedDate) publishedDate = cleanPub;
           if (lastShortMetaCandidate && descParts.length > 0 && descParts[descParts.length - 1] === lastShortMetaCandidate) {
@@ -257,11 +273,12 @@ private const val DETAIL_EXTRACTOR_JS = """
       courseName: courseName,
       publishedDate: publishedDate,
       dueText: dueText,
+      pointsText: pointsText,
       description: descParts.join('\n').trim(),
       attachments: attachments
     });
   } catch (e) {
-    return '{"title":"","courseName":"","publishedDate":"","dueText":"","description":"","attachments":[]}';
+    return '{"title":"","courseName":"","publishedDate":"","dueText":"","pointsText":"","description":"","attachments":[]}';
   }
 })();
 """

@@ -1,9 +1,16 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.6.1`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.6.2`**.
 
-Реалізовано в релізі `v2.6.1` (фікс компіляції `v2.6.0`):
+Реалізовано в релізі `v2.6.2`:
+- **Мінімалістичні плитки курсів (`ClassroomScreen.kt`, `HiddenClassroomScraper.kt`):** перероблено громіздкі банери на компактні плитки (`CourseTileCard`, ~76.dp) з акцентною смужкою, основним заголовком (`назва • предмет`) та окремим рядком викладача (`teacherName`) без підміни назви курсу.
+- **Клікабельні дописи у «Потоці» та очищення DOM (`ClassroomPostDetailScreen.kt`, `ClassroomCourseScreen.kt`, `ClassroomViewModel.kt`, `Routes.kt`, `SchoolTodayApp.kt`):** тап по будь-якому оголошенню відкриває екран деталей допису з автором, датою, повним текстом із клікабельними посиланнями, галереєю зображень та вкладеннями; прибрано DOM-сміття (`"Автор допису:"`, дубль автора, `"Створено"`, дублікати дат, `"–"`, `"Видалені"`, `"Немає коментарів до курсу"`). Мультифото у потоці переведено на `LazyRow` (`StreamImagesGallery`) з індикатором сторінки `1 / N`.
+- **Завдання у «Потоці» та деталях (`HiddenDetailExtractor.kt`, `ClassroomDetailScreen.kt`, `Classroom.kt`, `strings.xml`):** пости `"публікує нове завдання"` класифікуються як `StreamPostType.ASSIGNMENT` зі статусним бейджем; прибрано підстановку статусних слів (`"Виконано"`) у заголовок завдання; очищено `"Умова завдання"` від службового тексту, а дедлайн, дату публікації та бали (`pointsText`) винесено в окремі чіпи.
+- **Google Meet `intent://` (`ClassroomUrlUtils.kt`, `ClassroomWebViewScreen.kt`, `ClassroomCourseScreen.kt`, `SchoolTodayApp.kt`):** додано розбір `intent://` / `meet.app.goo.gl/?link=...` у чистий `https://meet.google.com/...` і зовнішній запуск через `Intent.ACTION_VIEW` (замість падіння WebView з `ERR_UNKNOWN_URL_SCHEME`); прибрано дубль кнопки Meet у верхній панелі курсу.
+- **Прискорення завантаження стрічки (`ClassroomCache.kt`, `ClassroomViewModel.kt`, `HiddenClassroomScraper.kt`, `HiddenDetailExtractor.kt`):** додано per-course кешування стрічки (`loadCourseStream` / `saveCourseStream`) для stale-while-revalidate і швидке опитування DOM (100ms старт + 150ms інтервал замість довгих статичних затримок).
+
+Попередній реліз `v2.6.1`:
 - **Повний редизайн вкладки «Класрум» у стилі Google Classroom:**
   - Головний екран `ClassroomScreen` тепер показує картки активних курсів (`ClassroomCourse`: темний детермінований градієнтний банер, назва, предмет/секція, ім'я вчителя) та кнопку швидкого доступу до глобального `Список завдань` (`ClassroomTodoScreen`).
   - Додано екран курсу `ClassroomCourseScreen` (`Routes.ClassroomCourse`) із шапкою, банером курсу, кнопкою Google Meet (якщо є посилання) і нижнім перемикачем **`Потік`** (хронологічна стрічка оголошень вчителя з розгортанням тексту, inline прев'ю зображень із повноекранним переглядачем, вкладеннями та постами-завданнями) та **`Завдання`** (відфільтровані завдання курсу зі статусами *Призначено / Здано / Пропущено* і дедлайнами).
@@ -19,11 +26,12 @@
 Попередній реліз `v2.5.4`:
 - Надійні фонові сповіщення про оцінки (`AlarmManager` + `WorkManager`).
 
-## 2. Змінені файли та ключова логіка
-- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/SchoolTodayApp.kt`: спільний `ClassroomViewModel` для екранів `Classroom`, `ClassroomDetail` і `ClassroomWeb`.
-- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/ClassroomDetailScreen.kt`: виправлено `LaunchedEffect`/`DisposableEffect` завантаження деталей, обробку редіректів/помилок/таймауту в `HiddenDetailExtractor`, fallback заголовка `img[alt]` у `DETAIL_EXTRACTOR_JS`, додано іконку для `ClassroomAttachmentType.IMAGE`.
-- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/viewmodel/ClassroomViewModel.kt`: додано `onDetailAuthRequired()`, `hasDetailContent()`, розпізнавання зображень у `detectAttachmentType()`.
-- `school-today/app/src/main/kotlin/com/schooltoday/app/model/Classroom.kt` і `school-today/app/src/main/res/values/strings.xml`: додано `ClassroomAttachmentType.IMAGE` та локалізований рядок `classroom_type_image`.
+## 2. Змінені файли та ключова логіка (`v2.6.2`)
+- `school-today/app/src/main/kotlin/com/schooltoday/app/model/Classroom.kt`: додано `StreamPost.status` і `ClassroomAssignment.pointsText`.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/data/local/ClassroomCache.kt`: `CACHE_VERSION = 4` (зворотна сумісність з v3), додано `loadCourseStream` / `saveCourseStream` для per-course кешу.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/ClassroomUrlUtils.kt`: нормалізація `intent://` та `meet.app.goo.gl` у `https://meet.google.com/...` і запуск через `ACTION_VIEW`.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/ClassroomPostDetailScreen.kt`: новий екран деталей оголошення зі стрічки курсу.
+- `school-today/app/src/main/kotlin/com/schooltoday/app/ui/screens/ClassroomScreen.kt`, `ClassroomCourseScreen.kt`, `ClassroomDetailScreen.kt`, `ClassroomWebViewScreen.kt`, `HiddenClassroomScraper.kt`, `HiddenDetailExtractor.kt`, `ClassroomViewModel.kt`, `Routes.kt`, `SchoolTodayApp.kt`, `strings.xml`: оновлення UI, парсингу, навігації та локалізації.
 
 ## 3. Архітектурні рішення та обмеження
 - **Один таск — одна сесія:** щойно фіча зібрана й закомічена, потрібно коротко оновити `HANDOFF.md`; постійні правила проєкту зафіксовані в `AGENTS.md`.
@@ -33,6 +41,6 @@
 - **Доменне правило (`AGENTS.md`):** домашнє завдання на урок `L_i` береться з `L_{i-1}.homework`; основний акаунт і «Розклад Насті» не змішувати.
 
 ## 4. Точний наступний крок
-1. Перевірити статус CI-білду для тегу `v2.6.1` на GitHub Actions і переконатися, що lint, тести та збірка APK пройшли без помилок.
-2. Перевірити на пристрої новий Класрум: завантаження карток курсів, стрічку курсу («Потік» із фото/вкладеннями/завданнями), вкладку «Завдання» та «Список завдань».
+1. Перевірити статус CI-білду для тегу `v2.6.2` на GitHub Actions і переконатися, що lint, тести та збірка Release APK пройшли без помилок.
+2. Перевірити на пристрої оновлений Класрум: мінімалістичні плитки курсів, відкриття звичайних дописів у `ClassroomPostDetailScreen`, мультифото у `LazyRow`, картки завдань, запуск Google Meet без `ERR_UNKNOWN_URL_SCHEME` та миттєве відкриття кешованої стрічки.
 3. Якщо буде запит на подальшу оптимізацію мережі — почати з `school-today/app/src/main/kotlin/com/schooltoday/app/data/remote/ApiClient.kt` (переведення з `HttpURLConnection` на спільний `OkHttpClient`).

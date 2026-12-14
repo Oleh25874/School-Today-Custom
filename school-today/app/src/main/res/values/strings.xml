@@ -410,9 +410,11 @@
     <string name="classroom_empty_body">На цій вкладці немає завдань або сторінка ще оновлюється. Можна також відкрити веб-версію Classroom.</string>
     <string name="classroom_detail_title">Завдання</string>
     <string name="classroom_not_found">Завдання не знайдено</string>
+    <string name="classroom_post_title">Допис</string>
+    <string name="classroom_post_not_found">Допис не знайдено</string>
     <string name="classroom_description_header">Умова завдання</string>
     <string name="classroom_loading_detail">Завантаження опису та матеріалів…</string>
-    <string name="classroom_no_description">Опис відсутній. Перегляньте вкладені матеріали або відкрийте завдання в Classroom.</string>
+    <string name="classroom_no_description">Опис відсутній</string>
     <string name="classroom_attachments_header">Матеріали та презентації</string>
     <string name="classroom_turn_in_or_open">Здати / Відкрити в Classroom</string>
     <string name="classroom_type_slides">Презентація • Відкрити у переглядачі</string>

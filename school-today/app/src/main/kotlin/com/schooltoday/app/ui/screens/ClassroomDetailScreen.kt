@@ -3,6 +3,8 @@ package com.schooltoday.app.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,13 +19,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Grade
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -68,6 +73,7 @@ import com.schooltoday.app.ui.viewmodel.ClassroomViewModel
  * - Нативні картки вкладень (презентації, документи, PDF, форми) -> відкриваються у WebView
  * - Нижня кнопка дії (AppSize.primaryButtonHeight = 52.dp)
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ClassroomDetailScreen(
     assignmentId: String,
@@ -82,7 +88,8 @@ fun ClassroomDetailScreen(
 
     LaunchedEffect(assignmentId, hasAssignment) {
         val current = assignment ?: return@LaunchedEffect
-        val needsFetch = current.description.isBlank() && current.attachments.isEmpty()
+        val needsFetch = (current.description.isBlank() && current.attachments.isEmpty()) ||
+            (current.dueText.isBlank() && current.pointsText.isBlank())
         viewModel.setDetailLoading(needsFetch)
     }
 
@@ -174,25 +181,70 @@ fun ClassroomDetailScreen(
                         StatusChip(text = statusLabel, tone = tone)
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                         Text(
                             text = assignment.title,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        if (assignment.publishedDate.isNotBlank()) {
-                            Text(
-                                text = assignment.publishedDate,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        val metaChips = buildList {
+                            if (assignment.dueText.isNotBlank()) {
+                                add(Triple(Icons.Outlined.Schedule, assignment.dueText, assignment.tab == ClassroomTab.MISSING))
+                            }
+                            if (assignment.publishedDate.isNotBlank() && assignment.publishedDate != assignment.dueText) {
+                                add(Triple(Icons.Outlined.CalendarToday, assignment.publishedDate, false))
+                            }
+                            if (assignment.pointsText.isNotBlank()) {
+                                add(Triple(Icons.Outlined.Grade, assignment.pointsText, false))
+                            }
                         }
-                        if (assignment.dueText.isNotBlank() && assignment.dueText != assignment.publishedDate) {
-                            Text(
-                                text = assignment.dueText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        if (metaChips.isNotEmpty()) {
+                            val metaSpec = LocalAppDesignSpec.current
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                            ) {
+                                metaChips.forEach { (icon, label, isUrgent) ->
+                                    Surface(
+                                        shape = RoundedCornerShape(metaSpec.badgeRadius),
+                                        color = if (isUrgent) {
+                                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                                        } else {
+                                            metaSpec.surfaceNestedColor
+                                        },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(
+                                                horizontal = AppSpacing.sm,
+                                                vertical = AppSpacing.xs,
+                                            ),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                                        ) {
+                                            Icon(
+                                                imageVector = icon,
+                                                contentDescription = null,
+                                                tint = if (isUrgent) {
+                                                    MaterialTheme.colorScheme.onErrorContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (isUrgent) {
+                                                    MaterialTheme.colorScheme.onErrorContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -265,7 +317,7 @@ fun ClassroomDetailScreen(
 }
 
 @Composable
-private fun AttachmentCard(
+internal fun AttachmentCard(
     attachment: ClassroomAttachment,
     onClick: () -> Unit,
 ) {

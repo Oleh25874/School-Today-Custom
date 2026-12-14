@@ -48,8 +48,10 @@ import com.schooltoday.app.ui.screens.ChatThreadScreen
 import com.schooltoday.app.ui.screens.ClassScreen
 import com.schooltoday.app.ui.screens.ClassroomCourseScreen
 import com.schooltoday.app.ui.screens.ClassroomDetailScreen
+import com.schooltoday.app.ui.screens.ClassroomPostDetailScreen
 import com.schooltoday.app.ui.screens.ClassroomScreen
 import com.schooltoday.app.ui.screens.ClassroomTodoScreen
+import com.schooltoday.app.ui.screens.ClassroomUrlUtils
 import com.schooltoday.app.ui.screens.ClassroomWebViewScreen
 import com.schooltoday.app.ui.screens.DiaryScreen
 import com.schooltoday.app.ui.screens.EvaluationDetailScreen
@@ -129,6 +131,13 @@ fun SchoolTodayApp(
         }
         val showSoon: (String) -> Unit = { name ->
             showMessage(soonTemplate.format(name))
+        }
+        val openClassroomWeb: (String, String) -> Unit = { url, title ->
+            if (ClassroomUrlUtils.isIntentScheme(url) || ClassroomUrlUtils.isMeetUrl(url)) {
+                ClassroomUrlUtils.launchExternalUrl(context, url)
+            } else {
+                navController.navigate(Routes.classroomWeb(url, title))
+            }
         }
         val openTab: (Destination) -> Unit = { destination ->
             navController.navigate(destination.route) {
@@ -254,9 +263,7 @@ fun SchoolTodayApp(
                             onOpenTodo = {
                                 navController.navigate(Routes.ClassroomTodo)
                             },
-                            onOpenWeb = { url, title ->
-                                navController.navigate(Routes.classroomWeb(url, title))
-                            },
+                            onOpenWeb = openClassroomWeb,
                             viewModel = activeClassroomViewModel,
                         )
                     }
@@ -276,9 +283,33 @@ fun SchoolTodayApp(
                         onOpenAssignment = { assignment ->
                             navController.navigate(Routes.classroomDetail(assignment.id))
                         },
-                        onOpenWeb = { url, title ->
-                            navController.navigate(Routes.classroomWeb(url, title))
+                        onOpenPost = { cId, post ->
+                            navController.navigate(Routes.classroomPostDetail(cId, post.id))
                         },
+                        onOpenWeb = openClassroomWeb,
+                        viewModel = activeClassroomViewModel,
+                    )
+                }
+                composable(
+                    route = Routes.ClassroomPostDetail,
+                    arguments = listOf(
+                        navArgument("courseId") { type = NavType.StringType },
+                        navArgument("postId") { type = NavType.StringType },
+                    ),
+                ) { entry ->
+                    val courseId = android.net.Uri.decode(
+                        entry.arguments?.getString("courseId").orEmpty(),
+                    )
+                    val postId = android.net.Uri.decode(
+                        entry.arguments?.getString("postId").orEmpty(),
+                    )
+                    val activeClassroomViewModel =
+                        classroomViewModel ?: viewModel(factory = AppViewModelProvider.Factory)
+                    ClassroomPostDetailScreen(
+                        courseId = courseId,
+                        postId = postId,
+                        onBack = { navController.popBackStack() },
+                        onOpenWeb = openClassroomWeb,
                         viewModel = activeClassroomViewModel,
                     )
                 }
@@ -290,9 +321,7 @@ fun SchoolTodayApp(
                         onOpenAssignment = { assignment ->
                             navController.navigate(Routes.classroomDetail(assignment.id))
                         },
-                        onOpenWeb = { url, title ->
-                            navController.navigate(Routes.classroomWeb(url, title))
-                        },
+                        onOpenWeb = openClassroomWeb,
                         viewModel = activeClassroomViewModel,
                     )
                 }
@@ -308,9 +337,7 @@ fun SchoolTodayApp(
                     ClassroomDetailScreen(
                         assignmentId = assignmentId,
                         onBack = { navController.popBackStack() },
-                        onOpenWeb = { url, title ->
-                            navController.navigate(Routes.classroomWeb(url, title))
-                        },
+                        onOpenWeb = openClassroomWeb,
                         viewModel = activeClassroomViewModel,
                     )
                 }

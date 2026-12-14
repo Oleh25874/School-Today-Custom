@@ -1,9 +1,6 @@
 package com.schooltoday.app.ui.screens
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,8 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,8 +49,6 @@ import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.components.EmptyState
 import com.schooltoday.app.ui.components.ScreenHeader
-import com.schooltoday.app.ui.components.liquidGlassSurface
-import com.schooltoday.app.ui.theme.AppDesignStyle
 import com.schooltoday.app.ui.theme.AppSize
 import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.LocalAppDesignSpec
@@ -189,7 +182,7 @@ fun ClassroomScreen(
                             items = state.courses,
                             key = { it.id },
                         ) { course ->
-                            CourseBannerCard(
+                            CourseTileCard(
                                 course = course,
                                 onClick = { onOpenCourse(course) },
                                 modifier = Modifier.animateItem(),
@@ -261,88 +254,73 @@ private fun TodoQuickAccessChip(
 }
 
 @Composable
-internal fun CourseBannerCard(
+internal fun CourseTileCard(
     course: ClassroomCourse,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spec = LocalAppDesignSpec.current
-    val shape = RoundedCornerShape(spec.cardRadius)
-    val palette = courseBannerColors(course.bannerColorIndex)
+    val accentColor = courseBannerColors(course.bannerColorIndex).first
+    val primaryTitle = formatCoursePrimaryTitle(course)
 
-    val borderMod = if (spec.borderBrush != null) {
-        Modifier.border(spec.borderWidth, spec.borderBrush, shape)
-    } else {
-        Modifier.border(spec.borderWidth, Color.White.copy(alpha = 0.14f), shape)
-    }
-
-    Box(
+    AppCard(
+        onClick = onClick,
+        radius = spec.cardRadius,
+        contentPadding = PaddingValues(horizontal = AppSpacing.lg, vertical = AppSpacing.md),
         modifier = modifier
             .fillMaxWidth()
-            .height(128.dp)
-            .clip(shape)
-            .background(
-                brush = Brush.linearGradient(
-                    colors = listOf(palette.first, palette.second),
-                ),
-            )
-            .liquidGlassSurface(
-                enabled = spec.style == AppDesignStyle.LIQUID_GLASS,
-                cornerRadius = spec.cardRadius,
-                isDark = true,
-            )
-            .then(borderMod)
-            .clickable(onClick = onClick),
+            .heightIn(min = 76.dp),
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                color = Color.White.copy(alpha = 0.08f),
-                radius = size.height * 0.85f,
-                center = Offset(size.width * 0.92f, size.height * 0.18f),
-            )
-            drawCircle(
-                color = Color.White.copy(alpha = 0.05f),
-                radius = size.height * 0.55f,
-                center = Offset(size.width * 0.72f, size.height * 0.95f),
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(AppSpacing.lg),
-            verticalArrangement = Arrangement.SpaceBetween,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+            Box(
+                modifier = Modifier
+                    .size(width = 4.dp, height = 44.dp)
+                    .clip(RoundedCornerShape(spec.badgeRadius))
+                    .background(accentColor),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+            ) {
                 Text(
-                    text = course.title,
-                    style = MaterialTheme.typography.titleLarge,
+                    text = primaryTitle,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White.copy(alpha = 0.96f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (course.subtitle.isNotBlank()) {
+                if (course.teacherName.isNotBlank()) {
                     Text(
-                        text = course.subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.80f),
+                        text = course.teacherName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-
-            if (course.teacherName.isNotBlank()) {
-                Text(
-                    text = course.teacherName,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.72f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+    }
+}
+
+internal fun formatCoursePrimaryTitle(course: ClassroomCourse): String {
+    val title = course.title.trim()
+    val subtitle = course.subtitle.trim()
+    return when {
+        subtitle.isBlank() -> title
+        subtitle.equals(title, ignoreCase = true) -> title
+        subtitle.equals(course.teacherName.trim(), ignoreCase = true) -> title
+        title.contains(subtitle, ignoreCase = true) -> title
+        else -> "$title • $subtitle"
     }
 }
 
