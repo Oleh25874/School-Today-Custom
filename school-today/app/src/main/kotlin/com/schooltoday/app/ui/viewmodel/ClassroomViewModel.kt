@@ -59,7 +59,7 @@ data class ClassroomUiState(
         return assignments.filter { item ->
             item.courseId == courseId ||
                 (item.courseId.isBlank() && item.courseName.lowercase() in matchNames)
-        }.distinctBy { normalizeAssignmentKey(it.url) }
+        }.distinctBy { ClassroomViewModel.normalizeAssignmentKey(it.url) }
     }
 }
 
