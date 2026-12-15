@@ -1,9 +1,12 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.6.4`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.6.5`**.
 
-Реалізовано в релізі `v2.6.4`:
+Реалізовано в релізі `v2.6.5`:
+- **Виправлення порожньої стрічки курсу Classroom (`HiddenClassroomScraper.kt`):** `hasNonEmptyPayload()` тепер розпаковує JSON-рядок із `WebView.evaluateJavascript` через `ClassroomViewModel.unwrapJsString()` і перевіряє наявність елементів через `JSONObject("posts")` / `JSONArray` (раніше `raw.contains("\"posts\":[{")` не спрацьовувало на екранованому рядку `\"posts\":[{`, через що скрейпер чекав до таймауту й відкидав завантажені дописи).
+
+Попередній реліз `v2.6.4`:
 - **Виправлення зависання завантаження в `SharedClassroomScraperWebView` (`HiddenClassroomScraper.kt`, `HiddenDetailExtractor.kt`):** `release(webView, ownerToken)` тепер зупиняє/від'єднує спільний `WebView` лише якщо `requestSeq == ownerToken`, тож `onDispose` попереднього екрана під час навігаційної анімації більше не скасовує завантаження нового екрана; збільшено запасний таймаут SPA-рендерингу (`4500ms` після `onPageFinished`, `10000ms` загальний) при збереженні `75ms` опитування DOM.
 
 Попередній реліз `v2.6.3`:

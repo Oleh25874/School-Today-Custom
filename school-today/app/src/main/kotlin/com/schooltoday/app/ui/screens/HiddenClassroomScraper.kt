@@ -22,6 +22,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.schooltoday.app.model.ClassroomTab
+import com.schooltoday.app.ui.viewmodel.ClassroomViewModel
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -265,11 +268,17 @@ fun HiddenClassroomScraper(
     )
 }
 
-private fun hasNonEmptyPayload(mode: ClassroomScrapeMode, raw: String?): Boolean {
+internal fun hasNonEmptyPayload(mode: ClassroomScrapeMode, raw: String?): Boolean {
     if (raw.isNullOrBlank() || raw == "null") return false
+    val clean = ClassroomViewModel.unwrapJsString(raw)
+    if (clean.isBlank() || clean == "null") return false
     return when (mode) {
-        is ClassroomScrapeMode.CourseStream -> raw.contains("\"posts\":[{")
-        else -> raw.length > 6 && raw != "\"[]\"" && raw != "[]"
+        is ClassroomScrapeMode.CourseStream -> runCatching {
+            (JSONObject(clean).optJSONArray("posts")?.length() ?: 0) > 0
+        }.getOrDefault(false)
+        else -> runCatching {
+            JSONArray(clean).length() > 0
+        }.getOrDefault(false)
     }
 }
 
