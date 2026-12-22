@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
+import com.schooltoday.app.data.DataError
 import com.schooltoday.app.model.MarkEntry
 import com.schooltoday.app.model.calculateGradePushHint
 import com.schooltoday.app.model.simulateAverage

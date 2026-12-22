@@ -451,9 +451,9 @@ private fun LessonCard(lesson: Lesson) {
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (!lesson.homeworkDue.isNullOrBlank()) {
+                lesson.homeworkDue?.takeIf { it.isNotBlank() }?.let { due ->
                     Text(
-                        text = stringResource(R.string.homework_due_today, lesson.homeworkDue),
+                        text = stringResource(R.string.homework_due_today, due),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 2,
@@ -461,9 +461,9 @@ private fun LessonCard(lesson: Lesson) {
                         modifier = Modifier.padding(top = Spacing.xs),
                     )
                 }
-                if (!lesson.homework.isNullOrBlank()) {
+                lesson.homework?.takeIf { it.isNotBlank() }?.let { assigned ->
                     Text(
-                        text = stringResource(R.string.homework_assigned_next, lesson.homework),
+                        text = stringResource(R.string.homework_assigned_next, assigned),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,

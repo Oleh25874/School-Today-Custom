@@ -1,9 +1,12 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.2.0`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.2.1`**.
 
-Реалізовано в релізі `v3.2.0` (Фаза 6 — дизайн-система 8pt-сітки, Shimmer-скелетони, юніт-тести та CI/CD):
+Реалізовано в релізі `v3.2.1` (виправлення компіляції та CI):
+- Додано відсутній імпорт `DataError` у `SubjectGradesScreen.kt`, `getValue` у `LoadState.kt`, безпечний `let` для `homeworkDue`/`homework` у `CalendarScreen.kt` та `android:exported="true"` для `TodayScheduleWidgetProvider` у `AndroidManifest.xml`.
+
+Попередній реліз `v3.2.0`:
 - **Дизайн-система та Shimmer-скелетони (`AppDesignSystem.kt`, `LoadState.kt`, `OutagesScreen.kt`, `strings.xml`):** вирівняно всі токени радіусів на строгу сітку `4.dp` (`EDITORIAL` `4/8.dp`, `LIQUID_GLASS` `8/12/20.dp`); оновлено `LoadingState` на анімовані Shimmer-скелетони для всіх екранів; винесено захардкоджений рядок черги світла у `strings.xml`.
 - **Юніт-тести та CI/CD (`ProgressAnalyticsTest.kt`, `HomeworkDomainRuleTest.kt`, `libs.versions.toml`, `app/build.gradle.kts`, `.github/workflows/ci.yml`, `proguard-rules.pro`):** додано `JUnit 4` і тести критичної доменної логіки (`homeworkDue(L_i) = L_{i-1}.homework`, спарені уроки, агрегація оцінок); увімкнено `./gradlew testDebugUnitTest` у CI; обмежено `permissions: contents: write` лише джобом `create-release`, прибрано дубль кешування Gradle і заповнено `proguard-rules.pro`.
 
