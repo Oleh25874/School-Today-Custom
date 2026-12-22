@@ -474,8 +474,6 @@
     <string name="home_metric_homework_all_done">Усе виконано</string>
     <string name="home_metric_average">Середній бал</string>
     <string name="home_metric_attendance">Відвідуваність</string>
-    <string name="home_quick_homework">Домашні завдання</string>
-    <string name="home_quick_homework_sub">Чекліст і дедлайни</string>
     <string name="home_quick_attendance">Відвідуваність</string>
     <string name="home_quick_attendance_sub">Пропуски та статистика</string>
     <string name="diary_prev_day">Попередній день</string>

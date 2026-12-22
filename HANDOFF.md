@@ -1,9 +1,12 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.2.2`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.2.3`**.
 
-Реалізовано в релізі `v3.2.2`:
+Реалізовано в релізі `v3.2.3`:
+- Видалено дублікати `home_quick_homework` та `home_quick_homework_sub` у `strings.xml`.
+
+Попередній реліз `v3.2.2`:
 - Додано відсутній `import androidx.compose.runtime.remember` у `HomeworkScreen.kt`.
 
 Попередній реліз `v3.2.1`:
