@@ -1,9 +1,12 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.2.1`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.2.2`**.
 
-Реалізовано в релізі `v3.2.1` (виправлення компіляції та CI):
+Реалізовано в релізі `v3.2.2`:
+- Додано відсутній `import androidx.compose.runtime.remember` у `HomeworkScreen.kt`.
+
+Попередній реліз `v3.2.1`:
 - Додано відсутній імпорт `DataError` у `SubjectGradesScreen.kt`, `getValue` у `LoadState.kt`, безпечний `let` для `homeworkDue`/`homework` у `CalendarScreen.kt` та `android:exported="true"` для `TodayScheduleWidgetProvider` у `AndroidManifest.xml`.
 
 Попередній реліз `v3.2.0`:
