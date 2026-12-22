@@ -463,6 +463,31 @@ fun SettingsScreen(
                                     onCheckedChange = viewModel::setClassroomEnabled,
                                 )
                             }
+                            if (state.classroomEnabled) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                                    Text(
+                                        text = stringResource(R.string.classroom_account_index_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.classroom_account_index_sub),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                                        (0..2).forEach { idx ->
+                                            androidx.compose.material3.FilterChip(
+                                                selected = state.classroomAccountIndex == idx,
+                                                onClick = { viewModel.setClassroomAccountIndex(idx) },
+                                                label = { Text("/u/$idx") },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

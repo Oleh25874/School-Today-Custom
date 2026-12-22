@@ -509,4 +509,10 @@
     <string name="widget_more_lessons">Ще +%1$d у щоденнику →</string>
     <string name="widget_open_diary">Відкрити щоденник →</string>
     <string name="homework_reminder_title">На завтра залишилось %1$d ДЗ</string>
+    <string name="classroom_account_index_title">Акаунт Google</string>
+    <string name="classroom_account_index_sub">Якщо шкільний акаунт не перший у браузері, оберіть /u/1 або /u/2</string>
+    <string name="classroom_search_courses">Пошук курсу або вчителя…</string>
+    <string name="classroom_synced_just_now">Оновлено щойно</string>
+    <string name="classroom_synced_mins_ago">Оновлено %1$d хв тому</string>
+    <string name="classroom_synced_hours_ago">Оновлено %1$d год тому</string>
 </resources>

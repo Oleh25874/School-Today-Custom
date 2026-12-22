@@ -24,6 +24,7 @@ data class ProfileUiState(
     val secondScheduleEnabled: Boolean = true,
     val secondScheduleTitle: String = SecondScheduleConfig.DEFAULT_TITLE,
     val classroomEnabled: Boolean = true,
+    val classroomAccountIndex: Int = 0,
 )
 
 /** Профіль: хто ввійшов, які діти доступні, вихід. */
@@ -38,6 +39,7 @@ class ProfileViewModel(container: AppContainer) : SessionAwareViewModel(containe
             secondScheduleEnabled = secondScheduleStore.config.value.enabled,
             secondScheduleTitle = secondScheduleStore.config.value.title,
             classroomEnabled = classroomSettingsStore.enabled.value,
+            classroomAccountIndex = classroomSettingsStore.accountIndex.value,
         ),
     )
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
@@ -55,6 +57,11 @@ class ProfileViewModel(container: AppContainer) : SessionAwareViewModel(containe
         launchData {
             classroomSettingsStore.enabled.collect { enabled ->
                 _state.value = _state.value.copy(classroomEnabled = enabled)
+            }
+        }
+        launchData {
+            classroomSettingsStore.accountIndex.collect { idx ->
+                _state.value = _state.value.copy(classroomAccountIndex = idx)
             }
         }
     }
@@ -101,6 +108,10 @@ class ProfileViewModel(container: AppContainer) : SessionAwareViewModel(containe
 
     fun setClassroomEnabled(enabled: Boolean) {
         classroomSettingsStore.setEnabled(enabled)
+    }
+
+    fun setClassroomAccountIndex(index: Int) {
+        classroomSettingsStore.setAccountIndex(index)
     }
 }
 

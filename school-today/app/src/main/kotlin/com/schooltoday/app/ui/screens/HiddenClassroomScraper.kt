@@ -131,6 +131,7 @@ fun HiddenClassroomScraper(
     onLoginRequired: () -> Unit,
     onExtracted: (String) -> Unit,
     onTimeout: () -> Unit,
+    accountIndex: Int = 0,
 ) {
     val context = LocalContext.current
     val handler = remember { Handler(Looper.getMainLooper()) }
@@ -147,7 +148,7 @@ fun HiddenClassroomScraper(
     }
 
     val targetUrl = when (mode) {
-        ClassroomScrapeMode.Courses -> "https://classroom.google.com/u/0/h"
+        ClassroomScrapeMode.Courses -> "https://classroom.google.com/u/$accountIndex/h"
         is ClassroomScrapeMode.CourseStream -> mode.courseUrl
         is ClassroomScrapeMode.CourseClasswork -> mode.classworkUrl
         is ClassroomScrapeMode.GlobalAssignments -> mode.tab.urlPath

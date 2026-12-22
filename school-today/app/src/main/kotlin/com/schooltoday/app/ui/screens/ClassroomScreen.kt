@@ -20,23 +20,31 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
+import com.schooltoday.app.SchoolTodayApplication
 import com.schooltoday.app.model.ClassroomCourse
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.AppCard
@@ -71,7 +80,30 @@ fun ClassroomScreen(
     viewModel: ClassroomViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val app = LocalContext.current.applicationContext as SchoolTodayApplication
+    val accountIndex by app.container.classroomSettingsStore.accountIndex.collectAsStateWithLifecycle()
+    val homeUrl = remember(accountIndex) { "https://classroom.google.com/u/$accountIndex/h" }
     val classroomTitle = stringResource(R.string.tab_classroom)
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val filteredCourses = remember(state.courses, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isEmpty()) state.courses
+        else state.courses.filter {
+            it.title.contains(q, ignoreCase = true) ||
+                it.section.contains(q, ignoreCase = true) ||
+                it.teacherName.contains(q, ignoreCase = true)
+        }
+    }
+    val freshnessLabel = if (state.lastSyncedAtMs > 0L) {
+        val mins = ((System.currentTimeMillis() - state.lastSyncedAtMs) / 60_000L).coerceAtLeast(0L)
+        when {
+            mins < 1L -> stringResource(R.string.classroom_synced_just_now)
+            mins < 60L -> stringResource(R.string.classroom_synced_mins_ago, mins.toInt())
+            else -> stringResource(R.string.classroom_synced_hours_ago, (mins / 60L).toInt())
+        }
+    } else {
+        null
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -88,6 +120,7 @@ fun ClassroomScreen(
             ) {
                 ScreenHeader(
                     title = classroomTitle,
+                    subtitle = freshnessLabel,
                     modifier = Modifier.weight(1f),
                 )
                 Row {
@@ -100,7 +133,7 @@ fun ClassroomScreen(
                         )
                     }
                     IconButton(
-                        onClick = { onOpenWeb("https://classroom.google.com/u/0/h", classroomTitle) },
+                        onClick = { onOpenWeb(homeUrl, classroomTitle) },
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.OpenInBrowser,
@@ -119,7 +152,7 @@ fun ClassroomScreen(
                     ClassroomLoginPrompt(
                         onLogin = {
                             onOpenWeb(
-                                "https://classroom.google.com/u/0/h",
+                                homeUrl,
                                 classroomTitle,
                             )
                         },
@@ -146,7 +179,7 @@ fun ClassroomScreen(
                         Spacer(modifier = Modifier.height(AppSpacing.lg))
                         val emptySpec = LocalAppDesignSpec.current
                         OutlinedButton(
-                            onClick = { onOpenWeb("https://classroom.google.com/u/0/h", classroomTitle) },
+                            onClick = { onOpenWeb(homeUrl, classroomTitle) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(AppSize.primaryButtonHeight),
@@ -177,8 +210,30 @@ fun ClassroomScreen(
                             )
                         }
 
+                        if (state.courses.size >= 4) {
+                            item(key = "course_search") {
+                                val spec = LocalAppDesignSpec.current
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    placeholder = { Text(stringResource(R.string.classroom_search_courses)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                                    trailingIcon = {
+                                        if (searchQuery.isNotEmpty()) {
+                                            IconButton(onClick = { searchQuery = "" }) {
+                                                Icon(Icons.Outlined.Close, contentDescription = null)
+                                            }
+                                        }
+                                    },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(spec.controlRadius),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+
                         items(
-                            items = state.courses,
+                            items = filteredCourses,
                             key = { it.id },
                         ) { course ->
                             CourseTileCard(
@@ -198,6 +253,7 @@ fun ClassroomScreen(
             onLoginRequired = { viewModel.onLoginRequired() },
             onExtracted = { json -> viewModel.onCoursesExtracted(json) },
             onTimeout = { viewModel.onCoursesTimeout() },
+            accountIndex = accountIndex,
         )
     }
 }

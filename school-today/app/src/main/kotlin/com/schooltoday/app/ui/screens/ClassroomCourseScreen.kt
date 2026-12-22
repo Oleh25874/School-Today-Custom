@@ -1,6 +1,9 @@
 package com.schooltoday.app.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -213,53 +217,58 @@ fun ClassroomCourseScreen(
                     )
                 }
             } else {
-                when (selectedSection) {
-                    CourseSectionTab.STREAM -> {
-                        val assignmentStatusByUrl = remember(courseAssignments) {
-                            courseAssignments.associate {
-                                ClassroomViewModel.normalizeAssignmentKey(it.url) to it.tab
+                Crossfade(
+                    targetState = selectedSection,
+                    animationSpec = tween(durationMillis = 180),
+                    label = "course_section_crossfade",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                ) { section ->
+                    when (section) {
+                        CourseSectionTab.STREAM -> {
+                            val assignmentStatusByUrl = remember(courseAssignments) {
+                                courseAssignments.associate {
+                                    ClassroomViewModel.normalizeAssignmentKey(it.url) to it.tab
+                                }
                             }
+                            CourseStreamList(
+                                course = course,
+                                posts = streamPosts,
+                                assignmentStatusByUrl = assignmentStatusByUrl,
+                                isSyncing = state.isSyncingStream,
+                                onOpenMeet = { ClassroomUrlUtils.launchExternalUrl(context, course.meetUrl) },
+                                onOpenPost = { post -> onOpenPost(course.id, post) },
+                                onOpenImage = { url -> previewImageUrl = url },
+                                onOpenAttachment = { att ->
+                                    if (ClassroomUrlUtils.isMeetUrl(att.url) ||
+                                        ClassroomUrlUtils.isIntentScheme(att.url)
+                                    ) {
+                                        ClassroomUrlUtils.launchExternalUrl(context, att.url)
+                                    } else {
+                                        onOpenWeb(att.url, att.title)
+                                    }
+                                },
+                                onOpenStreamAssignment = { post ->
+                                    if (post.assignmentUrl.isNotBlank()) {
+                                        val assignment = viewModel.ensureAssignmentForStreamPost(post, course.title)
+                                        onOpenAssignment(assignment)
+                                    } else {
+                                        onOpenPost(course.id, post)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
-                        CourseStreamList(
-                            course = course,
-                            posts = streamPosts,
-                            assignmentStatusByUrl = assignmentStatusByUrl,
-                            isSyncing = state.isSyncingStream,
-                            onOpenMeet = { ClassroomUrlUtils.launchExternalUrl(context, course.meetUrl) },
-                            onOpenPost = { post -> onOpenPost(course.id, post) },
-                            onOpenImage = { url -> previewImageUrl = url },
-                            onOpenAttachment = { att ->
-                                if (ClassroomUrlUtils.isMeetUrl(att.url) ||
-                                    ClassroomUrlUtils.isIntentScheme(att.url)
-                                ) {
-                                    ClassroomUrlUtils.launchExternalUrl(context, att.url)
-                                } else {
-                                    onOpenWeb(att.url, att.title)
-                                }
-                            },
-                            onOpenStreamAssignment = { post ->
-                                if (post.assignmentUrl.isNotBlank()) {
-                                    val assignment = viewModel.ensureAssignmentForStreamPost(post, course.title)
-                                    onOpenAssignment(assignment)
-                                } else {
-                                    onOpenPost(course.id, post)
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                        )
-                    }
 
-                    CourseSectionTab.CLASSWORK -> {
-                        CourseClassworkList(
-                            assignments = courseAssignments,
-                            isSyncing = state.isSyncingClasswork,
-                            onOpenAssignment = onOpenAssignment,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                        )
+                        CourseSectionTab.CLASSWORK -> {
+                            CourseClassworkList(
+                                assignments = courseAssignments,
+                                isSyncing = state.isSyncingClasswork,
+                                onOpenAssignment = onOpenAssignment,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
 
@@ -945,6 +954,7 @@ private fun CourseBottomSwitcher(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.sm),
         ) {
             Surface(
@@ -1059,6 +1069,11 @@ internal fun FullScreenImageDialog(
         ClassroomUrlUtils.upgradeClassroomImageUrl(imageUrl)
     }
     var scale by remember(highResUrl) { mutableFloatStateOf(1f) }
+    val animatedScale by animateFloatAsState(
+        targetValue = scale,
+        animationSpec = tween(durationMillis = 160),
+        label = "fullscreen_image_zoom",
+    )
     var offset by remember(highResUrl) { mutableStateOf(Offset.Zero) }
 
     Dialog(
@@ -1106,8 +1121,8 @@ internal fun FullScreenImageDialog(
                     .fillMaxSize()
                     .padding(AppSpacing.lg)
                     .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
+                        scaleX = animatedScale
+                        scaleY = animatedScale
                         translationX = offset.x
                         translationY = offset.y
                     },

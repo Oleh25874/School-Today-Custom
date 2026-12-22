@@ -1,9 +1,14 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.0.0`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.1.0`**.
 
-Реалізовано в релізі `v3.0.0` (Фаза 4 — Android-екосистема: віджет, App Shortcuts, вечірні нагадування про ДЗ):
+Реалізовано в релізі `v3.1.0` (Фаза 5 — Google Classroom 2.0):
+- **Вибір акаунта Google (`/u/0`, `/u/1`, `/u/2`) (`ClassroomSettingsStore.kt`, `HiddenClassroomScraper.kt`, `ClassroomScreen.kt`, `SettingsScreen.kt`, `ProfileViewModel.kt`):** прибрано хардкод `/u/0/h`, додано селектор акаунта в Налаштуваннях.
+- **Пошук курсів та свіжість кешу (`ClassroomScreen.kt`):** відображення «Оновлено щойно / X хв тому» у шапці й рядок пошуку по курсах/вчителях.
+- **Плавні переходи й виправлення відступів (`ClassroomCourseScreen.kt`):** `Crossfade` при перемиканні `STREAM ↔ CLASSWORK`, `.navigationBarsPadding()` для плаваючої капсули `CourseBottomSwitcher` у `LIQUID_GLASS`, анімований double-tap zoom у `FullScreenImageDialog`.
+
+Попередній реліз `v3.0.0`:
 - **Віджет робочого столу (`TodayScheduleWidgetProvider.kt`, `widget_today_schedule.xml`, `today_schedule_widget_info.xml`, `widget_bg.xml`):** нативний AppWidget «Уроки сьогодні» (читає `DaybookCache` без мережевих блокувань, показує уроки сьогодні/завтра, відкриває Щоденник по тапу, автооновлюється після синхронізації).
 - **App Shortcuts (`res/xml/shortcuts.xml`, `MainActivity.kt`, `AndroidManifest.xml`):** 4 швидкі ярлики на іконці застосунку — «Щоденник», «Домашні», «Оцінки», «Світло».
 - **Вечірнє нагадування про ДЗ (`HomeworkReminderWorker.kt`, `GradeNotifications.kt`, `GradeNotificationScheduler.kt`):** щоденна перевірка о 19:00 на невиконані ДЗ на завтра з переходом на `Routes.Homework`.
