@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
@@ -158,6 +160,10 @@ fun HiddenClassroomScraper(
         is ClassroomScrapeMode.GlobalAssignments -> ASSIGNMENTS_EXTRACTOR_JS
     }
 
+    val currentOnExtracted by rememberUpdatedState(onExtracted)
+    val currentOnLoginRequired by rememberUpdatedState(onLoginRequired)
+    val currentOnTimeout by rememberUpdatedState(onTimeout)
+
     val requestKey = "$targetUrl#$syncTrigger"
 
     AndroidView(
@@ -180,21 +186,21 @@ fun HiddenClassroomScraper(
                 if (isStale()) return
                 finished = true
                 handler.removeCallbacksAndMessages(null)
-                onExtracted(json)
+                currentOnExtracted(json)
             }
 
             fun finishLogin() {
                 if (isStale()) return
                 finished = true
                 handler.removeCallbacksAndMessages(null)
-                onLoginRequired()
+                currentOnLoginRequired()
             }
 
             fun finishTimeout() {
                 if (isStale()) return
                 finished = true
                 handler.removeCallbacksAndMessages(null)
-                onTimeout()
+                currentOnTimeout()
             }
 
             view.webViewClient = object : WebViewClient() {

@@ -20,6 +20,7 @@ import com.schooltoday.app.model.ReportsSnapshot
 import com.schooltoday.app.model.RewardsSnapshot
 import com.schooltoday.app.model.SchoolClass
 import com.schooltoday.app.model.UserProfile
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -56,6 +57,7 @@ class RemoteSchoolRepository(
     /** In-memory кеш для миттєвого перемикання днів і вкладок (TTL = 10 хв). */
     private val weekScheduleCache = ConcurrentHashMap<String, Cached<List<DaySchedule>>>()
     private val daybookCacheMemory = ConcurrentHashMap<String, Cached<List<Lesson>>>()
+    private val inFlightDaybook = ConcurrentHashMap<String, CompletableDeferred<List<Lesson>>>()
     private val progressCache = ConcurrentHashMap<Int, Cached<DiarySnapshot>>()
     private val evaluationsCache = ConcurrentHashMap<Int, Cached<EvaluationSnapshot>>()
 
@@ -152,15 +154,32 @@ class RemoteSchoolRepository(
         val memory = daybookCacheMemory[cacheKey]
         if (memory != null && memory.isFresh(CACHE_TTL_MS)) return memory.value
 
+        // Дедуплікація одночасних запитів за ту саму дату (наприклад, weekSchedule + homeworks).
+        val newDeferred = CompletableDeferred<List<Lesson>>()
+        val existing = inFlightDaybook.putIfAbsent(cacheKey, newDeferred)
+        if (existing != null) {
+            return existing.await()
+        }
+
         return try {
             val lessons = api.daybook(pupilId, date)
             daybookCacheMemory[cacheKey] = Cached(lessons, System.currentTimeMillis())
             withContext(Dispatchers.IO) {
                 runCatching { daybookCache?.write(pupilId, date, lessons) }
             }
+            newDeferred.complete(lessons)
             lessons
         } catch (throwable: Throwable) {
-            withContext(Dispatchers.IO) { daybookCache?.read(pupilId, date) } ?: throw throwable
+            val fallback = withContext(Dispatchers.IO) { daybookCache?.read(pupilId, date) }
+            if (fallback != null) {
+                newDeferred.complete(fallback)
+                fallback
+            } else {
+                newDeferred.completeExceptionally(throwable)
+                throw throwable
+            }
+        } finally {
+            inFlightDaybook.remove(cacheKey, newDeferred)
         }
     }
 

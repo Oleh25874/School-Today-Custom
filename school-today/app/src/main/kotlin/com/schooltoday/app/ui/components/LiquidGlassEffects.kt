@@ -3,15 +3,18 @@ package com.schooltoday.app.ui.components
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Dp
 
 /**
@@ -81,21 +84,70 @@ fun Modifier.liquidGlassSurface(
 private fun Modifier.liquidGlassAgsl(
     cornerRadius: Dp,
     isDark: Boolean,
-): Modifier = composed {
-    val shader = remember { RuntimeShader(LIQUID_GLASS_AGSL) }
-    drawWithCache {
+): Modifier = this then LiquidGlassAgslElement(cornerRadius = cornerRadius, isDark = isDark)
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private data class LiquidGlassAgslElement(
+    val cornerRadius: Dp,
+    val isDark: Boolean,
+) : ModifierNodeElement<LiquidGlassAgslNode>() {
+    override fun create(): LiquidGlassAgslNode = LiquidGlassAgslNode(cornerRadius, isDark)
+
+    override fun update(node: LiquidGlassAgslNode) {
+        node.cornerRadius = cornerRadius
+        node.isDark = isDark
+        node.invalidateCache()
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "liquidGlassAgsl"
+        properties["cornerRadius"] = cornerRadius
+        properties["isDark"] = isDark
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private class LiquidGlassAgslNode(
+    var cornerRadius: Dp,
+    var isDark: Boolean,
+) : Modifier.Node(), DrawModifierNode {
+
+    private var shader: RuntimeShader? = null
+    private var cachedBrush: ShaderBrush? = null
+    private var cachedSize: Size = Size.Unspecified
+    private var cachedRadiusPx: Float = -1f
+    private var cachedIsDark: Boolean? = null
+
+    fun invalidateCache() {
+        cachedBrush = null
+    }
+
+    override fun ContentDrawScope.draw() {
+        drawContent()
         val radiusPx = cornerRadius.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
-        shader.setFloatUniform("uSize", size.width, size.height)
-        shader.setFloatUniform("uRadius", radiusPx)
-        shader.setFloatUniform("uIsDark", if (isDark) 1f else 0f)
-        val brush = ShaderBrush(shader)
-        onDrawWithContent {
-            drawContent()
-            drawRoundRect(
-                brush = brush,
-                cornerRadius = CornerRadius(radiusPx, radiusPx),
-            )
+        val brush = if (
+            cachedBrush != null &&
+            cachedSize == size &&
+            cachedRadiusPx == radiusPx &&
+            cachedIsDark == isDark
+        ) {
+            cachedBrush!!
+        } else {
+            val activeShader = shader ?: RuntimeShader(LIQUID_GLASS_AGSL).also { shader = it }
+            activeShader.setFloatUniform("uSize", size.width, size.height)
+            activeShader.setFloatUniform("uRadius", radiusPx)
+            activeShader.setFloatUniform("uIsDark", if (isDark) 1f else 0f)
+            ShaderBrush(activeShader).also {
+                cachedBrush = it
+                cachedSize = size
+                cachedRadiusPx = radiusPx
+                cachedIsDark = isDark
+            }
         }
+        drawRoundRect(
+            brush = brush,
+            cornerRadius = CornerRadius(radiusPx, radiusPx),
+        )
     }
 }
 

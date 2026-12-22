@@ -1,9 +1,15 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.7.0`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.8.0`**.
 
-Реалізовано в релізі `v2.7.0` (Фаза 1 — критичні виправлення, доменні правила та безпека):
+Реалізовано в релізі `v2.8.0` (Фаза 2 — продуктивність рівня флагмана: мережа, зображення, кеш, Compose):
+- **OkHttp HTTP/2 пул з'єднань (`HttpClients.kt`, `ApiClient.kt`, `libs.versions.toml`, `app/build.gradle.kts`):** міграція з `HttpURLConnection` на спільний `OkHttpClient` (HTTP/2 мультиплексування, connection pool, gzip, exponential backoff retry для тимчасових мережевих збоїв/5xx).
+- **Дедуплікація та легкий фоновий чек (`RemoteSchoolRepository.kt`, `SnapshotSchoolRepository.kt`, `AppContainer.kt`, `GradeCheckWorker.kt`, `DaybookCache.kt`):** in-flight коалесинг одночасних `daybook(pupilId, date)` запитів; винесено `warmupSecondaryCache()` за межі `syncMutex`; додано `syncGradesOnly()` / `refreshGradesLightweight()` для `GradeCheckWorker` (2 запити замість 35+); `DaybookCache` переведено на RAM-кеш із атомарним `Files.move`.
+- **Безпечний `RemoteImage` (`RemoteImage.kt`):** переведено на спільний `OkHttpClient`, байтовий `LruCache` (до 15% heap, макс. 24 МБ), downsampling через `inSampleSize` (макс. 1600px), 50 МБ LRU дисковий кеш, дедуплікацію запитів, crossfade-анімацію та error-плейсхолдер із повтором по тапу.
+- **Оптимізація Compose (`AppDesignComponents.kt`, `LiquidGlassEffects.kt`, `ClassroomViewModel.kt`, `ClassroomCourseScreen.kt`, `HiddenClassroomScraper.kt`):** `drawWithCache` замість перестворення градієнтів у `AppScaffold`; міграція `liquidGlassAgsl` на `ModifierNodeElement`/`DrawModifierNode` без `Modifier.composed`; перенесення JSON/regex-парсингу Classroom на `Dispatchers.Default` і розділення `refreshJob`; мемоізація `remember` і `rememberUpdatedState`.
+
+Попередній реліз `v2.7.0`:
 - **Мережа й автологін (`ApiClient.kt`, `SchoolApi.kt`, `AuthRepository.kt`, `NastyaAuthRepository.kt`):** усунуто дедлок `restoreMutex` при `401` (передача `allowRetry = false` усередині `restore()`), виправлено читання `errorStream` для HTTP 4xx/5xx, відокремлено `403`/`3xx` від `401 Unauthorized`.
 - **Доменне правило ДЗ та аналітика (`CalendarScreen.kt`, `DiaryViewModel.kt`, `SchoolApi.kt`, `Progress.kt`, `ProgressViewModel.kt`, `SubjectGradesScreen.kt`, `SchoolTodayApp.kt`, `HomeworkViewModel.kt`, `HomeworkScreen.kt`):** виправлено показ `lesson.homework` у `CalendarScreen`/`StudyScheduleScreen` (тепер `homeworkDue` і «Задано на наступний урок» розділені); підтримано спарені уроки в один день; виправлено баг підрахунку розподілу оцінок (`sumOf { it.count }` замість `eachCount()`); спільний `ProgressViewModel` між `ProgressScreen` і `SubjectGradesScreen` зі збереженням семестру й назвою предмета у `DetailTopBar`; персистентні чекбокси ДЗ (`HomeworkCompletionStore`) і точний лічильник прогресу по `visible`.
 - **Мульти-діти та чистий логаут (`AppContainer.kt`, `SnapshotStore.kt`, `DaybookCache.kt`):** `sessionKey` враховує `selectedPupilId` із пересинхронізацією при зміні дитини; при виході очищаються `school_chat_*`, `DaybookCache` і `HomeworkCompletionStore`.

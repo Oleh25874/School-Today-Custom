@@ -122,9 +122,11 @@ fun ClassroomCourseScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val course = state.courseById(courseId)
-    val streamPosts = state.streamForCourse(courseId)
-    val courseAssignments = state.assignmentsForCourse(courseId)
+    val course = remember(state.courses, courseId) { state.courseById(courseId) }
+    val streamPosts = remember(state.streamsByCourse, courseId) { state.streamForCourse(courseId) }
+    val courseAssignments = remember(state.assignments, state.streamsByCourse, courseId) {
+        state.assignmentsForCourse(courseId)
+    }
 
     var selectedSection by rememberSaveable(courseId) { mutableStateOf(CourseSectionTab.STREAM) }
     var previewImageUrl by remember { mutableStateOf<String?>(null) }

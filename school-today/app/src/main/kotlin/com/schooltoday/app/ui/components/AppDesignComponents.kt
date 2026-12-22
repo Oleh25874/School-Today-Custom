@@ -1,7 +1,6 @@
 package com.schooltoday.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -55,39 +55,37 @@ fun AppScaffold(
         if (spec.ambientGlowColors.isNotEmpty()) {
             val c1 = spec.ambientGlowColors[0]
             val c2 = spec.ambientGlowColors.getOrElse(1) { c1 }
-            Canvas(
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                val r1 = size.width * 0.85f
-                val r2 = size.width * 0.75f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(c1, c1.copy(alpha = c1.alpha * 0.42f), Color.Transparent),
-                        center = Offset(size.width * 0.15f, size.height * 0.14f),
-                        radius = r1,
-                    ),
-                    radius = r1,
-                    center = Offset(size.width * 0.15f, size.height * 0.14f),
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(c2, c2.copy(alpha = c2.alpha * 0.42f), Color.Transparent),
-                        center = Offset(size.width * 0.88f, size.height * 0.45f),
-                        radius = r2,
-                    ),
-                    radius = r2,
-                    center = Offset(size.width * 0.88f, size.height * 0.45f),
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(c1.copy(alpha = c1.alpha * 0.8f), Color.Transparent),
-                        center = Offset(size.width * 0.35f, size.height * 0.85f),
-                        radius = r2,
-                    ),
-                    radius = r2,
-                    center = Offset(size.width * 0.35f, size.height * 0.85f),
-                )
-            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithCache {
+                        val r1 = size.width * 0.85f
+                        val r2 = size.width * 0.75f
+                        val center1 = Offset(size.width * 0.15f, size.height * 0.14f)
+                        val center2 = Offset(size.width * 0.88f, size.height * 0.45f)
+                        val center3 = Offset(size.width * 0.35f, size.height * 0.85f)
+                        val brush1 = Brush.radialGradient(
+                            colors = listOf(c1, c1.copy(alpha = c1.alpha * 0.42f), Color.Transparent),
+                            center = center1,
+                            radius = r1,
+                        )
+                        val brush2 = Brush.radialGradient(
+                            colors = listOf(c2, c2.copy(alpha = c2.alpha * 0.42f), Color.Transparent),
+                            center = center2,
+                            radius = r2,
+                        )
+                        val brush3 = Brush.radialGradient(
+                            colors = listOf(c1.copy(alpha = c1.alpha * 0.8f), Color.Transparent),
+                            center = center3,
+                            radius = r2,
+                        )
+                        onDrawBehind {
+                            drawCircle(brush = brush1, radius = r1, center = center1)
+                            drawCircle(brush = brush2, radius = r2, center = center2)
+                            drawCircle(brush = brush3, radius = r2, center = center3)
+                        }
+                    },
+            )
         }
 
         Scaffold(

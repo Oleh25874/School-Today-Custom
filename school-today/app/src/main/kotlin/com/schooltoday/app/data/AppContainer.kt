@@ -206,6 +206,12 @@ class AppContainer(context: Context) {
         return cachedRemote.sync(force = true)
     }
 
+    /** Легке фонове оновлення лише оцінок і зауважень для `GradeCheckWorker`. */
+    suspend fun refreshGradesLightweight(): Boolean {
+        if (auth.session.value == null) return false
+        return cachedRemote.syncGradesOnly()
+    }
+
     init {
         cachedRemote = SnapshotSchoolRepository(
             remote = remote,

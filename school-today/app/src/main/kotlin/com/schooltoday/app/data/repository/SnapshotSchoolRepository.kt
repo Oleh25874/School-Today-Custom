@@ -92,20 +92,50 @@ class SnapshotSchoolRepository(
             return false
         }
 
-        return syncMutex.withLock {
+        val success = syncMutex.withLock {
             if (!force && attempted.contains(key)) {
                 return@withLock snapshot != null
             }
-            val success = fetchAndStore(key)
-            if (success) {
+            val fetched = fetchAndStore(key)
+            if (fetched) {
                 attempted.add(key)
             } else {
                 publishOffline()
             }
-            if (network.isOnline()) {
-                warmupSecondaryCache(key)
+            fetched
+        }
+        // Фоновий прогрів додаткових тижнів і чатів виконуємо ПОЗА syncMutex,
+        // щоб не блокувати синхронізацію чи дії користувача.
+        if (success && network.isOnline()) {
+            warmupSecondaryCache(key)
+        }
+        return success
+    }
+
+    /**
+     * Легке оновлення лише оцінок та звітів-зауважень для фонового `GradeCheckWorker`
+     * (2 запити замість 35+ запитів повного снапшота й прогріву).
+     */
+    suspend fun syncGradesOnly(): Boolean {
+        val key = sessionKey() ?: return false
+        ensureLoaded(key)
+        if (!network.isOnline()) return false
+
+        return syncMutex.withLock {
+            (remote as? RefreshableRepository)?.clearMemoryCache()
+            val (diary, reports) = coroutineScope {
+                val d = async { safeFetch { remote.diaries() } }
+                val r = async { safeFetch { remote.reports() } }
+                d.await() to r.await()
             }
-            success
+            if (diary == null && reports == null) return@withLock false
+            updateSnapshotSection { existing ->
+                existing.copy(
+                    diary = diary ?: existing.diary,
+                    reports = reports ?: existing.reports,
+                )
+            }
+            true
         }
     }
 

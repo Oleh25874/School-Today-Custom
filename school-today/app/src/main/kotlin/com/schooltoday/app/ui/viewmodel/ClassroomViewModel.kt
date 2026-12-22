@@ -13,12 +13,14 @@ import com.schooltoday.app.model.ClassroomTab
 import com.schooltoday.app.model.StreamPost
 import com.schooltoday.app.model.StreamPostType
 import com.schooltoday.app.ui.screens.ClassroomUrlUtils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
@@ -82,6 +84,10 @@ class ClassroomViewModel(
 
     private val cache = ClassroomCache(container.appContext)
     private var refreshJob: Job? = null
+    private var coursesParseJob: Job? = null
+    private var streamParseJob: Job? = null
+    private var classworkParseJob: Job? = null
+    private var detailParseJob: Job? = null
 
     private val _state = MutableStateFlow(ClassroomUiState(isSyncingCourses = true))
     val state: StateFlow<ClassroomUiState> = _state.asStateFlow()
@@ -271,9 +277,9 @@ class ClassroomViewModel(
     }
 
     fun onCoursesExtracted(rawJson: String) {
-        refreshJob?.cancel()
-        refreshJob = viewModelScope.launch {
-            val parsed = parseCoursesJson(rawJson)
+        coursesParseJob?.cancel()
+        coursesParseJob = viewModelScope.launch {
+            val parsed = withContext(Dispatchers.Default) { parseCoursesJson(rawJson) }
             if (parsed.isEmpty()) {
                 _state.update { it.copy(isSyncingCourses = false) }
                 return@launch
@@ -305,9 +311,11 @@ class ClassroomViewModel(
     }
 
     fun onCourseStreamExtracted(courseId: String, rawJson: String) {
-        refreshJob?.cancel()
-        refreshJob = viewModelScope.launch {
-            val (rawMeetUrl, posts) = parseCourseStreamJson(courseId, rawJson)
+        streamParseJob?.cancel()
+        streamParseJob = viewModelScope.launch {
+            val (rawMeetUrl, posts) = withContext(Dispatchers.Default) {
+                parseCourseStreamJson(courseId, rawJson)
+            }
             val meetUrl = ClassroomUrlUtils.normalizeMeetUrl(rawMeetUrl)
             val current = _state.value
             val updatedCourses = if (meetUrl.isNotBlank()) {
@@ -355,11 +363,13 @@ class ClassroomViewModel(
     }
 
     fun onCourseClassworkExtracted(courseId: String, rawJson: String) {
-        refreshJob?.cancel()
-        refreshJob = viewModelScope.launch {
+        classworkParseJob?.cancel()
+        classworkParseJob = viewModelScope.launch {
             val course = _state.value.courseById(courseId)
             val courseTitle = course?.title.orEmpty().ifBlank { "Google Classroom" }
-            val parsed = parseCourseClassworkJson(courseId, courseTitle, rawJson)
+            val parsed = withContext(Dispatchers.Default) {
+                parseCourseClassworkJson(courseId, courseTitle, rawJson)
+            }
             if (parsed.isEmpty()) {
                 _state.update { it.copy(isSyncingClasswork = false) }
                 return@launch
@@ -477,9 +487,9 @@ class ClassroomViewModel(
     }
 
     fun onDetailExtracted(assignmentId: String, rawJson: String) {
-        refreshJob?.cancel()
-        refreshJob = viewModelScope.launch {
-            val detail = parseDetailJson(rawJson)
+        detailParseJob?.cancel()
+        detailParseJob = viewModelScope.launch {
+            val detail = withContext(Dispatchers.Default) { parseDetailJson(rawJson) }
             val current = _state.value
             val updated = current.assignments.map { item ->
                 if (item.id == assignmentId) {

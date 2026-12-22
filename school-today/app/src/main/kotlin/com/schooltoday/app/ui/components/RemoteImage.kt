@@ -5,48 +5,105 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import android.util.LruCache
 import android.webkit.CookieManager
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.schooltoday.app.R
 import com.schooltoday.app.data.local.CookieJar
 import com.schooltoday.app.data.remote.ApiClient
+import com.schooltoday.app.data.remote.HttpClients
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Request
 import java.io.File
-import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 private object RemoteImageCache {
-    private val cache = LruCache<String, ImageBitmap>(48)
+    private const val MAX_DECODE_DIMENSION = 1600
+    private const val MAX_DISK_CACHE_BYTES = 50L * 1024L * 1024L // 50 МБ
 
-    fun get(url: String): ImageBitmap? = cache.get(url)
+    /** RAM-кеш обмежений за реальним обсягом у КБ (до 15% heap, макс. 24 МБ), а не кількістю картинок. */
+    private val maxCacheKb: Int = run {
+        val maxMemKb = (Runtime.getRuntime().maxMemory() / 1024L).toInt()
+        (maxMemKb / 7).coerceIn(4 * 1024, 24 * 1024)
+    }
+
+    private val cache = object : LruCache<String, ImageBitmap>(maxCacheKb) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            ((value.width.toLong() * value.height.toLong() * 4L) / 1024L).toInt().coerceAtLeast(1)
+    }
+
+    /** Дедуплікація одночасних завантажень однакового URL. */
+    private val inFlight = ConcurrentHashMap<String, CompletableDeferred<ImageBitmap?>>()
+
+    fun cacheKey(url: String): String =
+        if (url.length > 160 || url.startsWith("data:", ignoreCase = true)) sha256(url) else url
+
+    fun get(url: String): ImageBitmap? = cache.get(cacheKey(url))
 
     fun put(url: String, bitmap: ImageBitmap) {
-        cache.put(url, bitmap)
+        cache.put(cacheKey(url), bitmap)
+    }
+
+    suspend fun getOrLoad(context: Context, url: String, loader: suspend () -> ImageBitmap?): ImageBitmap? {
+        val key = cacheKey(url)
+        cache.get(key)?.let { return it }
+
+        val newDeferred = CompletableDeferred<ImageBitmap?>()
+        val existing = inFlight.putIfAbsent(key, newDeferred)
+        if (existing != null) {
+            return existing.await()
+        }
+
+        return try {
+            val loaded = loader()
+            if (loaded != null) {
+                cache.put(key, loaded)
+            }
+            newDeferred.complete(loaded)
+            loaded
+        } catch (error: Throwable) {
+            newDeferred.complete(null)
+            null
+        } finally {
+            inFlight.remove(key, newDeferred)
+        }
     }
 
     fun readDisk(context: Context, url: String): ImageBitmap? {
         val file = diskFile(context, url)
         if (!file.exists()) return null
+        file.setLastModified(System.currentTimeMillis())
         return runCatching {
-            BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+            decodeSampledFile(file.absolutePath, MAX_DECODE_DIMENSION)?.asImageBitmap()
         }.getOrNull()
     }
 
@@ -55,20 +112,67 @@ private object RemoteImageCache {
             val file = diskFile(context, url)
             file.parentFile?.mkdirs()
             file.writeBytes(bytes)
+            pruneDiskCacheIfNeeded(file.parentFile)
         }
     }
 
-    private fun diskFile(context: Context, url: String): File {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(url.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return File(File(context.cacheDir, "remote_images"), digest)
+    fun decodeSampledBytes(bytes: ByteArray, maxDim: Int = MAX_DECODE_DIMENSION): ImageBitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val sampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, maxDim)
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)?.asImageBitmap()
     }
+
+    private fun decodeSampledFile(path: String, maxDim: Int): android.graphics.Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        val sampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, maxDim)
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        return BitmapFactory.decodeFile(path, decodeOpts)
+    }
+
+    private fun computeInSampleSize(width: Int, height: Int, maxDim: Int): Int {
+        if (width <= 0 || height <= 0) return 1
+        var sample = 1
+        var w = width
+        var h = height
+        while (w > maxDim || h > maxDim) {
+            sample *= 2
+            w /= 2
+            h /= 2
+        }
+        return sample
+    }
+
+    private fun pruneDiskCacheIfNeeded(dir: File?) {
+        if (dir == null || !dir.isDirectory) return
+        val files = dir.listFiles() ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= MAX_DISK_CACHE_BYTES) return
+        val target = (MAX_DISK_CACHE_BYTES * 80L) / 100L
+        files.sortedBy { it.lastModified() }.forEach { file ->
+            if (total <= target) return
+            val len = file.length()
+            if (file.delete()) total -= len
+        }
+    }
+
+    private fun diskFile(context: Context, url: String): File =
+        File(File(context.cacheDir, "remote_images"), sha256(url))
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray())
+            .joinToString("") { "%02x".format(it) }
 }
 
 /**
  * Завантажує та кешує зображення з мережі або `data:image/...;base64,...`.
- * Для URL-ів `school-today.com` підставляє cookie поточної сесії.
+ *
+ * Використовує спільний [HttpClients.imageClient] (HTTP/2), downsampling для захисту
+ * від OOM, байтовий RAM-кеш, 50 МБ LRU-дисковий кеш, дедуплікацію запитів і
+ * плавний crossfade із плейсхолдером помилки й повтором по тапу.
  */
 @Composable
 fun RemoteImage(
@@ -78,42 +182,71 @@ fun RemoteImage(
     contentScale: ContentScale = ContentScale.Crop,
 ) {
     val context = LocalContext.current.applicationContext
+    var retryTick by remember(url) { mutableIntStateOf(0) }
     var bitmap by remember(url) { mutableStateOf(RemoteImageCache.get(url)) }
     var loading by remember(url) { mutableStateOf(bitmap == null) }
+    var failed by remember(url) { mutableStateOf(false) }
 
-    LaunchedEffect(url) {
+    LaunchedEffect(url, retryTick) {
         if (bitmap != null) {
             loading = false
+            failed = false
             return@LaunchedEffect
         }
         loading = true
-        val loaded = loadBitmap(context, url)
-        if (loaded != null) {
-            RemoteImageCache.put(url, loaded)
+        failed = false
+        val loaded = RemoteImageCache.getOrLoad(context, url) {
+            loadBitmap(context, url)
         }
         bitmap = loaded
         loading = false
+        failed = loaded == null
     }
 
     val current = bitmap
+    val imageAlpha by animateFloatAsState(
+        targetValue = if (current != null) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "remote_image_fade",
+    )
+
     when {
         current != null -> {
             Image(
                 bitmap = current,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
-                modifier = modifier,
+                modifier = modifier.alpha(imageAlpha),
             )
         }
+
         loading -> {
             Box(
                 modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
-        else -> Unit
+
+        failed -> {
+            Box(
+                modifier = modifier
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable { retryTick++ },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.BrokenImage,
+                    contentDescription = stringResource(R.string.action_retry),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
     }
 }
 
@@ -124,13 +257,13 @@ private suspend fun loadBitmap(context: Context, url: String): ImageBitmap? =
                 val base64Part = url.substringAfter("base64,", "")
                 if (base64Part.isBlank()) return@runCatching null
                 val bytes = Base64.decode(base64Part, Base64.DEFAULT)
-                return@runCatching BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                return@runCatching RemoteImageCache.decodeSampledBytes(bytes)
             }
 
             RemoteImageCache.readDisk(context, url)?.let { return@runCatching it }
 
             val bytes = fetchImageBytesWithRedirects(context, url) ?: return@runCatching null
-            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            val decoded = RemoteImageCache.decodeSampledBytes(bytes)
             if (decoded != null) {
                 RemoteImageCache.writeDisk(context, url, bytes)
             }
@@ -175,35 +308,33 @@ private fun fetchImageBytesWithRedirects(
     maxRedirects: Int = 5,
 ): ByteArray? {
     var currentUrl = startUrl
+    val cookieJar by lazy { CookieJar(context) }
     for (hop in 0..maxRedirects) {
-        val parsed = URL(currentUrl)
-        val connection = (parsed.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10_000
-            readTimeout = 15_000
-            instanceFollowRedirects = false
-            setRequestProperty("User-Agent", ApiClient.USER_AGENT)
-            setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
-            val host = parsed.host.orEmpty()
-            if (host.endsWith("school-today.com", ignoreCase = true)) {
-                CookieJar(context).header()?.let { setRequestProperty("Cookie", it) }
-            } else if (isGoogleImageHost(host)) {
-                buildGoogleCookieHeader(currentUrl)?.let { setRequestProperty("Cookie", it) }
-            }
+        val parsed = runCatching { URL(currentUrl) }.getOrNull() ?: return null
+        val host = parsed.host.orEmpty()
+        val requestBuilder = Request.Builder()
+            .url(currentUrl)
+            .header("User-Agent", ApiClient.USER_AGENT)
+            .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+
+        if (host.endsWith("school-today.com", ignoreCase = true)) {
+            cookieJar.header()?.let { requestBuilder.header("Cookie", it) }
+        } else if (isGoogleImageHost(host)) {
+            buildGoogleCookieHeader(currentUrl)?.let { requestBuilder.header("Cookie", it) }
         }
-        try {
-            val code = connection.responseCode
+
+        HttpClients.imageClient.newCall(requestBuilder.build()).execute().use { response ->
+            val code = response.code
             if (code in 300..399) {
-                val location = connection.getHeaderField("Location")?.trim().orEmpty()
+                val location = response.header("Location")?.trim().orEmpty()
                 if (location.isBlank()) return null
                 currentUrl = URL(parsed, location).toString()
-                continue
+                return@use
             }
             if (code !in 200..299) {
                 return null
             }
-            return connection.inputStream.use { it.readBytes() }
-        } finally {
-            connection.disconnect()
+            return response.body?.bytes()
         }
     }
     return null

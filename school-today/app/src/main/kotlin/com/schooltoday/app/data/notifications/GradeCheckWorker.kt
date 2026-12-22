@@ -48,7 +48,7 @@ class GradeCheckWorker(
         if (container.auth.session.value == null) return Result.success()
         if (!NetworkStatus(context).isOnline()) return retryOrFail()
 
-        val refreshed = runCatching { container.refreshMainSnapshot() }
+        val refreshed = runCatching { container.refreshGradesLightweight() }
             .getOrElse { return retryOrFail() }
         if (!refreshed) return retryOrFail()
 
