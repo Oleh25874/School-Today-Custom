@@ -24,6 +24,7 @@ enum class HomeworkFilter(@StringRes val labelRes: Int) {
 data class HomeworkUiState(
     val items: List<HomeworkItem> = emptyList(),
     val filter: HomeworkFilter = HomeworkFilter.All,
+    val searchQuery: String = "",
     val isLoading: Boolean = true,
     val error: DataError? = null,
 ) {
@@ -45,6 +46,13 @@ data class HomeworkUiState(
                 HomeworkFilter.Active -> !it.isCompleted
                 HomeworkFilter.Done -> it.isCompleted
             }
+        }
+        .filter { item ->
+            val q = searchQuery.trim()
+            q.isEmpty() ||
+                item.subject.contains(q, ignoreCase = true) ||
+                item.task.contains(q, ignoreCase = true) ||
+                item.teacher.contains(q, ignoreCase = true)
         }
 
     val totalCount: Int = activeWindow.size
@@ -81,6 +89,10 @@ class HomeworkViewModel(container: AppContainer) : SessionAwareViewModel(contain
 
     fun selectFilter(filter: HomeworkFilter) {
         _state.update { it.copy(filter = filter) }
+    }
+
+    fun updateSearch(query: String) {
+        _state.update { it.copy(searchQuery = query) }
     }
 
     /**

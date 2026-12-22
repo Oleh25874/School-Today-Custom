@@ -1,11 +1,13 @@
 package com.schooltoday.app.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,7 +18,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,7 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,50 +90,84 @@ fun DiaryScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        DetailTopBar(
-            title = stringResource(R.string.study_diary),
-            onBack = onBack,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DetailTopBar(
+                title = stringResource(R.string.study_diary),
+                onBack = onBack,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = viewModel::load) {
+                Icon(
+                    imageVector = Icons.Outlined.Refresh,
+                    contentDescription = stringResource(R.string.action_retry),
+                )
+            }
+        }
+
+        var dragAccum by remember { mutableStateOf(0f) }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .pointerInput(state.selectedDate) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragAccum = 0f },
+                        onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
+                        onDragEnd = {
+                            if (dragAccum > 110f) {
+                                viewModel.selectDay(-1)
+                            } else if (dragAccum < -110f) {
+                                viewModel.selectDay(1)
+                            }
+                            dragAccum = 0f
+                        },
+                    )
+                }
                 .padding(
                     start = Spacing.screenHorizontal,
                     end = Spacing.screenHorizontal,
-                    top = Spacing.sm,
+                    top = AppSpacing.xs,
                     bottom = Spacing.screenBottom,
                 ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
         ) {
-            ScreenHeader(
-                title = stringResource(R.string.tab_study),
-                subtitle = state.dateHeader,
-            )
-
-            // Навігація `<` / `>` по дням
+            // Навігація по днях із повноцінними 48dp IconButton і кнопкою «Сьогодні»
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "‹",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.clickable { viewModel.selectDay(-1) },
-                )
-                Text(
-                    text = dateLabel,
-                    style = MaterialTheme.typography.bodyLarge,
+                IconButton(onClick = { viewModel.selectDay(-1) }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                        contentDescription = stringResource(R.string.diary_prev_day),
+                    )
+                }
+                Column(
                     modifier = Modifier
-                        .clickable { viewModel.today() }
-                        .padding(vertical = 4.dp),
-                )
-                Text(
-                    text = "›",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.clickable { viewModel.selectDay(1) },
-                )
+                        .weight(1f)
+                        .clickable { viewModel.today() },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = dateLabel,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = state.dateHeader,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = { viewModel.selectDay(1) }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = stringResource(R.string.diary_next_day),
+                    )
+                }
             }
 
             when {
@@ -306,6 +349,8 @@ private fun DiaryLessonCard(lesson: Lesson) {
             // Домашнє завдання. `homeworkDue` — це завдання попереднього уроку
             // цього предмета (здати сьогодні), `homework` — те, що задали сьогодні.
             lesson.homeworkDue?.takeIf { it.isNotBlank() }?.let { due ->
+                var expandedDue by remember(lesson.id) { mutableStateOf(false) }
+                val clipboard = LocalClipboardManager.current
                 val isDark = LocalIsDarkTheme.current
                 AppCard(
                     useNestedSurface = true,
@@ -314,17 +359,33 @@ private fun DiaryLessonCard(lesson: Lesson) {
                     ),
                     radius = spec.controlRadius,
                     contentPadding = PaddingValues(AppSpacing.sm),
+                    onClick = { expandedDue = !expandedDue },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = Spacing.xs),
                 ) {
-                    Text(
-                        text = stringResource(R.string.homework_due_today, due),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LocalSuccessColor.current,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.homework_due_today, due),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LocalSuccessColor.current,
+                            maxLines = if (expandedDue) Int.MAX_VALUE else 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.ContentCopy,
+                            contentDescription = stringResource(R.string.homework_copy_action),
+                            tint = LocalSuccessColor.current.copy(alpha = 0.75f),
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clickable { clipboard.setText(AnnotatedString(due)) },
+                        )
+                    }
                 }
             }
             lesson.homework?.takeIf { it.isNotBlank() }?.let { assigned ->

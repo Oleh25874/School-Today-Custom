@@ -1,9 +1,16 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.8.0`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.9.0`**.
 
-Реалізовано в релізі `v2.8.0` (Фаза 2 — продуктивність рівня флагмана: мережа, зображення, кеш, Compose):
+Реалізовано в релізі `v2.9.0` (Фаза 3 — живий дашборд, Щоденник 2.0, Домашні 2.0, графік оцінок та «Розклад Насті» 2.0):
+- **Живий `HomeScreen` (`HomeScreen.kt`, `ProfileViewModel.kt`, `SchoolTodayApp.kt`):** Hero-картка «Зараз / Далі» з живим таймером і прогресом поточного уроку (або перерви / кількості уроків на завтра), смужка швидких метрик (активні ДЗ, середній бал), відновлено точки входу до «Домашні завдання» (`Routes.Homework`) та «Відвідуваність» (`Routes.Attendance`), прибрано фіксовану `height(120.dp)` у `HomeTile`.
+- **Щоденник 2.0 (`DiaryScreen.kt`):** свайп вліво/вправо для перемикання днів, `48.dp` `IconButton` навігації + кнопка оновлення, прибрано дубль заголовка «Навчання», розгортання `homeworkDue` по тапу та кнопка копіювання ДЗ.
+- **Домашні завдання 2.0 (`HomeworkScreen.kt`, `HomeworkViewModel.kt`):** рядок пошуку, кольорові бейджі дедлайну (`Прострочено / На сьогодні / На завтра / До дати`), кнопка копіювання тексту завдання та тактильний відгук (Haptic Feedback) на чекбокси.
+- **Успішність 2.0 (`SubjectGradesScreen.kt`):** нативний Compose `Canvas` графік динаміки оцінок по предмету (`GradeTrendChartCard`) і розширений «what-if» симулятор до 10 гіпотетичних оцінок.
+- **«Розклад Насті» 2.0 (`StudyScheduleScreen.kt`, `StudyScheduleViewModel.kt`):** українське форматування діапазону тижня замість ISO, кнопка «Сьогодні», кнопка оновлення та `IconButton` перемикання тижнів.
+
+Попередній реліз `v2.8.0`:
 - **OkHttp HTTP/2 пул з'єднань (`HttpClients.kt`, `ApiClient.kt`, `libs.versions.toml`, `app/build.gradle.kts`):** міграція з `HttpURLConnection` на спільний `OkHttpClient` (HTTP/2 мультиплексування, connection pool, gzip, exponential backoff retry для тимчасових мережевих збоїв/5xx).
 - **Дедуплікація та легкий фоновий чек (`RemoteSchoolRepository.kt`, `SnapshotSchoolRepository.kt`, `AppContainer.kt`, `GradeCheckWorker.kt`, `DaybookCache.kt`):** in-flight коалесинг одночасних `daybook(pupilId, date)` запитів; винесено `warmupSecondaryCache()` за межі `syncMutex`; додано `syncGradesOnly()` / `refreshGradesLightweight()` для `GradeCheckWorker` (2 запити замість 35+); `DaybookCache` переведено на RAM-кеш із атомарним `Files.move`.
 - **Безпечний `RemoteImage` (`RemoteImage.kt`):** переведено на спільний `OkHttpClient`, байтовий `LruCache` (до 15% heap, макс. 24 МБ), downsampling через `inSampleSize` (макс. 1600px), 50 МБ LRU дисковий кеш, дедуплікацію запитів, crossfade-анімацію та error-плейсхолдер із повтором по тапу.

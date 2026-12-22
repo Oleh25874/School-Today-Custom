@@ -8,11 +8,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,13 +33,25 @@ import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.DetailTopBar
 import com.schooltoday.app.ui.components.LoadErrorCard
 import com.schooltoday.app.ui.components.LoadingState
+import com.schooltoday.app.ui.theme.AppSpacing
 import com.schooltoday.app.ui.theme.Spacing
 import com.schooltoday.app.ui.viewmodel.StudyScheduleViewModel
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val ScheduleUkLocale = Locale.forLanguageTag("uk")
+private val ScheduleDayMonthFmt = DateTimeFormatter.ofPattern("d MMM", ScheduleUkLocale)
+
+private fun formatWeekRange(start: LocalDate, end: LocalDate): String =
+    if (start.month == end.month) {
+        "${start.dayOfMonth} – ${end.format(ScheduleDayMonthFmt)}"
+    } else {
+        "${start.format(ScheduleDayMonthFmt)} – ${end.format(ScheduleDayMonthFmt)}"
+    }
 
 /**
- * «Розклад Насті» з розділу «Навчання»: той самий тижневий розклад, що й у
- * вкладці «Календар», але без подій календаря — лише уроки з акаунта.
- * Якщо сесії немає, екран пропонує увійти й перезавантажується сам.
+ * «Розклад Насті»: ізольований тижневий розклад другого акаунта.
  */
 @Composable
 fun StudyScheduleScreen(
@@ -47,33 +66,58 @@ fun StudyScheduleScreen(
     val scheduleConfig by app.container.secondScheduleStore.config.collectAsStateWithLifecycle()
 
     Column(modifier = modifier.fillMaxSize()) {
-        DetailTopBar(
-            title = scheduleConfig.title,
-            onBack = onBack,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DetailTopBar(
+                title = scheduleConfig.title,
+                onBack = onBack,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = viewModel::today) {
+                Text(stringResource(R.string.today))
+            }
+            IconButton(onClick = viewModel::load) {
+                Icon(
+                    imageVector = Icons.Outlined.Refresh,
+                    contentDescription = stringResource(R.string.schedule_refresh),
+                )
+            }
+        }
 
         Column(
             modifier = Modifier.padding(
                 start = Spacing.screenHorizontal,
                 end = Spacing.screenHorizontal,
-                top = Spacing.sm,
+                top = AppSpacing.xs,
             ),
         ) {
             if (state.days.isNotEmpty()) {
+                val rangeLabel = remember(state.days) {
+                    formatWeekRange(state.days.first().date, state.days.last().date)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = { viewModel.navigateWeek(-1) }) {
-                        Text(text = "‹")
+                    IconButton(onClick = { viewModel.navigateWeek(-1) }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                            contentDescription = stringResource(R.string.schedule_prev_week),
+                        )
                     }
                     Text(
-                        text = state.days.first().date.toString(),
-                        style = MaterialTheme.typography.bodyLarge,
+                        text = rangeLabel,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    TextButton(onClick = { viewModel.navigateWeek(1) }) {
-                        Text(text = "›")
+                    IconButton(onClick = { viewModel.navigateWeek(1) }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = stringResource(R.string.schedule_next_week),
+                        )
                     }
                 }
                 WeekStrip(
@@ -84,7 +128,7 @@ fun StudyScheduleScreen(
             }
         }
 
-        Spacer(Modifier.height(Spacing.lg))
+        Spacer(Modifier.height(AppSpacing.md))
 
         when {
             state.isInitialLoading -> LoadingState()
@@ -111,7 +155,6 @@ fun StudyScheduleScreen(
 
             else -> CalendarContent(
                 day = state.days[state.selectedIndex.coerceIn(0, state.days.lastIndex)],
-                // Календарні події тут навмисно не показуємо: екран бере лише розклад.
                 events = emptyList(),
             )
         }

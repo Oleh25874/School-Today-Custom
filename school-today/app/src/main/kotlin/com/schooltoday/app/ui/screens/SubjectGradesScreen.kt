@@ -1,6 +1,7 @@
 package com.schooltoday.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -44,6 +45,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -171,6 +177,12 @@ fun SubjectGradesScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
+                if (numericMarks.size >= 2) {
+                    item(key = "grades-trend-chart", contentType = "grades-trend-chart") {
+                        GradeTrendChartCard(marks = state.selectedSubjectMarks)
+                    }
+                }
+
                 if (state.selectedSubjectMarkTypes.isNotEmpty()) {
                     item(key = "grades-filter", contentType = "grades-filter") {
                         MarkTypeFilter(
@@ -316,9 +328,9 @@ private fun GradeSimulatorSheet(
                 (12 downTo 1).forEach { mark ->
                     FilterChip(
                         selected = false,
-                        enabled = addedMarks.size < 3,
+                        enabled = addedMarks.size < 10,
                         onClick = {
-                            if (addedMarks.size < 3) {
+                            if (addedMarks.size < 10) {
                                 addedMarks = addedMarks + mark
                             }
                         },
@@ -328,12 +340,11 @@ private fun GradeSimulatorSheet(
             }
 
             if (addedMarks.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                    ) {
                         addedMarks.forEachIndexed { idx, mark ->
                             InputChip(
                                 selected = true,
@@ -492,4 +503,106 @@ private fun GradeCard(mark: MarkEntry) {
         }
     }
 
+}
+
+/** Графік динаміки числових оцінок предмета за 12-бальною шкалою. */
+@Composable
+private fun GradeTrendChartCard(
+    marks: List<MarkEntry>,
+    modifier: Modifier = Modifier,
+) {
+    val points = remember(marks) {
+        marks.mapNotNull { entry ->
+            val num = entry.value.trim().toIntOrNull()?.coerceIn(1, 12) ?: return@mapNotNull null
+            (entry.date ?: java.time.LocalDate.MIN) to num
+        }.sortedBy { it.first }.takeLast(14).map { it.second }
+    }
+    if (points.size < 2) return
+
+    val lineColor = MaterialTheme.colorScheme.primary
+    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+    val fillTop = lineColor.copy(alpha = 0.24f)
+    val fillBottom = lineColor.copy(alpha = 0.0f)
+
+    AppCard(
+        contentPadding = PaddingValues(AppSpacing.lg),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.grades_trend_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.grades_trend_subtitle, points.size),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp),
+            ) {
+                val padX = 12.dp.toPx()
+                val padY = 10.dp.toPx()
+                val chartW = (size.width - padX * 2).coerceAtLeast(1f)
+                val chartH = (size.height - padY * 2).coerceAtLeast(1f)
+
+                // Горизонтальні лінії-орієнтири (4, 7, 10, 12)
+                listOf(4, 7, 10, 12).forEach { ref ->
+                    val y = padY + chartH * (1f - (ref - 1f) / 11f)
+                    drawLine(
+                        color = gridColor,
+                        start = Offset(padX, y),
+                        end = Offset(size.width - padX, y),
+                        strokeWidth = 1.dp.toPx(),
+                    )
+                }
+
+                val stepX = chartW / (points.size - 1).coerceAtLeast(1)
+                val coords = points.mapIndexed { idx, value ->
+                    val x = padX + stepX * idx
+                    val y = padY + chartH * (1f - (value - 1f) / 11f)
+                    Offset(x, y)
+                }
+
+                val fillPath = Path().apply {
+                    moveTo(coords.first().x, size.height - padY)
+                    coords.forEach { lineTo(it.x, it.y) }
+                    lineTo(coords.last().x, size.height - padY)
+                    close()
+                }
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(fillTop, fillBottom),
+                        startY = padY,
+                        endY = size.height - padY,
+                    ),
+                )
+
+                val linePath = Path().apply {
+                    moveTo(coords.first().x, coords.first().y)
+                    coords.drop(1).forEach { lineTo(it.x, it.y) }
+                }
+                drawPath(
+                    path = linePath,
+                    color = lineColor,
+                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
+                )
+
+                coords.forEach { pt ->
+                    drawCircle(color = lineColor, radius = 4.dp.toPx(), center = pt)
+                }
+            }
+        }
+    }
 }

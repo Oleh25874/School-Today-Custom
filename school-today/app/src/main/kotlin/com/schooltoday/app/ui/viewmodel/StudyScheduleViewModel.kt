@@ -85,6 +85,12 @@ class StudyScheduleViewModel(container: AppContainer) : NastyaSessionAwareViewMo
         loadWeek(_state.value.weekStart.plus(offsetWeeks, ChronoUnit.WEEKS))
     }
 
+    fun today() {
+        val currentMonday = LocalDate.now()
+            .with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        loadWeek(currentMonday)
+    }
+
     fun selectDay(index: Int) {
         _state.value = _state.value.copy(selectedIndex = index)
     }

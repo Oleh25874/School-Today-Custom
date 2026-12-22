@@ -19,11 +19,27 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
+import com.schooltoday.app.ui.theme.LocalAppDesignSpec
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -118,6 +134,28 @@ fun HomeworkScreen(
                 }
 
                 item {
+                    val spec = LocalAppDesignSpec.current
+                    OutlinedTextField(
+                        value = state.searchQuery,
+                        onValueChange = viewModel::updateSearch,
+                        placeholder = { Text(stringResource(R.string.homework_search_placeholder)) },
+                        leadingIcon = {
+                            Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
+                        },
+                        trailingIcon = {
+                            if (state.searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.updateSearch("") }) {
+                                    Icon(imageVector = Icons.Outlined.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(spec.controlRadius),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                item {
                     Row(
                         modifier = Modifier.padding(vertical = Spacing.xs),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -186,6 +224,21 @@ private fun HomeworkCard(
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
+    val clipboard = LocalClipboardManager.current
+    val today = LocalDate.now()
+    val dateFmt = remember { DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("uk")) }
+    val (dueLabel, dueTone) = when {
+        homework.dueDate.isBefore(today) && !homework.isCompleted ->
+            stringResource(R.string.homework_due_overdue, homework.dueDate.format(dateFmt)) to ChipTone.Danger
+        homework.dueDate == today ->
+            stringResource(R.string.homework_due_today_badge) to ChipTone.Warning
+        homework.dueDate == today.plusDays(1) ->
+            stringResource(R.string.homework_due_tomorrow_badge) to ChipTone.Info
+        else ->
+            stringResource(R.string.homework_due_date_badge, homework.dueDate.format(dateFmt)) to ChipTone.Neutral
+    }
+
     val containerColor by animateColorAsState(
         targetValue = if (homework.isCompleted) {
             MaterialTheme.colorScheme.surfaceContainer
@@ -199,7 +252,7 @@ private fun HomeworkCard(
         containerColor = containerColor,
         contentPadding = PaddingValues(
             start = AppSpacing.xs,
-            end = AppSpacing.lg,
+            end = AppSpacing.md,
             top = AppSpacing.sm,
             bottom = AppSpacing.sm,
         ),
@@ -210,31 +263,35 @@ private fun HomeworkCard(
         ) {
             Checkbox(
                 checked = homework.isCompleted,
-                onCheckedChange = onToggle,
+                onCheckedChange = { checked ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggle(checked)
+                },
             )
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .padding(top = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
                 ) {
                     Text(
                         text = homework.subject,
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    AnimatedVisibility(
-                        visible = homework.isCompleted,
-                        enter = fadeIn(tween(200)) + scaleIn(tween(200), initialScale = 0.8f),
-                        exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.8f),
-                    ) {
+                    if (homework.isCompleted) {
                         StatusChip(
                             text = stringResource(R.string.homework_completed),
                             tone = ChipTone.Success,
+                        )
+                    } else {
+                        StatusChip(
+                            text = dueLabel,
+                            tone = dueTone,
                         )
                     }
                 }
@@ -248,11 +305,27 @@ private fun HomeworkCard(
                         null
                     },
                 )
-                Text(
-                    text = homework.teacher,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = homework.teacher,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = { clipboard.setText(AnnotatedString("${homework.subject}: ${homework.task}")) },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ContentCopy,
+                            contentDescription = stringResource(R.string.homework_copy_action),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }
