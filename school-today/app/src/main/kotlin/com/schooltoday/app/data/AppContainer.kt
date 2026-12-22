@@ -29,6 +29,7 @@ import com.schooltoday.app.data.repository.SnapshotSchoolRepository
 import com.schooltoday.app.data.settings.ClassroomSettingsStore
 import com.schooltoday.app.data.settings.DesignSettingsStore
 import com.schooltoday.app.data.settings.SecondScheduleStore
+import com.schooltoday.app.widget.TodayScheduleWidgetProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -273,7 +274,10 @@ class AppContainer(context: Context) {
                 startupGate.complete(Unit)
             }
             if (auth.session.value != null) {
-                launch { cachedRemote.sync() }
+                launch {
+                    cachedRemote.sync()
+                    runCatching { TodayScheduleWidgetProvider.refreshAll(appContext) }
+                }
             }
             if (secondScheduleStore.config.value.enabled && nastyaAuth.session.value != null) {
                 launch { cachedNastyaRemote.sync() }

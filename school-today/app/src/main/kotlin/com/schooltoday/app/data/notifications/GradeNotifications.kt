@@ -31,6 +31,9 @@ object GradeNotifications {
     const val EXTRA_SUBJECT_ID = "com.schooltoday.app.extra.SUBJECT_ID"
     const val DESTINATION_SUBJECT_GRADES = "subject-grades"
     const val DESTINATION_DIARY = "diary"
+    const val DESTINATION_HOMEWORK = "homework"
+    const val DESTINATION_PROGRESS = "progress"
+    const val DESTINATION_OUTAGES = "outages"
 
     private const val TEST_NOTIFICATION_ID = 9900
 
@@ -76,6 +79,23 @@ object GradeNotifications {
             title = title,
             text = text,
             destination = DESTINATION_DIARY,
+            subjectId = 0,
+            notificationId = notificationId,
+        )
+    }
+
+    /** Вечірнє нагадування про невиконані ДЗ; тап відкриває «Домашні завдання». */
+    fun postHomeworkReminder(
+        context: Context,
+        title: String,
+        text: String,
+        notificationId: Int,
+    ) {
+        postNotification(
+            context = context,
+            title = title,
+            text = text,
+            destination = DESTINATION_HOMEWORK,
             subjectId = 0,
             notificationId = notificationId,
         )

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_diary"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_diary_short"
+        android:shortcutLongLabel="@string/shortcut_diary_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.schooltoday.app"
+            android:targetClass="com.schooltoday.app.MainActivity">
+            <extra
+                android:name="com.schooltoday.app.extra.DESTINATION"
+                android:value="diary" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_homework"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_homework_short"
+        android:shortcutLongLabel="@string/shortcut_homework_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.schooltoday.app"
+            android:targetClass="com.schooltoday.app.MainActivity">
+            <extra
+                android:name="com.schooltoday.app.extra.DESTINATION"
+                android:value="homework" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_progress"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_progress_short"
+        android:shortcutLongLabel="@string/shortcut_progress_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.schooltoday.app"
+            android:targetClass="com.schooltoday.app.MainActivity">
+            <extra
+                android:name="com.schooltoday.app.extra.DESTINATION"
+                android:value="progress" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_outages"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_outages_short"
+        android:shortcutLongLabel="@string/shortcut_outages_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.schooltoday.app"
+            android:targetClass="com.schooltoday.app.MainActivity">
+            <extra
+                android:name="com.schooltoday.app.extra.DESTINATION"
+                android:value="outages" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -41,11 +41,13 @@ object GradeNotificationScheduler {
         val minutes = intervalMinutes.coerceAtLeast(15L)
         enqueuePeriodicWork(context, minutes, ExistingPeriodicWorkPolicy.UPDATE)
         scheduleNextAlarm(context, minutes)
+        HomeworkReminderWorker.schedule(context)
     }
 
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK_NAME)
         cancelAlarm(context)
+        HomeworkReminderWorker.cancel(context)
     }
 
     /** Одноразова перевірка «зараз» — не змінює розклад періодичної роботи. */
@@ -67,6 +69,7 @@ object GradeNotificationScheduler {
         if (!isAlarmScheduled(context)) {
             scheduleNextAlarm(context, minutes)
         }
+        HomeworkReminderWorker.schedule(context)
     }
 
     /** Викликається після перезавантаження пристрою або оновлення APK. */
@@ -74,6 +77,7 @@ object GradeNotificationScheduler {
         val minutes = intervalMinutes.coerceAtLeast(15L)
         enqueuePeriodicWork(context, minutes, ExistingPeriodicWorkPolicy.KEEP)
         scheduleNextAlarm(context, minutes)
+        HomeworkReminderWorker.schedule(context)
     }
 
     /** Викликається, коли спрацював [GradeCheckAlarmReceiver]. */

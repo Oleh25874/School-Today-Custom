@@ -493,4 +493,20 @@
     <string name="schedule_prev_week">Попередній тиждень</string>
     <string name="schedule_next_week">Наступний тиждень</string>
     <string name="schedule_refresh">Оновити розклад</string>
+    <string name="shortcut_diary_short">Щоденник</string>
+    <string name="shortcut_diary_long">Відкрити щоденник</string>
+    <string name="shortcut_homework_short">Домашні</string>
+    <string name="shortcut_homework_long">Домашні завдання</string>
+    <string name="shortcut_progress_short">Оцінки</string>
+    <string name="shortcut_progress_long">Успішність і оцінки</string>
+    <string name="shortcut_outages_short">Світло</string>
+    <string name="shortcut_outages_long">Графік відключень світла</string>
+    <string name="widget_today_title">Уроки сьогодні</string>
+    <string name="widget_tomorrow_title">Уроки завтра</string>
+    <string name="widget_today_desc">Розклад уроків на сьогодні прямо на робочому столі</string>
+    <string name="widget_today_empty">На сьогодні уроків немає</string>
+    <string name="widget_sign_in_prompt">Увійдіть у School Today, щоб бачити розклад</string>
+    <string name="widget_more_lessons">Ще +%1$d у щоденнику →</string>
+    <string name="widget_open_diary">Відкрити щоденник →</string>
+    <string name="homework_reminder_title">На завтра залишилось %1$d ДЗ</string>
 </resources>

@@ -53,6 +53,12 @@ class MainActivity : ComponentActivity() {
 
             GradeNotifications.DESTINATION_DIARY -> Routes.Diary
 
+            GradeNotifications.DESTINATION_HOMEWORK -> Routes.Homework
+
+            GradeNotifications.DESTINATION_PROGRESS -> Routes.Progress
+
+            GradeNotifications.DESTINATION_OUTAGES -> Routes.Outages
+
             else -> null
         }
     }

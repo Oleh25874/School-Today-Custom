@@ -1,9 +1,14 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.9.0`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.0.0`**.
 
-Реалізовано в релізі `v2.9.0` (Фаза 3 — живий дашборд, Щоденник 2.0, Домашні 2.0, графік оцінок та «Розклад Насті» 2.0):
+Реалізовано в релізі `v3.0.0` (Фаза 4 — Android-екосистема: віджет, App Shortcuts, вечірні нагадування про ДЗ):
+- **Віджет робочого столу (`TodayScheduleWidgetProvider.kt`, `widget_today_schedule.xml`, `today_schedule_widget_info.xml`, `widget_bg.xml`):** нативний AppWidget «Уроки сьогодні» (читає `DaybookCache` без мережевих блокувань, показує уроки сьогодні/завтра, відкриває Щоденник по тапу, автооновлюється після синхронізації).
+- **App Shortcuts (`res/xml/shortcuts.xml`, `MainActivity.kt`, `AndroidManifest.xml`):** 4 швидкі ярлики на іконці застосунку — «Щоденник», «Домашні», «Оцінки», «Світло».
+- **Вечірнє нагадування про ДЗ (`HomeworkReminderWorker.kt`, `GradeNotifications.kt`, `GradeNotificationScheduler.kt`):** щоденна перевірка о 19:00 на невиконані ДЗ на завтра з переходом на `Routes.Homework`.
+
+Попередній реліз `v2.9.0`:
 - **Живий `HomeScreen` (`HomeScreen.kt`, `ProfileViewModel.kt`, `SchoolTodayApp.kt`):** Hero-картка «Зараз / Далі» з живим таймером і прогресом поточного уроку (або перерви / кількості уроків на завтра), смужка швидких метрик (активні ДЗ, середній бал), відновлено точки входу до «Домашні завдання» (`Routes.Homework`) та «Відвідуваність» (`Routes.Attendance`), прибрано фіксовану `height(120.dp)` у `HomeTile`.
 - **Щоденник 2.0 (`DiaryScreen.kt`):** свайп вліво/вправо для перемикання днів, `48.dp` `IconButton` навігації + кнопка оновлення, прибрано дубль заголовка «Навчання», розгортання `homeworkDue` по тапу та кнопка копіювання ДЗ.
 - **Домашні завдання 2.0 (`HomeworkScreen.kt`, `HomeworkViewModel.kt`):** рядок пошуку, кольорові бейджі дедлайну (`Прострочено / На сьогодні / На завтра / До дати`), кнопка копіювання тексту завдання та тактильний відгук (Haptic Feedback) на чекбокси.
