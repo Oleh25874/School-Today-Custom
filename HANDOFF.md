@@ -1,9 +1,12 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.4.0`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.4.1`**.
 
-Реалізовано в релізі `v3.4.0`:
+Реалізовано в релізі `v3.4.1`:
+- **Виправлення зниклих вкладень в оголошеннях Потоку Classroom (`HiddenClassroomScraper.kt`):** у `COURSE_STREAM_EXTRACTOR_JS` додано підтримку вкладень Word/Drive/PDF у мобільному SPA Google Classroom (`[data-drive-id]`, `[data-resource-id]`, `[data-url]`, `[jsdata]`, `[aria-label*="Вкладен|Word|PDF"]`, `/g/tg/`), які не обгорнуті у стандартний тег `<a href>`.
+
+Попередній реліз `v3.4.0`:
 - **Нативний переглядач PDF та офлайн-кеш файлів Classroom (`ClassroomPdfViewerScreen.kt`, `ClassroomFileCache.kt`, `ClassroomUrlUtils.kt`, `Routes.kt`, `SchoolTodayApp.kt`, `file_paths.xml`, `ClassroomPdfUrlTest.kt`):** презентації Google Slides, документи Google Docs/Sheets, файли Google Drive та прямі PDF автоматично завантажуються з Google cookies у локальний офлайн-кеш (`filesDir/classroom_files/`, до 150 МБ LRU) і відкриваються миттєво через нативний Android `PdfRenderer` із pinch/double-tap zoom, лічильником сторінок, шерингом через `FileProvider` та безшовним фолбеком у `ClassroomWebViewScreen` для не-PDF файлів.
 
 Попередній реліз `v3.3.0`:

@@ -553,7 +553,7 @@ private const val COURSE_STREAM_EXTRACTOR_JS = """
         var ah = aTag.href || '';
         if (!ah || seenAtt[ah] || ah.indexOf('http') !== 0) continue;
         if (ah === assignmentUrl) continue;
-        if (ah.indexOf('classroom.google.com') !== -1 && ah.indexOf('/drive') === -1) continue;
+        if (ah.indexOf('classroom.google.com') !== -1 && ah.indexOf('/drive') === -1 && ah.indexOf('/g/tg/') === -1) continue;
         var skip = false;
         for (var b = 0; b < blockedHosts.length; b++) {
           if (ah.indexOf(blockedHosts[b]) !== -1) { skip = true; break; }
@@ -576,6 +576,47 @@ private const val COURSE_STREAM_EXTRACTOR_JS = """
             imageUrls.push(thumbSrc);
           }
         }
+      }
+
+      // Додатковий прохід для мобільного SPA Google Classroom, де вкладення Drive/Word/PDF
+      // часто рендеряться як [data-drive-id] / [role="button"] / [jsdata] без тега <a href>.
+      var extraAttNodes = post.querySelectorAll('[data-drive-id], [data-resource-id], [data-url], [data-target-url], [aria-label*="Вкладен"], [aria-label*="Attachment"], [aria-label*="Word"], [aria-label*="PDF"], [aria-label*="Документ"], [aria-label*="Презентац"], [role="link"]');
+      for (var ea = 0; ea < extraAttNodes.length; ea++) {
+        var el = extraAttNodes[ea];
+        if (el.tagName && el.tagName.toLowerCase() === 'a' && el.href) continue;
+        var driveId = el.getAttribute('data-drive-id') || el.getAttribute('data-resource-id') || '';
+        var resolvedUrl = el.getAttribute('data-url') || el.getAttribute('data-target-url') || '';
+        if (!resolvedUrl && driveId) {
+          resolvedUrl = 'https://drive.google.com/file/d/' + driveId + '/view';
+        }
+        if (!resolvedUrl) {
+          var jsd = el.getAttribute('jsdata') || (el.parentElement ? (el.parentElement.getAttribute('jsdata') || '') : '');
+          var urlInJsd = jsd.match(/https?:\/\/(?:drive|docs)\.google\.com\/[^\s"'\]\)]+/i);
+          if (urlInJsd && urlInJsd[0]) {
+            resolvedUrl = urlInJsd[0];
+          } else {
+            var idInJsd = jsd.match(/\b(1[A-Za-z0-9_-]{24,44})\b/);
+            if (idInJsd && idInJsd[1]) {
+              resolvedUrl = 'https://drive.google.com/file/d/' + idInJsd[1] + '/view';
+            }
+          }
+        }
+        if (!resolvedUrl) {
+          var nestedA = el.querySelector('a[href]');
+          if (nestedA && nestedA.href && nestedA.href.indexOf('http') === 0) {
+            resolvedUrl = nestedA.href;
+          }
+        }
+        if (!resolvedUrl || resolvedUrl.indexOf('http') !== 0 || seenAtt[resolvedUrl] || resolvedUrl === assignmentUrl) continue;
+        if (resolvedUrl.indexOf('classroom.google.com') !== -1 && resolvedUrl.indexOf('/drive') === -1 && resolvedUrl.indexOf('/g/tg/') === -1) continue;
+        seenAtt[resolvedUrl] = true;
+        var extraImg = el.querySelector('img[src], img[srcset], img[data-src]');
+        var extraThumb = pickBestImgUrl(extraImg);
+        var extraTitle = (el.getAttribute('aria-label') || el.getAttribute('title') || el.innerText || '').trim().split('\n')[0].trim();
+        if (extraTitle) attTitles[extraTitle] = true;
+        var extraInner = (el.innerText || '').trim().split('\n')[0].trim();
+        if (extraInner) attTitles[extraInner] = true;
+        atts.push({ title: extraTitle, url: resolvedUrl, thumbnailUrl: extraThumb });
       }
 
       var imgs = post.querySelectorAll('img[src], img[srcset], img[data-src]');
