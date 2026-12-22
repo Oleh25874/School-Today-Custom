@@ -121,27 +121,29 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
             ) {
+                // Рядок 1: Новини, Розклад
+                HomeTileRow(
+                    leftTile = HomeTileData(
+                        icon = Icons.Outlined.School,
+                        title = stringResource(R.string.home_tab_news),
+                        subtitle = stringResource(R.string.home_news_subtitle),
+                        onClick = onOpenNews,
+                    ),
+                    rightTile = HomeTileData(
+                        icon = Icons.Outlined.CalendarMonth,
+                        title = stringResource(R.string.home_quick_schedule),
+                        subtitle = stringResource(R.string.home_quick_schedule_sub),
+                        onClick = onOpenSchedule,
+                    ),
+                )
+
+                // Рядок 2: Щоденник, Оцінки
                 HomeTileRow(
                     leftTile = HomeTileData(
                         icon = Icons.AutoMirrored.Outlined.MenuBook,
                         title = stringResource(R.string.home_quick_diary),
                         subtitle = stringResource(R.string.home_quick_diary_sub),
                         onClick = onOpenDiary,
-                    ),
-                    rightTile = HomeTileData(
-                        icon = Icons.AutoMirrored.Outlined.Assignment,
-                        title = stringResource(R.string.home_quick_homework),
-                        subtitle = stringResource(R.string.home_quick_homework_sub),
-                        onClick = onOpenHomework,
-                    ),
-                )
-
-                HomeTileRow(
-                    leftTile = HomeTileData(
-                        icon = Icons.Outlined.CalendarMonth,
-                        title = stringResource(R.string.home_quick_schedule),
-                        subtitle = stringResource(R.string.home_quick_schedule_sub),
-                        onClick = onOpenSchedule,
                     ),
                     rightTile = HomeTileData(
                         icon = Icons.Outlined.Insights,
@@ -151,6 +153,7 @@ fun HomeScreen(
                     ),
                 )
 
+                // Рядок 3: Відключення світла, Табелі й свідоцтва
                 HomeTileRow(
                     leftTile = HomeTileData(
                         icon = Icons.Outlined.Bolt,
@@ -159,28 +162,14 @@ fun HomeScreen(
                         onClick = onOpenOutages,
                     ),
                     rightTile = HomeTileData(
-                        icon = Icons.Outlined.EventAvailable,
-                        title = stringResource(R.string.home_quick_attendance),
-                        subtitle = stringResource(R.string.home_quick_attendance_sub),
-                        onClick = onOpenAttendance,
-                    ),
-                )
-
-                HomeTileRow(
-                    leftTile = HomeTileData(
                         icon = Icons.Outlined.WorkspacePremium,
                         title = stringResource(R.string.home_quick_reports),
                         subtitle = stringResource(R.string.home_quick_reports_sub),
                         onClick = onOpenReports,
                     ),
-                    rightTile = HomeTileData(
-                        icon = Icons.Outlined.School,
-                        title = stringResource(R.string.home_tab_news),
-                        subtitle = stringResource(R.string.home_news_subtitle),
-                        onClick = onOpenNews,
-                    ),
                 )
 
+                // Рядок 4: Додатковий розклад (опційно) + Чат
                 if (state.showSecondSchedule) {
                     HomeTileRow(
                         leftTile = HomeTileData(
@@ -550,10 +539,10 @@ private fun HomeTile(
         contentPadding = PaddingValues(AppSpacing.lg),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 112.dp),
+            .height(120.dp),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
         ) {
             Box(

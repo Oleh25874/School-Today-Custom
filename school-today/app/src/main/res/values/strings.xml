@@ -514,4 +514,7 @@
     <string name="classroom_synced_mins_ago">Оновлено %1$d хв тому</string>
     <string name="classroom_synced_hours_ago">Оновлено %1$d год тому</string>
     <string name="outages_provider_queue">%1$s • Черга %2$s</string>
+    <string name="widget_compact_title">Наступний урок</string>
+    <string name="widget_compact_desc">Компактний горизонтальний віджет 2×1 з поточним або наступним уроком</string>
+    <string name="widget_compact_tomorrow_meta">Завтра · всього уроків: %1$d</string>
 </resources>

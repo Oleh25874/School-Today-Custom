@@ -7,6 +7,7 @@
 
 # AppWidgetProvider та BroadcastReceiver зберігаються через AndroidManifest
 -keep class com.schooltoday.app.widget.TodayScheduleWidgetProvider { *; }
+-keep class com.schooltoday.app.widget.CompactNextLessonWidgetProvider { *; }
 -keep class com.schooltoday.app.data.notifications.GradeCheckAlarmReceiver { *; }
 -keep class com.schooltoday.app.data.notifications.GradeCheckWorker { *; }
 -keep class com.schooltoday.app.data.notifications.HomeworkReminderWorker { *; }

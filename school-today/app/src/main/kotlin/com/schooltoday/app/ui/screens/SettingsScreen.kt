@@ -910,22 +910,26 @@ private fun GradeNotificationsSection(
                     FilledTonalButton(
                         onClick = onCheckNow,
                         enabled = state.isSignedIn,
+                        contentPadding = PaddingValues(horizontal = AppSpacing.sm, vertical = AppSpacing.sm),
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(
                             text = stringResource(R.string.grade_notifications_check_now),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 2,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                     }
                     OutlinedButton(
                         onClick = onTestNotification,
+                        contentPadding = PaddingValues(horizontal = AppSpacing.sm, vertical = AppSpacing.sm),
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(
                             text = stringResource(R.string.grade_notifications_test),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 2,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                     }
                 }

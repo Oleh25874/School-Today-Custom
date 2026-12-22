@@ -1021,18 +1021,52 @@ class ClassroomViewModel(
             return t.isEmpty() || STATUS_OR_JUNK_TITLE_REGEX.matches(t)
         }
 
+        private val GOOGLE_ACCOUNT_HEADER_REGEX = Regex(
+            """^(Обліковий запис Google|Google Account)$""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val ACCESSIBILITY_CHROME_REGEX = Regex(
+            """^(Перейти до основного контенту|Skip to main content|Головне меню|Main menu|Додатки Google|Google apps|Налаштування|Settings|Довідка|Help)$""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val EMAIL_ONLY_REGEX = Regex("""^[^\s@]+@[^\s@]+\.[^\s@]+$""")
+
         internal fun cleanAssignmentDescription(raw: String): String {
             if (raw.isBlank()) return ""
+            val lines = raw.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
             val out = ArrayList<String>()
-            for (rawLine in raw.lineSequence()) {
-                val line = rawLine.trim()
-                if (line.isEmpty()) continue
-                if (ASSIGNMENT_ACTION_REGEX.containsMatchIn(line)) continue
-                if (DETAIL_DESC_JUNK_LINE_REGEX.matches(line)) continue
-                if (STREAM_UI_GARBAGE_REGEX.matches(line)) continue
-                if (out.isEmpty() && STANDALONE_DATE_REGEX.matches(line)) continue
-                if (out.lastOrNull() == line) continue
-                out.add(line)
+            var idx = 0
+            while (idx < lines.size) {
+                val line = lines[idx]
+                // Прибираємо блок шапки «Обліковий запис Google / Ім'я Прізвище / email»
+                if (GOOGLE_ACCOUNT_HEADER_REGEX.matches(line)) {
+                    idx++
+                    if (idx < lines.size && !EMAIL_ONLY_REGEX.matches(lines[idx]) &&
+                        idx + 1 < lines.size && EMAIL_ONLY_REGEX.matches(lines[idx + 1])
+                    ) {
+                        idx += 2
+                    } else if (idx < lines.size && EMAIL_ONLY_REGEX.matches(lines[idx])) {
+                        idx++
+                    }
+                    continue
+                }
+                if (ACCESSIBILITY_CHROME_REGEX.matches(line) ||
+                    EMAIL_ONLY_REGEX.matches(line) ||
+                    ASSIGNMENT_ACTION_REGEX.containsMatchIn(line) ||
+                    DETAIL_DESC_JUNK_LINE_REGEX.matches(line) ||
+                    STREAM_UI_GARBAGE_REGEX.matches(line)
+                ) {
+                    idx++
+                    continue
+                }
+                if (out.isEmpty() && STANDALONE_DATE_REGEX.matches(line)) {
+                    idx++
+                    continue
+                }
+                if (out.lastOrNull() != line) {
+                    out.add(line)
+                }
+                idx++
             }
             return out.joinToString("\n").trim()
         }
