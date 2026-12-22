@@ -90,12 +90,13 @@ fun ClassroomScreen(
         if (q.isEmpty()) state.courses
         else state.courses.filter {
             it.title.contains(q, ignoreCase = true) ||
-                it.section.contains(q, ignoreCase = true) ||
+                it.subtitle.contains(q, ignoreCase = true) ||
                 it.teacherName.contains(q, ignoreCase = true)
         }
     }
-    val freshnessLabel = if (state.lastSyncedAtMs > 0L) {
-        val mins = ((System.currentTimeMillis() - state.lastSyncedAtMs) / 60_000L).coerceAtLeast(0L)
+    val syncedAt = state.lastSyncedAtMs
+    val freshnessLabel = if (syncedAt != null && syncedAt > 0L) {
+        val mins = ((System.currentTimeMillis() - syncedAt) / 60_000L).coerceAtLeast(0L)
         when {
             mins < 1L -> stringResource(R.string.classroom_synced_just_now)
             mins < 60L -> stringResource(R.string.classroom_synced_mins_ago, mins.toInt())
