@@ -65,10 +65,14 @@ class SnapshotStore(context: Context) {
 
     fun clear(key: String) {
         runCatching { fileFor(key).delete() }
-        val prefix = "school_week_${sha1(key)}_"
+        val hash = sha1(key)
+        val weekPrefix = "school_week_${hash}_"
+        val chatPrefix = "school_chat_${hash}_"
         runCatching {
             dir.listFiles()?.forEach { file ->
-                if (file.name.startsWith(prefix)) file.delete()
+                if (file.name.startsWith(weekPrefix) || file.name.startsWith(chatPrefix)) {
+                    file.delete()
+                }
             }
         }
     }

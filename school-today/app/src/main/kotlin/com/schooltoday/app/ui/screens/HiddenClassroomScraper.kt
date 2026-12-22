@@ -60,6 +60,8 @@ internal object SharedClassroomScraperWebView {
         val wv = cachedWebView ?: WebView(context.applicationContext).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
             settings.loadsImagesAutomatically = false
             settings.blockNetworkImage = true
             CookieManager.getInstance().setAcceptCookie(true)

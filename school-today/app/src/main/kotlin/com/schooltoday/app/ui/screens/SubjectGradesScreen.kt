@@ -125,7 +125,7 @@ fun SubjectGradesScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             DetailTopBar(
-                title = stringResource(R.string.study_progress),
+                title = state.selectedSubjectName.ifBlank { stringResource(R.string.study_progress) },
                 onBack = onBack,
                 modifier = Modifier.weight(1f),
             )
@@ -143,6 +143,15 @@ fun SubjectGradesScreen(
 
         when {
             state.isInitialLoading -> LoadingState()
+
+            error == DataError.Unauthorized -> LoadErrorCard(
+                error = error,
+                onRetry = onSignIn,
+                actionLabel = stringResource(R.string.action_sign_in),
+                modifier = Modifier
+                    .padding(horizontal = Spacing.screenHorizontal)
+                    .padding(top = Spacing.md),
+            )
 
             error != null && state.selectedSubjectMarks.isEmpty() -> LoadErrorCard(
                 error = error,

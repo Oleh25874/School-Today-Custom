@@ -9,6 +9,7 @@ import com.schooltoday.app.data.auth.SessionStore
 import com.schooltoday.app.data.local.CookieJar
 import com.schooltoday.app.data.local.DaybookCache
 import com.schooltoday.app.data.local.DeviceIdStore
+import com.schooltoday.app.data.local.HomeworkCompletionStore
 import com.schooltoday.app.data.local.NastyaCookieJar
 import com.schooltoday.app.data.local.NastyaDeviceIdStore
 import com.schooltoday.app.data.local.NetworkStatus
@@ -76,6 +77,11 @@ class AppContainer(context: Context) {
         deviceIds = deviceIds,
     )
 
+    private val daybookCache = DaybookCache(appContext)
+    val homeworkCompletionStore = HomeworkCompletionStore(appContext)
+    @Volatile
+    private var lastMainSessionKey: String? = null
+
     val sessionStore = SessionStore(appContext)
     val auth = AuthRepository(
         appContext,
@@ -87,13 +93,28 @@ class AppContainer(context: Context) {
             cookies.clear()
             if (explicit) {
                 snapshots.clear(SnapshotStore.key(SnapshotStore.MAIN_PREFIX, userId))
+                lastMainSessionKey?.let { key ->
+                    snapshots.clear(SnapshotStore.key(SnapshotStore.MAIN_PREFIX, key))
+                }
+                lastMainSessionKey = null
+                daybookCache.clear()
+                homeworkCompletionStore.clearAll()
+            }
+        },
+        onPupilSelected = {
+            if (::cachedRemote.isInitialized) {
+                cachedRemote.reset()
+                appScope.launch { cachedRemote.sync(force = true) }
             }
         },
     )
 
-    private val daybookCache = DaybookCache(appContext)
-
-    private val remote = RemoteSchoolRepository(api = api, auth = auth, daybookCache = daybookCache)
+    private val remote = RemoteSchoolRepository(
+        api = api,
+        auth = auth,
+        daybookCache = daybookCache,
+        homeworkCompletionStore = homeworkCompletionStore,
+    )
 
     // ===== Акаунт Насті (ізольований) =====
     private val nastyaCookies = NastyaCookieJar(appContext)
@@ -191,7 +212,12 @@ class AppContainer(context: Context) {
             store = snapshots,
             network = network,
             scope = SnapshotSchoolRepository.Scope.Main,
-            sessionKey = { auth.session.value?.userId },
+            sessionKey = {
+                auth.session.value?.let { session ->
+                    val pupilSuffix = session.selectedPupilId?.let { ":$it" }.orEmpty()
+                    "${session.userId}$pupilSuffix".also { lastMainSessionKey = it }
+                }
+            },
             startupGate = { startupGate.await() },
         )
         cachedNastyaRemote = SnapshotSchoolRepository(

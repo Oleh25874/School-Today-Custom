@@ -31,11 +31,14 @@ data class HomeworkUiState(
      * Похідні значення рахуються один раз на стан, а не на кожну рекомпозицію:
      * фільтр і сортування списку в гетері виконувались би кілька разів за кадр.
      */
-    val visible: List<HomeworkItem> = items
+    private val activeWindow: List<HomeworkItem> = items
         .filter {
             // 7-day expiration filter: remove tasks older than 1 week past due
             it.dueDate >= LocalDate.now().minusDays(7)
         }
+        .sortedBy { it.dueDate }
+
+    val visible: List<HomeworkItem> = activeWindow
         .filter {
             when (filter) {
                 HomeworkFilter.All -> true
@@ -43,11 +46,12 @@ data class HomeworkUiState(
                 HomeworkFilter.Done -> it.isCompleted
             }
         }
-        .sortedBy { it.dueDate }
 
-    val doneCount: Int = items.count { it.isCompleted }
+    val totalCount: Int = activeWindow.size
 
-    val progress: Float = if (items.isEmpty()) 0f else doneCount.toFloat() / items.size
+    val doneCount: Int = activeWindow.count { it.isCompleted }
+
+    val progress: Float = if (totalCount == 0) 0f else doneCount.toFloat() / totalCount
 }
 
 class HomeworkViewModel(container: AppContainer) : SessionAwareViewModel(container) {

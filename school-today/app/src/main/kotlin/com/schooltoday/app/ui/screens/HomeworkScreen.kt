@@ -105,7 +105,7 @@ fun HomeworkScreen(
                             text = stringResource(
                                 R.string.homework_done_of,
                                 state.doneCount,
-                                state.items.size,
+                                state.totalCount,
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

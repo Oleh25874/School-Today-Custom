@@ -1,9 +1,15 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.6.5`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v2.7.0`**.
 
-Реалізовано в релізі `v2.6.5`:
+Реалізовано в релізі `v2.7.0` (Фаза 1 — критичні виправлення, доменні правила та безпека):
+- **Мережа й автологін (`ApiClient.kt`, `SchoolApi.kt`, `AuthRepository.kt`, `NastyaAuthRepository.kt`):** усунуто дедлок `restoreMutex` при `401` (передача `allowRetry = false` усередині `restore()`), виправлено читання `errorStream` для HTTP 4xx/5xx, відокремлено `403`/`3xx` від `401 Unauthorized`.
+- **Доменне правило ДЗ та аналітика (`CalendarScreen.kt`, `DiaryViewModel.kt`, `SchoolApi.kt`, `Progress.kt`, `ProgressViewModel.kt`, `SubjectGradesScreen.kt`, `SchoolTodayApp.kt`, `HomeworkViewModel.kt`, `HomeworkScreen.kt`):** виправлено показ `lesson.homework` у `CalendarScreen`/`StudyScheduleScreen` (тепер `homeworkDue` і «Задано на наступний урок» розділені); підтримано спарені уроки в один день; виправлено баг підрахунку розподілу оцінок (`sumOf { it.count }` замість `eachCount()`); спільний `ProgressViewModel` між `ProgressScreen` і `SubjectGradesScreen` зі збереженням семестру й назвою предмета у `DetailTopBar`; персистентні чекбокси ДЗ (`HomeworkCompletionStore`) і точний лічильник прогресу по `visible`.
+- **Мульти-діти та чистий логаут (`AppContainer.kt`, `SnapshotStore.kt`, `DaybookCache.kt`):** `sessionKey` враховує `selectedPupilId` із пересинхронізацією при зміні дитини; при виході очищаються `school_chat_*`, `DaybookCache` і `HomeworkCompletionStore`.
+- **Безпека та Android 14/15 (`KeystoreCipher.kt`, `CookieJar.kt`, `NastyaCookieJar.kt`, `ClassroomUrlUtils.kt`, `ClassroomWebViewScreen.kt`, `HiddenClassroomScraper.kt`, `network_security_config.xml`, `AndroidManifest.xml`, `GradeCheckWorker.kt`, `GradeNotifications.kt`, `GradeNotificationStore.kt`):** шифрування збережених облікових даних і cookies через Android Keystore (AES-256-GCM) із прозорою міграцією; санітизація `Intent.parseUri`, `allowFileAccess = false`, allowlist хостів через `Uri.host`, заборона cleartext-трафіку; `FOREGROUND_SERVICE_DATA_SYNC`, обмеження ретраїв, унікальні ID сповіщень на кожну оцінку, per-`pupilId` baseline і монохромна `smallIcon`.
+
+Попередній реліз `v2.6.5`:
 - **Виправлення порожньої стрічки курсу Classroom (`HiddenClassroomScraper.kt`):** `hasNonEmptyPayload()` тепер розпаковує JSON-рядок із `WebView.evaluateJavascript` через `ClassroomViewModel.unwrapJsString()` і перевіряє наявність елементів через `JSONObject("posts")` / `JSONArray` (раніше `raw.contains("\"posts\":[{")` не спрацьовувало на екранованому рядку `\"posts\":[{`, через що скрейпер чекав до таймауту й відкидав завантажені дописи).
 
 Попередній реліз `v2.6.4`:

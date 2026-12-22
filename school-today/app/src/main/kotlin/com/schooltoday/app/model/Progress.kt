@@ -142,9 +142,8 @@ fun DiarySnapshot.toProgress(): ProgressSnapshot {
         currentPeriodId = currentPeriodId,
         subjects = subjects,
         buckets = subjects.flatMap { it.buckets }
-            .groupingBy { it.bucket }
-            .eachCount()
-            .map { (bucket, count) -> MarkBucketCount(bucket, count) }
+            .groupBy { it.bucket }
+            .map { (bucket, entries) -> MarkBucketCount(bucket, entries.sumOf { it.count }) }
             .sortedByDescending { it.count },
         average = average,
         averageLabel = average?.let { formatMark(it) } ?: "—",

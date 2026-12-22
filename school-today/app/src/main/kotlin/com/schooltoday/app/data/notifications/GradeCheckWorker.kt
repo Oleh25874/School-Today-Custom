@@ -1,6 +1,8 @@
 package com.schooltoday.app.data.notifications
 
 import android.content.Context
+import android.content.pm.ServiceInfo
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -44,11 +46,11 @@ class GradeCheckWorker(
         // у фоні session.value ще null і перевірка одразу виходила б).
         container.awaitStartup()
         if (container.auth.session.value == null) return Result.success()
-        if (!NetworkStatus(context).isOnline()) return Result.retry()
+        if (!NetworkStatus(context).isOnline()) return retryOrFail()
 
         val refreshed = runCatching { container.refreshMainSnapshot() }
-            .getOrElse { return Result.retry() }
-        if (!refreshed) return Result.retry()
+            .getOrElse { return retryOrFail() }
+        if (!refreshed) return retryOrFail()
 
         val diary = runCatching { container.repository.value.diaries() }
             .getOrElse { return Result.success() }
@@ -67,21 +69,32 @@ class GradeCheckWorker(
             .filter { it.typeName.contains("зауваж", ignoreCase = true) && it.message.isNotBlank() }
 
         GradeNotifications.ensureChannel(context)
-        processGrades(context, diary, store)
-        processRemarks(context, diary, recentLessons, remarkReports, store)
+        processGrades(context, diary, store, pupilId)
+        processRemarks(context, diary, recentLessons, remarkReports, store, pupilId)
         store.setLastCheckAtMs(System.currentTimeMillis())
         return Result.success()
     }
 
+    private fun retryOrFail(): Result =
+        if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
+
     override suspend fun getForegroundInfo(): ForegroundInfo {
         GradeNotifications.ensureChannel(applicationContext)
         val notification = NotificationCompat.Builder(applicationContext, GradeNotifications.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(applicationContext.getString(R.string.grade_notifications_checking_title))
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setSilent(true)
             .build()
-        return ForegroundInfo(FOREGROUND_NOTIFICATION_ID, notification)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(
+                FOREGROUND_NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            )
+        } else {
+            ForegroundInfo(FOREGROUND_NOTIFICATION_ID, notification)
+        }
     }
 
     private fun wasCheckedRecently(store: GradeNotificationStore): Boolean {
@@ -95,14 +108,15 @@ class GradeCheckWorker(
         context: Context,
         diary: DiarySnapshot,
         store: GradeNotificationStore,
+        pupilId: Int,
     ) {
-        val known = store.knownGradeIds()
+        val known = store.knownGradeIds(pupilId)
         val allKeys = diary.entries.flatMap { entry -> keyedMarks(entry).map { it.second } }.toSet()
 
         // Baseline: зберігаємо все, що вже є, і жодного сповіщення.
-        if (!store.isBaselineInitialized()) {
-            store.setKnownGradeIds(allKeys)
-            store.setBaselineInitialized(true)
+        if (!store.isBaselineInitialized(pupilId)) {
+            store.setKnownGradeIds(allKeys, pupilId)
+            store.setBaselineInitialized(true, pupilId)
             return
         }
 
@@ -115,8 +129,9 @@ class GradeCheckWorker(
             val after = average(entry.marks)
             // Середній міг бути прихований школою — тоді дельти просто немає.
             val delta = if (before != null && after != null) after - before else null
-            newMarks.map { (mark, _) ->
+            newMarks.map { (mark, key) ->
                 GradeEvent(
+                    key = key,
                     subjectId = entry.id,
                     subject = entry.subject,
                     value = mark.value,
@@ -137,7 +152,7 @@ class GradeCheckWorker(
         }
 
         // Набір завжди дорівнює поточному стану: старі семестри не накопичуються.
-        store.setKnownGradeIds(allKeys)
+        store.setKnownGradeIds(allKeys, pupilId)
     }
 
     private fun postSingle(context: Context, event: GradeEvent) {
@@ -184,7 +199,7 @@ class GradeCheckWorker(
             title = title,
             text = text,
             subjectId = event.subjectId,
-            notificationId = notificationIdFor(event.subjectId),
+            notificationId = notificationIdFor(event.key),
         )
     }
 
@@ -262,7 +277,8 @@ class GradeCheckWorker(
         sign + String.format(Locale.US, "%.2f", rounded)
     }
 
-    private fun notificationIdFor(subjectId: Int): Int = 1000 + (subjectId % 1000)
+    private fun notificationIdFor(eventKey: String): Int =
+        1000 + (eventKey.hashCode() and 0x0FFF)
 
     private fun processRemarks(
         context: Context,
@@ -270,6 +286,7 @@ class GradeCheckWorker(
         lessons: List<Lesson>,
         remarkReports: List<com.schooltoday.app.model.SchoolReport>,
         store: GradeNotificationStore,
+        pupilId: Int,
     ) {
         val events = buildList {
             // 1. Зауваження з уроків щоденника (GetPupilDaybook)
@@ -295,12 +312,12 @@ class GradeCheckWorker(
             }
         }.distinctBy { it.key }
 
-        val known = store.knownRemarkIds()
+        val known = store.knownRemarkIds(pupilId)
         val allKeys = events.map { it.key }.toSet()
 
-        if (!store.isRemarksBaselineInitialized()) {
-            store.setKnownRemarkIds(allKeys)
-            store.setRemarksBaselineInitialized(true)
+        if (!store.isRemarksBaselineInitialized(pupilId)) {
+            store.setKnownRemarkIds(allKeys, pupilId)
+            store.setRemarksBaselineInitialized(true, pupilId)
             return
         }
 
@@ -332,7 +349,7 @@ class GradeCheckWorker(
             }
         }
 
-        store.setKnownRemarkIds(allKeys)
+        store.setKnownRemarkIds(allKeys, pupilId)
     }
 
     private data class RemarkEvent(
@@ -342,6 +359,7 @@ class GradeCheckWorker(
     )
 
     private data class GradeEvent(
+        val key: String,
         val subjectId: Int,
         val subject: String,
         val value: String,
@@ -352,6 +370,7 @@ class GradeCheckWorker(
 
     companion object {
         const val KEY_FORCE = "force"
+        private const val MAX_RETRY_ATTEMPTS = 3
         private const val FOREGROUND_NOTIFICATION_ID = 9802
         private const val SUMMARY_NOTIFICATION_ID = 9800
         const val REMARK_SUMMARY_NOTIFICATION_ID = 9801

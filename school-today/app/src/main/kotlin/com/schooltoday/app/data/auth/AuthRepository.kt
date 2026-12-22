@@ -3,6 +3,7 @@ package com.schooltoday.app.data.auth
 import android.content.Context
 import android.content.SharedPreferences
 import com.schooltoday.app.data.DataError
+import com.schooltoday.app.data.local.KeystoreCipher
 import com.schooltoday.app.data.remote.SchoolApi
 import com.schooltoday.app.data.remote.SignInOutcome
 import com.schooltoday.app.data.remote.TwoFactorMethod
@@ -32,6 +33,8 @@ class AuthRepository(
     private val store: SessionStore,
     /** (userId, explicitLogout): кеш видаляємо лише при явному виході. */
     private val onSessionCleared: (userId: String?, explicit: Boolean) -> Unit = { _, _ -> },
+    /** Викликається при перемиканні активної дитини, щоб оновити кеш/знімок. */
+    private val onPupilSelected: (pupilId: Int) -> Unit = {},
 ) {
 
     private val prefs: SharedPreferences =
@@ -50,17 +53,22 @@ class AuthRepository(
     /** Зберегти облікові дані для авто-входу (тільки якщо rememberMe). */
     fun saveCredentials(email: String, password: String, schoolId: Int?) {
         val editor = prefs.edit()
-        editor.putString(KEY_EMAIL, email)
-        editor.putString(KEY_PASSWORD, password)
+        editor.putString(KEY_EMAIL, KeystoreCipher.encrypt(email))
+        editor.putString(KEY_PASSWORD, KeystoreCipher.encrypt(password))
         editor.putInt(KEY_SCHOOL_ID, schoolId ?: -1)
         editor.apply()
     }
 
     /** Завантажити збережені облікові дані (або null, якщо не зберігалися). */
     fun loadCredentials(): StoredCredentials? {
-        val email = prefs.getString(KEY_EMAIL, null) ?: return null
-        val password = prefs.getString(KEY_PASSWORD, null) ?: return null
+        val rawEmail = prefs.getString(KEY_EMAIL, null) ?: return null
+        val rawPassword = prefs.getString(KEY_PASSWORD, null) ?: return null
+        val email = KeystoreCipher.decrypt(rawEmail) ?: return null
+        val password = KeystoreCipher.decrypt(rawPassword) ?: return null
         val schoolId = prefs.getInt(KEY_SCHOOL_ID, -1)
+        if (!KeystoreCipher.isEncrypted(rawEmail) || !KeystoreCipher.isEncrypted(rawPassword)) {
+            saveCredentials(email, password, schoolId.takeIf { it > 0 })
+        }
         return StoredCredentials(email, password, schoolId.takeIf { it > 0 })
     }
 
@@ -84,8 +92,9 @@ class AuthRepository(
         val stored = _session.value ?: return null
         return try {
             // Культурна cookie потрібна, щоб поля приходили українською.
-            api.initialize()
-            val user = api.user(stored.userId)
+            // allowRetry = false запобігає дедлоку на restoreMutex при 401.
+            api.initialize(allowRetry = false)
+            val user = api.user(stored.userId, allowRetry = false)
             if (user == null) {
                 clear()
                 null
@@ -170,8 +179,10 @@ class AuthRepository(
     fun selectPupil(pupilId: Int) {
         val current = _session.value ?: return
         if (current.pupils.none { it.id == pupilId }) return
+        if (current.selectedPupilId == pupilId) return
         store.selectPupil(pupilId)
         _session.value = current.copy(selectedPupilId = pupilId)
+        onPupilSelected(pupilId)
     }
 
     suspend fun signOut() {

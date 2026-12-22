@@ -109,9 +109,17 @@ class DiaryViewModel(container: AppContainer) : SessionAwareViewModel(container)
             val lessonDate = lesson.date ?: return@filter false
             lessonDate.isBefore(date)
         }
+        val todayWithDate = lessons.map { it.copy(date = it.date ?: date) }
+        val allCandidates = past + todayWithDate
         return lessons.map { lesson ->
-            val previous = past
-                .filter { normalizeSubject(it.subject) == normalizeSubject(lesson.subject) }
+            val targetSubject = normalizeSubject(lesson.subject)
+            val previous = allCandidates
+                .filter { candidate ->
+                    val candidateDate = candidate.date ?: return@filter false
+                    normalizeSubject(candidate.subject) == targetSubject &&
+                        (candidateDate.isBefore(date) ||
+                            (candidateDate == date && candidate.timeStart < lesson.timeStart))
+                }
                 .maxWithOrNull(compareBy({ it.date }, { it.timeStart }))
             lesson.copy(
                 homeworkDue = previous?.homework?.takeIf { it.isNotBlank() },

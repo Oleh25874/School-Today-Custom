@@ -28,30 +28,46 @@ class GradeNotificationStore(context: Context) {
         prefs.edit().putLong(KEY_INTERVAL, minutes).apply()
     }
 
-    fun knownGradeIds(): Set<String> =
-        prefs.getStringSet(KEY_KNOWN_IDS, emptySet())?.toSet().orEmpty()
+    fun knownGradeIds(pupilId: Int = 0): Set<String> =
+        prefs.getStringSet(scoped(KEY_KNOWN_IDS, pupilId), null)?.toSet()
+            ?: if (pupilId > 0) prefs.getStringSet(KEY_KNOWN_IDS, emptySet())?.toSet().orEmpty() else emptySet()
 
-    fun setKnownGradeIds(ids: Set<String>) {
-        prefs.edit().putStringSet(KEY_KNOWN_IDS, ids.toSet()).apply()
+    fun setKnownGradeIds(ids: Set<String>, pupilId: Int = 0) {
+        prefs.edit().putStringSet(scoped(KEY_KNOWN_IDS, pupilId), ids.toSet()).apply()
     }
 
-    fun isBaselineInitialized(): Boolean = prefs.getBoolean(KEY_BASELINE, false)
+    fun isBaselineInitialized(pupilId: Int = 0): Boolean =
+        if (prefs.contains(scoped(KEY_BASELINE, pupilId))) {
+            prefs.getBoolean(scoped(KEY_BASELINE, pupilId), false)
+        } else if (pupilId > 0) {
+            prefs.getBoolean(KEY_BASELINE, false)
+        } else {
+            false
+        }
 
-    fun setBaselineInitialized(initialized: Boolean) {
-        prefs.edit().putBoolean(KEY_BASELINE, initialized).apply()
+    fun setBaselineInitialized(initialized: Boolean, pupilId: Int = 0) {
+        prefs.edit().putBoolean(scoped(KEY_BASELINE, pupilId), initialized).apply()
     }
 
-    fun knownRemarkIds(): Set<String> =
-        prefs.getStringSet(KEY_KNOWN_REMARK_IDS, emptySet())?.toSet().orEmpty()
+    fun knownRemarkIds(pupilId: Int = 0): Set<String> =
+        prefs.getStringSet(scoped(KEY_KNOWN_REMARK_IDS, pupilId), null)?.toSet()
+            ?: if (pupilId > 0) prefs.getStringSet(KEY_KNOWN_REMARK_IDS, emptySet())?.toSet().orEmpty() else emptySet()
 
-    fun setKnownRemarkIds(ids: Set<String>) {
-        prefs.edit().putStringSet(KEY_KNOWN_REMARK_IDS, ids.toSet()).apply()
+    fun setKnownRemarkIds(ids: Set<String>, pupilId: Int = 0) {
+        prefs.edit().putStringSet(scoped(KEY_KNOWN_REMARK_IDS, pupilId), ids.toSet()).apply()
     }
 
-    fun isRemarksBaselineInitialized(): Boolean = prefs.getBoolean(KEY_REMARKS_BASELINE, false)
+    fun isRemarksBaselineInitialized(pupilId: Int = 0): Boolean =
+        if (prefs.contains(scoped(KEY_REMARKS_BASELINE, pupilId))) {
+            prefs.getBoolean(scoped(KEY_REMARKS_BASELINE, pupilId), false)
+        } else if (pupilId > 0) {
+            prefs.getBoolean(KEY_REMARKS_BASELINE, false)
+        } else {
+            false
+        }
 
-    fun setRemarksBaselineInitialized(initialized: Boolean) {
-        prefs.edit().putBoolean(KEY_REMARKS_BASELINE, initialized).apply()
+    fun setRemarksBaselineInitialized(initialized: Boolean, pupilId: Int = 0) {
+        prefs.edit().putBoolean(scoped(KEY_REMARKS_BASELINE, pupilId), initialized).apply()
     }
 
     fun lastCheckAtMs(): Long = prefs.getLong(KEY_LAST_CHECK_AT, 0L)
@@ -62,14 +78,20 @@ class GradeNotificationStore(context: Context) {
 
     /** Після повторного ввімкнення знову збираємо baseline без сповіщень. */
     fun resetBaseline() {
-        prefs.edit()
-            .putBoolean(KEY_BASELINE, false)
-            .putStringSet(KEY_KNOWN_IDS, emptySet())
-            .putBoolean(KEY_REMARKS_BASELINE, false)
-            .putStringSet(KEY_KNOWN_REMARK_IDS, emptySet())
-            .putLong(KEY_LAST_CHECK_AT, 0L)
-            .apply()
+        val editor = prefs.edit()
+        prefs.all.keys
+            .filter {
+                it.startsWith(KEY_BASELINE) ||
+                    it.startsWith(KEY_KNOWN_IDS) ||
+                    it.startsWith(KEY_REMARKS_BASELINE) ||
+                    it.startsWith(KEY_KNOWN_REMARK_IDS)
+            }
+            .forEach { editor.remove(it) }
+        editor.putLong(KEY_LAST_CHECK_AT, 0L).apply()
     }
+
+    private fun scoped(base: String, pupilId: Int): String =
+        if (pupilId > 0) "${base}_$pupilId" else base
 
     companion object {
         const val DEFAULT_INTERVAL_MINUTES = 30L

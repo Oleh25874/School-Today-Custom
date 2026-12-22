@@ -3,6 +3,7 @@ package com.schooltoday.app.data.auth
 import android.content.Context
 import android.content.SharedPreferences
 import com.schooltoday.app.data.DataError
+import com.schooltoday.app.data.local.KeystoreCipher
 import com.schooltoday.app.data.remote.SchoolApi
 import com.schooltoday.app.data.remote.SignInOutcome
 import com.schooltoday.app.data.remote.TwoFactorMethod
@@ -46,16 +47,21 @@ class NastyaAuthRepository(
 
     fun saveCredentials(email: String, password: String, schoolId: Int?) {
         val editor = prefs.edit()
-        editor.putString(KEY_EMAIL, email)
-        editor.putString(KEY_PASSWORD, password)
+        editor.putString(KEY_EMAIL, KeystoreCipher.encrypt(email))
+        editor.putString(KEY_PASSWORD, KeystoreCipher.encrypt(password))
         editor.putInt(KEY_SCHOOL_ID, schoolId ?: -1)
         editor.apply()
     }
 
     fun loadCredentials(): StoredCredentials? {
-        val email = prefs.getString(KEY_EMAIL, null) ?: return null
-        val password = prefs.getString(KEY_PASSWORD, null) ?: return null
+        val rawEmail = prefs.getString(KEY_EMAIL, null) ?: return null
+        val rawPassword = prefs.getString(KEY_PASSWORD, null) ?: return null
+        val email = KeystoreCipher.decrypt(rawEmail) ?: return null
+        val password = KeystoreCipher.decrypt(rawPassword) ?: return null
         val schoolId = prefs.getInt(KEY_SCHOOL_ID, -1)
+        if (!KeystoreCipher.isEncrypted(rawEmail) || !KeystoreCipher.isEncrypted(rawPassword)) {
+            saveCredentials(email, password, schoolId.takeIf { it > 0 })
+        }
         return StoredCredentials(email, password, schoolId.takeIf { it > 0 })
     }
 
@@ -77,8 +83,9 @@ class NastyaAuthRepository(
     suspend fun restore(): NastyaSession? {
         val stored = _session.value ?: return null
         return try {
-            api.initialize()
-            val user = api.user(stored.userId)
+            // allowRetry = false запобігає дедлоку на nastyaRestoreMutex при 401.
+            api.initialize(allowRetry = false)
+            val user = api.user(stored.userId, allowRetry = false)
             if (user == null) {
                 clear()
                 null

@@ -149,6 +149,30 @@ object ClassroomUrlUtils {
         return trimmed
     }
 
+    /** Перевіряє, чи належить URL безпечному Google-хосту (за `Uri.host`, а не підрядком). */
+    fun isHost(rawUrl: String, expectedHost: String): Boolean {
+        val host = runCatching { Uri.parse(rawUrl).host?.lowercase() }.getOrNull() ?: return false
+        return host == expectedHost.lowercase()
+    }
+
+    /** Дозволені HTTPS-хости для внутрішнього WebView Classroom. */
+    fun isAllowedWebViewUrl(rawUrl: String): Boolean {
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return false
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        val host = uri.host?.lowercase() ?: return false
+        return host == "classroom.google.com" ||
+            host == "accounts.google.com" ||
+            host == "accounts.youtube.com" ||
+            host == "drive.google.com" ||
+            host == "docs.google.com" ||
+            host == "forms.gle" ||
+            host == "meet.google.com" ||
+            host == "myaccount.google.com" ||
+            host.endsWith(".google.com") ||
+            host.endsWith(".googleusercontent.com") ||
+            host.endsWith(".gstatic.com")
+    }
+
     /**
      * Запускає Google Meet (або інший зовнішній URL) через системний `ACTION_VIEW`.
      * Якщо Meet не встановлено, Android відкриє чистий `https://meet.google.com/...` у браузері.
@@ -157,18 +181,27 @@ object ClassroomUrlUtils {
         val cleanUrl = normalizeMeetUrl(rawUrl)
         if (cleanUrl.isBlank()) return false
 
-        val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(cleanUrl)).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val cleanUri = runCatching { Uri.parse(cleanUrl) }.getOrNull()
+        val scheme = cleanUri?.scheme?.lowercase()
+        if (scheme == "https" || scheme == "http") {
+            val viewIntent = Intent(Intent.ACTION_VIEW, cleanUri).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val launchedClean = runCatching {
+                context.startActivity(viewIntent)
+                true
+            }.getOrDefault(false)
+            if (launchedClean) return true
         }
-        val launchedClean = runCatching {
-            context.startActivity(viewIntent)
-            true
-        }.getOrDefault(false)
-        if (launchedClean) return true
 
         if (isIntentScheme(rawUrl)) {
             return runCatching {
                 val parsed = Intent.parseUri(rawUrl, Intent.URI_INTENT_SCHEME).apply {
+                    // Захист від Intent Redirection: забороняємо запуск довільних внутрішніх компонентів.
+                    component = null
+                    selector = null
+                    addCategory(Intent.CATEGORY_BROWSABLE)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(parsed)

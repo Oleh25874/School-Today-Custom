@@ -44,6 +44,12 @@ class DaybookCache(context: Context) {
         writeRoot(root)
     }
 
+    /** Очищає дисковий кеш денних уроків (при явному виході з акаунта). */
+    @Synchronized
+    fun clear() {
+        runCatching { file.delete() }
+    }
+
     private fun readRoot(): JSONObject = runCatching {
         if (!file.exists()) return@runCatching JSONObject()
         JSONObject(file.readText())

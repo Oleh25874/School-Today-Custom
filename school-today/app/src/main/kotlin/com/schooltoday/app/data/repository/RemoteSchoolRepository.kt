@@ -43,6 +43,8 @@ class RemoteSchoolRepository(
     private val auth: AuthRepository,
     /** Дисковий кеш денних уроків — офлайн-фолбек для погляду в минуле. */
     private val daybookCache: com.schooltoday.app.data.local.DaybookCache? = null,
+    /** Постійне сховище відміток виконаних домашніх завдань. */
+    private val homeworkCompletionStore: com.schooltoday.app.data.local.HomeworkCompletionStore? = null,
 ) : SchoolRepository, RefreshableRepository {
 
     /**
@@ -243,18 +245,23 @@ class RemoteSchoolRepository(
     override suspend fun homeworks(): List<HomeworkItem> {
         val pupilId = requirePupilId()
         val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        val persisted = homeworkCompletionStore?.completedIds(pupilId).orEmpty()
         return api.homework(pupilId, monday) { date -> daybook(pupilId, date) }
-            .map { it.copy(isCompleted = localCompleted[it.id] ?: it.isCompleted) }
+            .map { item ->
+                val done = localCompleted[item.id] ?: (item.id in persisted) || item.isCompleted
+                item.copy(isCompleted = done)
+            }
             .sortedBy { it.dueDate }
     }
 
     /**
-     * Позначку «виконано» сервер поки не отримує — для цього потрібен
-     * `TimetableItem/SaveTimetableHomework` з ID уроку й статусом. Тримаємо
-     * позначку локально в межах сесії.
+     * Позначку «виконано» зберігаємо постійно в [HomeworkCompletionStore] (і в пам'яті),
+     * щоб відмітки переживали перезапуск застосунку.
      */
     override suspend fun setHomeworkCompleted(id: String, completed: Boolean) {
         localCompleted[id] = completed
+        val pupilId = auth.session.value?.selectedPupil?.id ?: return
+        homeworkCompletionStore?.setCompleted(pupilId, id, completed)
     }
 
     private fun requireSession() = auth.session.value

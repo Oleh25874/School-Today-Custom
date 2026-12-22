@@ -36,6 +36,8 @@ data class ProgressUiState(
     val isAccumulating: Boolean = false,
     /** Обраний предмет, чиї оцінки показуємо на екрані оцінок предмета. */
     val selectedSubjectId: Int = -1,
+    /** Назва обраного предмета для заголовка екрана оцінок. */
+    val selectedSubjectName: String = "",
     /** Індивідуальні оцінки обраного предмета (з GetPupilProgress). */
     val selectedSubjectMarks: List<MarkEntry> = emptyList(),
     /** Усі типи робіт, що трапляються в обраному предметі — для фільтра. */
@@ -80,10 +82,14 @@ class ProgressViewModel(container: AppContainer) : SessionAwareViewModel(contain
                 // Після завантаження даних відновлюємо вибраний предмет (якщо він є),
                 // щоб оцінки предмета у SubjectGradesScreen не зникли при перезавантаженні.
                 if (_state.value.selectedSubjectId != -1) {
+                    val subjectId = _state.value.selectedSubjectId
+                    val entry = entryForSubject(subjectId, preferred)
+                    val marks = entry?.marks.orEmpty()
                     newState = newState.copy(
-                        selectedSubjectId = _state.value.selectedSubjectId,
-                        selectedSubjectMarks = marksForSubject(_state.value.selectedSubjectId),
-                        selectedSubjectMarkTypes = marksForSubject(_state.value.selectedSubjectId)
+                        selectedSubjectId = subjectId,
+                        selectedSubjectName = entry?.subject.orEmpty(),
+                        selectedSubjectMarks = marks,
+                        selectedSubjectMarkTypes = marks
                             .mapNotNull { it.type?.takeIf { t -> t.isNotBlank() } }
                             .distinct(),
                     )
@@ -98,21 +104,24 @@ class ProgressViewModel(container: AppContainer) : SessionAwareViewModel(contain
         }
     }
 
+    private fun entryForSubject(subjectId: Int, periodId: Int? = _state.value.selectedPeriodId) =
+        diarySnapshot?.entries?.firstOrNull { it.id == subjectId && (periodId == null || it.periodId == periodId) }
+            ?: diarySnapshot?.entries?.firstOrNull { it.id == subjectId }
+
     /** Returns individual marks for a subject (from GetPupilProgress DiaryDisciplinePeriodList.Marks). */
     fun marksForSubject(subjectId: Int): List<MarkEntry> {
-        return diarySnapshot?.entries
-            ?.firstOrNull { it.id == subjectId }
-            ?.marks
-            .orEmpty()
+        return entryForSubject(subjectId)?.marks.orEmpty()
     }
 
     /** Обирає предмет для перегляду його індивідуальних оцінок. */
     fun selectSubject(subjectId: Int) {
-        val marks = marksForSubject(subjectId)
+        val entry = entryForSubject(subjectId)
+        val marks = entry?.marks.orEmpty()
         // Типи робіт («Тематична», «Контрольна робота»…) — для фільтра на екрані.
         val types = marks.mapNotNull { it.type?.takeIf { t -> t.isNotBlank() } }.distinct()
         _state.value = _state.value.copy(
             selectedSubjectId = subjectId,
+            selectedSubjectName = entry?.subject.orEmpty(),
             selectedSubjectMarks = marks,
             selectedSubjectMarkTypes = types,
             selectedMarkType = null,
@@ -152,9 +161,8 @@ class ProgressViewModel(container: AppContainer) : SessionAwareViewModel(contain
             selectedPeriodId = periodId,
             subjects = subjects.sortedByDescending { it.average ?: -1.0 },
             buckets = subjects.flatMap { it.buckets }
-                .groupingBy { it.bucket }
-                .eachCount()
-                .map { (bucket, count) -> MarkBucketCount(bucket, count) }
+                .groupBy { it.bucket }
+                .map { (bucket, entries) -> MarkBucketCount(bucket, entries.sumOf { it.count }) }
                 .sortedByDescending { it.count },
             average = average,
             averageLabel = average?.let {

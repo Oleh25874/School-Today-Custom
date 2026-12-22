@@ -64,6 +64,8 @@ fun ClassroomWebViewScreen(
         WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
             settings.builtInZoomControls = true
@@ -127,14 +129,18 @@ fun ClassroomWebViewScreen(
                                 ClassroomUrlUtils.launchExternalUrl(context, target)
                                 return true
                             }
+                            if (!ClassroomUrlUtils.isAllowedWebViewUrl(target)) {
+                                ClassroomUrlUtils.launchExternalUrl(context, target)
+                                return true
+                            }
                             return false
                         }
 
                         override fun onPageFinished(view: WebView?, loadedUrl: String?) {
                             val current = loadedUrl.orEmpty()
-                            if ("accounts.google.com" in current) {
+                            if (ClassroomUrlUtils.isHost(current, "accounts.google.com")) {
                                 wasOnLogin = true
-                            } else if (wasOnLogin && "classroom.google.com" in current) {
+                            } else if (wasOnLogin && ClassroomUrlUtils.isHost(current, "classroom.google.com")) {
                                 wasOnLogin = false
                                 CookieManager.getInstance().flush()
                                 onAuthCompleted()

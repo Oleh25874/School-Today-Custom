@@ -557,8 +557,19 @@ class SnapshotSchoolRepository(
 
     override suspend fun connectUser(code: String): Boolean = remote.connectUser(code)
 
-    override suspend fun setHomeworkCompleted(id: String, completed: Boolean) =
+    override suspend fun setHomeworkCompleted(id: String, completed: Boolean) {
         remote.setHomeworkCompleted(id, completed)
+        val current = snapshot ?: return
+        val existing = current.homeworks ?: return
+        val updated = current.copy(
+            homeworks = existing.map { item ->
+                if (item.id == id) item.copy(isCompleted = completed) else item
+            },
+        )
+        snapshot = updated
+        val key = sessionKey() ?: return
+        runCatching { store.write(key, updated) }
+    }
 
     private companion object {
         const val SECTION_FETCH_TIMEOUT_MS = 10_000L

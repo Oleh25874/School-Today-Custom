@@ -87,8 +87,8 @@ class SchoolApi(
         }
 
     /** Сервер ставить culture-cookie, без нього частина назв приходить англійською. */
-    suspend fun initialize() {
-        client.postParams("api/Init/Initialize", mapOf("culture" to "uk"))
+    suspend fun initialize(allowRetry: Boolean = true) {
+        client.postParams("api/Init/Initialize", mapOf("culture" to "uk"), allowRetry = allowRetry)
     }
 
     suspend fun signIn(
@@ -167,7 +167,7 @@ class SchoolApi(
     }
 
     /** Профіль користувача: ім'я, пошта, школа. */
-    suspend fun user(userId: String): RemoteUser? {
+    suspend fun user(userId: String, allowRetry: Boolean = true): RemoteUser? {
         val body = JSONObject()
             .put("AppID", APP_ID)
             .put("UserID", userId)
@@ -175,7 +175,7 @@ class SchoolApi(
         // Мережеві та auth-помилки не ковтаємо: інакше тимчасовий збій
         // виглядає як «користувача немає» і сесія очищається даремно.
         val raw = try {
-            client.post("api/User/GetUserData", body).orEmpty()
+            client.post("api/User/GetUserData", body, allowRetry = allowRetry).orEmpty()
         } catch (error: DataException) {
             when (error.error) {
                 DataError.Network, DataError.Unauthorized -> throw error
@@ -1188,7 +1188,9 @@ class SchoolApi(
             if (date.isBefore(weekStart)) return@mapNotNull null
             val history = bySubject[normalizeSubject(lesson.subject)].orEmpty()
             val previous = history
-                .filter { (prevDate, _) -> prevDate.isBefore(date) }
+                .filter { (prevDate, prevLesson) ->
+                    prevDate.isBefore(date) || (prevDate == date && prevLesson.timeStart < lesson.timeStart)
+                }
                 .maxWithOrNull(compareBy({ it.first }, { it.second.timeStart }))
                 ?.second
             val task = previous?.homework?.takeIf { it.isNotBlank() } ?: return@mapNotNull null

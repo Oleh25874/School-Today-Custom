@@ -451,11 +451,21 @@ private fun LessonCard(lesson: Lesson) {
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (lesson.homework != null) {
+                if (!lesson.homeworkDue.isNullOrBlank()) {
                     Text(
-                        text = stringResource(R.string.lesson_homework, lesson.homework),
+                        text = stringResource(R.string.homework_due_today, lesson.homeworkDue),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = Spacing.xs),
+                    )
+                }
+                if (!lesson.homework.isNullOrBlank()) {
+                    Text(
+                        text = stringResource(R.string.homework_assigned_next, lesson.homework),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = Spacing.xs),

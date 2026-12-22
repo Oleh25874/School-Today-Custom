@@ -83,15 +83,20 @@ class NastyaCookieJar(context: Context) : CookieStore {
         prefs.edit { clear() }
     }
 
-    private fun values(): Map<String, String> =
-        prefs.getString(KEY_VALUES, null)
-            ?.split(RECORD_SEPARATOR)
-            ?.mapNotNull { record ->
+    private fun values(): Map<String, String> {
+        val raw = prefs.getString(KEY_VALUES, null) ?: return emptyMap()
+        val decoded = KeystoreCipher.decrypt(raw) ?: return emptyMap()
+        if (!KeystoreCipher.isEncrypted(raw) && decoded.isNotEmpty()) {
+            prefs.edit { putString(KEY_VALUES, KeystoreCipher.encrypt(decoded)) }
+        }
+        return decoded
+            .split(RECORD_SEPARATOR)
+            .mapNotNull { record ->
                 val index = record.indexOf(FIELD_SEPARATOR)
                 if (index <= 0) null else record.substring(0, index) to record.substring(index + 1)
             }
-            ?.toMap()
-            .orEmpty()
+            .toMap()
+    }
 
     private fun expiry(): Map<String, Long> =
         prefs.getString(KEY_EXPIRY, null)
@@ -115,9 +120,11 @@ class NastyaCookieJar(context: Context) : CookieStore {
             )
             putString(
                 KEY_VALUES,
-                alive.keys
-                    .mapNotNull { name -> valueMap[name]?.let { "$name$FIELD_SEPARATOR$it" } }
-                    .joinToString(RECORD_SEPARATOR),
+                KeystoreCipher.encrypt(
+                    alive.keys
+                        .mapNotNull { name -> valueMap[name]?.let { "$name$FIELD_SEPARATOR$it" } }
+                        .joinToString(RECORD_SEPARATOR),
+                ),
             )
         }
     }

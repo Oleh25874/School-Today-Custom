@@ -70,6 +70,7 @@ import com.schooltoday.app.ui.screens.SubjectGradesScreen
 import com.schooltoday.app.ui.screens.StudyScheduleScreen
 import com.schooltoday.app.ui.theme.SchoolTodayTheme
 import com.schooltoday.app.ui.viewmodel.ClassroomViewModel
+import com.schooltoday.app.ui.viewmodel.ProgressViewModel
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
@@ -494,10 +495,19 @@ fun SchoolTodayApp(
                     ),
                 ) { entry ->
                     val subjectId = entry.arguments?.getInt("subjectId") ?: 0
+                    val progressEntry = remember(entry) {
+                        runCatching { navController.getBackStackEntry(Routes.Progress) }.getOrNull()
+                    }
+                    val sharedProgressViewModel: ProgressViewModel = if (progressEntry != null) {
+                        viewModel(progressEntry, factory = AppViewModelProvider.Factory)
+                    } else {
+                        viewModel(factory = AppViewModelProvider.Factory)
+                    }
                     SubjectGradesScreen(
                         subjectId = subjectId,
                         onBack = { navController.popBackStack() },
                         onSignIn = { navController.navigate(Routes.Login) },
+                        viewModel = sharedProgressViewModel,
                     )
                 }
                 composable(Routes.Login) {

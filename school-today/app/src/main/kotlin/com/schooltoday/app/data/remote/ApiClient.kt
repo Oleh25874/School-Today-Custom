@@ -40,19 +40,22 @@ class ApiClient(
     suspend fun get(
         path: String,
         params: Map<String, String?> = emptyMap(),
-    ): String? = execute("GET", path, params, null)
+        allowRetry: Boolean = true,
+    ): String? = execute("GET", path, params, null, allowRetry = allowRetry)
 
     suspend fun post(
         path: String,
         body: JSONObject,
         params: Map<String, String?> = emptyMap(),
-    ): String? = execute("POST", path, params, body.toString())
+        allowRetry: Boolean = true,
+    ): String? = execute("POST", path, params, body.toString(), allowRetry = allowRetry)
 
     /** POST, де параметри летять у query string, а тіла немає (так робить .NET-клієнт). */
     suspend fun postParams(
         path: String,
         params: Map<String, String?>,
-    ): String? = execute("POST", path, params, null)
+        allowRetry: Boolean = true,
+    ): String? = execute("POST", path, params, null, allowRetry = allowRetry)
 
     /**
      * Легаси встановлює cookie `school=<id>` через `IRestServiceClient.SetSchoolID` ще до `SignIn`
@@ -113,13 +116,12 @@ class ApiClient(
 
             val code = connection.responseCode
             when {
-                code in 200..299 -> return readBody(connection)
+                code in 200..299 -> return readBody(connection, isError = false)
 
-                code == 401 || code == 403 || code in 300..399 ->
-                    throw DataException(DataError.Unauthorized)
+                code == 401 -> throw DataException(DataError.Unauthorized)
 
                 else -> {
-                    val text = runCatching { readBody(connection) }.getOrNull()
+                    val text = runCatching { readBody(connection, isError = code >= 400) }.getOrNull()
                     // Тіло відповіді може містити персональні дані, тому в лог
                     // пишемо лише метод, шлях і код — і тільки в debug.
                     if (BuildConfig.DEBUG) Log.d("ApiClient", "$method $url → HTTP $code")
@@ -136,9 +138,13 @@ class ApiClient(
         }
     }
 
-    private fun readBody(connection: HttpURLConnection): String {
-        val stream = connection.inputStream
-        val readable = if (connection.contentEncoding?.contains("gzip") == true) {
+    private fun readBody(connection: HttpURLConnection, isError: Boolean): String {
+        val stream = if (isError) {
+            connection.errorStream ?: return ""
+        } else {
+            connection.inputStream
+        }
+        val readable = if (connection.contentEncoding?.contains("gzip", ignoreCase = true) == true) {
             GZIPInputStream(stream)
         } else {
             stream
