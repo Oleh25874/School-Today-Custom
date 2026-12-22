@@ -104,7 +104,7 @@ fun designSpecOf(
             borderWidth = 1.dp,
             borderColor = Color(0xFF2E2D29),
             cardRadius = 8.dp,
-            controlRadius = 6.dp,
+            controlRadius = 4.dp,
             badgeRadius = 4.dp,
             useTabularNums = true,
         )
@@ -121,7 +121,7 @@ fun designSpecOf(
             borderWidth = 1.dp,
             borderColor = Color(0xFFD8D3C8),
             cardRadius = 8.dp,
-            controlRadius = 6.dp,
+            controlRadius = 4.dp,
             badgeRadius = 4.dp,
             useTabularNums = true,
         )
@@ -147,9 +147,9 @@ fun designSpecOf(
                     Color.White.copy(alpha = 0.18f),
                 ),
             ),
-            cardRadius = 22.dp,
-            controlRadius = 14.dp,
-            badgeRadius = 10.dp,
+            cardRadius = 20.dp,
+            controlRadius = 12.dp,
+            badgeRadius = 8.dp,
             ambientGlowColors = listOf(
                 Color(0xFF1A3668).copy(alpha = 0.58f),
                 Color(0xFF281E5D).copy(alpha = 0.52f),
@@ -176,9 +176,9 @@ fun designSpecOf(
                     Color.White.copy(alpha = 0.65f),
                 ),
             ),
-            cardRadius = 22.dp,
-            controlRadius = 14.dp,
-            badgeRadius = 10.dp,
+            cardRadius = 20.dp,
+            controlRadius = 12.dp,
+            badgeRadius = 8.dp,
             ambientGlowColors = listOf(
                 Color(0xFFB3D1FF).copy(alpha = 0.52f),
                 Color(0xFFD5C6FF).copy(alpha = 0.48f),

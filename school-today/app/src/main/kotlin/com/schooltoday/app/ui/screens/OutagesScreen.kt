@@ -311,7 +311,11 @@ private fun LocationSummaryCard(
 
             if (locationState.config.isConfigured) {
                 Text(
-                    text = "${locationState.config.providerName.orEmpty()} • Черга ${locationState.config.queueNumber.orEmpty()}",
+                    text = stringResource(
+                        R.string.outages_provider_queue,
+                        locationState.config.providerName.orEmpty(),
+                        locationState.config.queueNumber.orEmpty(),
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

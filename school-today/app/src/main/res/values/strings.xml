@@ -515,4 +515,5 @@
     <string name="classroom_synced_just_now">Оновлено щойно</string>
     <string name="classroom_synced_mins_ago">Оновлено %1$d хв тому</string>
     <string name="classroom_synced_hours_ago">Оновлено %1$d год тому</string>
+    <string name="outages_provider_queue">%1$s • Черга %2$s</string>
 </resources>

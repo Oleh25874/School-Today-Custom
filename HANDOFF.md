@@ -1,9 +1,13 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.1.0`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.2.0`**.
 
-Реалізовано в релізі `v3.1.0` (Фаза 5 — Google Classroom 2.0):
+Реалізовано в релізі `v3.2.0` (Фаза 6 — дизайн-система 8pt-сітки, Shimmer-скелетони, юніт-тести та CI/CD):
+- **Дизайн-система та Shimmer-скелетони (`AppDesignSystem.kt`, `LoadState.kt`, `OutagesScreen.kt`, `strings.xml`):** вирівняно всі токени радіусів на строгу сітку `4.dp` (`EDITORIAL` `4/8.dp`, `LIQUID_GLASS` `8/12/20.dp`); оновлено `LoadingState` на анімовані Shimmer-скелетони для всіх екранів; винесено захардкоджений рядок черги світла у `strings.xml`.
+- **Юніт-тести та CI/CD (`ProgressAnalyticsTest.kt`, `HomeworkDomainRuleTest.kt`, `libs.versions.toml`, `app/build.gradle.kts`, `.github/workflows/ci.yml`, `proguard-rules.pro`):** додано `JUnit 4` і тести критичної доменної логіки (`homeworkDue(L_i) = L_{i-1}.homework`, спарені уроки, агрегація оцінок); увімкнено `./gradlew testDebugUnitTest` у CI; обмежено `permissions: contents: write` лише джобом `create-release`, прибрано дубль кешування Gradle і заповнено `proguard-rules.pro`.
+
+Попередній реліз `v3.1.0`:
 - **Вибір акаунта Google (`/u/0`, `/u/1`, `/u/2`) (`ClassroomSettingsStore.kt`, `HiddenClassroomScraper.kt`, `ClassroomScreen.kt`, `SettingsScreen.kt`, `ProfileViewModel.kt`):** прибрано хардкод `/u/0/h`, додано селектор акаунта в Налаштуваннях.
 - **Пошук курсів та свіжість кешу (`ClassroomScreen.kt`):** відображення «Оновлено щойно / X хв тому» у шапці й рядок пошуку по курсах/вчителях.
 - **Плавні переходи й виправлення відступів (`ClassroomCourseScreen.kt`):** `Crossfade` при перемиканні `STREAM ↔ CLASSWORK`, `.navigationBarsPadding()` для плаваючої капсули `CourseBottomSwitcher` у `LIQUID_GLASS`, анімований double-tap zoom у `FullScreenImageDialog`.
