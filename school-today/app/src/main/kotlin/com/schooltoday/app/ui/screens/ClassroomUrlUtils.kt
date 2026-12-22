@@ -149,6 +149,43 @@ object ClassroomUrlUtils {
         return trimmed
     }
 
+    private val DRIVE_FILE_D_REGEX = Regex("""drive\.google\.com/file/d/([A-Za-z0-9_-]+)""", RegexOption.IGNORE_CASE)
+    private val DRIVE_OPEN_ID_REGEX = Regex("""drive\.google\.com/(?:open|uc)\?[^#]*\bid=([A-Za-z0-9_-]+)""", RegexOption.IGNORE_CASE)
+    private val DOCS_DOC_REGEX = Regex("""docs\.google\.com/document/d/([A-Za-z0-9_-]+)""", RegexOption.IGNORE_CASE)
+    private val DOCS_SLIDES_REGEX = Regex("""docs\.google\.com/presentation/d/([A-Za-z0-9_-]+)""", RegexOption.IGNORE_CASE)
+    private val DOCS_SHEETS_REGEX = Regex("""docs\.google\.com/spreadsheets/d/([A-Za-z0-9_-]+)""", RegexOption.IGNORE_CASE)
+    private val DIRECT_PDF_REGEX = Regex("""^https?://[^?#]+\.pdf(?:[?#].*)?$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Перетворює посилання на PDF, Google Drive, Google Docs/Slides/Sheets
+     * у прямий URL завантаження PDF для нативного [android.graphics.pdf.PdfRenderer].
+     * Повертає `null`, якщо URL не є документом/презентацією/PDF.
+     */
+    fun resolvePdfDownloadUrl(rawUrl: String): String? {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isBlank()) return null
+
+        DOCS_SLIDES_REGEX.find(trimmed)?.groupValues?.getOrNull(1)?.let { id ->
+            return "https://docs.google.com/presentation/d/$id/export/pdf"
+        }
+        DOCS_DOC_REGEX.find(trimmed)?.groupValues?.getOrNull(1)?.let { id ->
+            return "https://docs.google.com/document/d/$id/export?format=pdf"
+        }
+        DOCS_SHEETS_REGEX.find(trimmed)?.groupValues?.getOrNull(1)?.let { id ->
+            return "https://docs.google.com/spreadsheets/d/$id/export?format=pdf"
+        }
+        DRIVE_FILE_D_REGEX.find(trimmed)?.groupValues?.getOrNull(1)?.let { id ->
+            return "https://drive.google.com/uc?export=download&id=$id"
+        }
+        DRIVE_OPEN_ID_REGEX.find(trimmed)?.groupValues?.getOrNull(1)?.let { id ->
+            return "https://drive.google.com/uc?export=download&id=$id"
+        }
+        if (DIRECT_PDF_REGEX.matches(trimmed)) {
+            return trimmed
+        }
+        return null
+    }
+
     /** Перевіряє, чи належить URL безпечному Google-хосту (за `Uri.host`, а не підрядком). */
     fun isHost(rawUrl: String, expectedHost: String): Boolean {
         val host = runCatching { Uri.parse(rawUrl).host?.lowercase() }.getOrNull() ?: return false

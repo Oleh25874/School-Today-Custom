@@ -517,4 +517,12 @@
     <string name="widget_compact_title">Наступний урок</string>
     <string name="widget_compact_desc">Компактний горизонтальний віджет 2×1 з поточним або наступним уроком</string>
     <string name="widget_compact_tomorrow_meta">Завтра · всього уроків: %1$d</string>
+    <string name="classroom_pdf_title">Документ</string>
+    <string name="classroom_pdf_share">Поділитися PDF</string>
+    <string name="classroom_pdf_offline_saved">Доступно офлайн</string>
+    <string name="classroom_pdf_saved_now">Збережено офлайн</string>
+    <string name="classroom_pdf_pages_count">Сторінок: %1$d</string>
+    <string name="classroom_pdf_page_label">Сторінка %1$d із %2$d</string>
+    <string name="classroom_pdf_error_title">Не вдалося відкрити PDF</string>
+    <string name="classroom_pdf_error_body">Перевірте підключення до інтернету або відкрийте файл у веб-версії Classroom.</string>
 </resources>

@@ -1,9 +1,12 @@
 # HANDOFF — School Today (Android)
 
 ## 1. Поточна мета та статус
-Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.3.0`**.
+Проєкт **School Today** (`/Users/oleh/Documents/Default Project/school-today`) — Android-клієнт на Jetpack Compose. Останній запушений реліз у `origin/main` — **`v3.4.0`**.
 
-Реалізовано в релізі `v3.3.0`:
+Реалізовано в релізі `v3.4.0`:
+- **Нативний переглядач PDF та офлайн-кеш файлів Classroom (`ClassroomPdfViewerScreen.kt`, `ClassroomFileCache.kt`, `ClassroomUrlUtils.kt`, `Routes.kt`, `SchoolTodayApp.kt`, `file_paths.xml`, `ClassroomPdfUrlTest.kt`):** презентації Google Slides, документи Google Docs/Sheets, файли Google Drive та прямі PDF автоматично завантажуються з Google cookies у локальний офлайн-кеш (`filesDir/classroom_files/`, до 150 МБ LRU) і відкриваються миттєво через нативний Android `PdfRenderer` із pinch/double-tap zoom, лічильником сторінок, шерингом через `FileProvider` та безшовним фолбеком у `ClassroomWebViewScreen` для не-PDF файлів.
+
+Попередній реліз `v3.3.0`:
 - **Оригінальна сітка тайлів (`HomeScreen.kt`):** повернуто початковий порядок 2×4 (Новини/Розклад, Щоденник/Оцінки, Світло/Табелі, Розклад Насті/Чат) та однакову висоту `120.dp` при збереженні живого Hero-блоку та метрик ДЗ/середнього балу зверху.
 - **Виправлення багів зі скріншотів (`ClassroomViewModel.kt`, `SettingsScreen.kt`, `ClassroomDescriptionCleanTest.kt`):** очищено «Умову завдання» Classroom від сміття «Перейти до основного контенту / Обліковий запис Google / ім'я / email» (+ юніт-тест); виправлено обрізання кнопок «Перевірити зараз» і «Тестове сповіщення» в Налаштуваннях.
 - **Новий горизонтальний віджет 2×1 (`CompactNextLessonWidgetProvider.kt`, `widget_compact_schedule.xml`, `compact_schedule_widget_info.xml`, `AndroidManifest.xml`, `AppContainer.kt`):** компактний віджет поточного/наступного уроку в один горизонтальний рядок.

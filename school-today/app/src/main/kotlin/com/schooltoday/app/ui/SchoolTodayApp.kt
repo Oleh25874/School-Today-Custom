@@ -48,6 +48,7 @@ import com.schooltoday.app.ui.screens.ChatThreadScreen
 import com.schooltoday.app.ui.screens.ClassScreen
 import com.schooltoday.app.ui.screens.ClassroomCourseScreen
 import com.schooltoday.app.ui.screens.ClassroomDetailScreen
+import com.schooltoday.app.ui.screens.ClassroomPdfViewerScreen
 import com.schooltoday.app.ui.screens.ClassroomPostDetailScreen
 import com.schooltoday.app.ui.screens.ClassroomScreen
 import com.schooltoday.app.ui.screens.ClassroomTodoScreen
@@ -134,10 +135,15 @@ fun SchoolTodayApp(
             showMessage(soonTemplate.format(name))
         }
         val openClassroomWeb: (String, String) -> Unit = { url, title ->
-            if (ClassroomUrlUtils.isIntentScheme(url) || ClassroomUrlUtils.isMeetUrl(url)) {
-                ClassroomUrlUtils.launchExternalUrl(context, url)
-            } else {
-                navController.navigate(Routes.classroomWeb(url, title))
+            when {
+                ClassroomUrlUtils.isIntentScheme(url) || ClassroomUrlUtils.isMeetUrl(url) ->
+                    ClassroomUrlUtils.launchExternalUrl(context, url)
+
+                ClassroomUrlUtils.resolvePdfDownloadUrl(url) != null ->
+                    navController.navigate(Routes.classroomPdf(url, title))
+
+                else ->
+                    navController.navigate(Routes.classroomWeb(url, title))
             }
         }
         val openTab: (Destination) -> Unit = { destination ->
@@ -342,6 +348,31 @@ fun SchoolTodayApp(
                         onBack = { navController.popBackStack() },
                         onOpenWeb = openClassroomWeb,
                         viewModel = activeClassroomViewModel,
+                    )
+                }
+                composable(
+                    route = Routes.ClassroomPdf,
+                    arguments = listOf(
+                        navArgument("url") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
+                        navArgument("title") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
+                    ),
+                ) { entry ->
+                    val url = android.net.Uri.decode(entry.arguments?.getString("url").orEmpty())
+                    val title = android.net.Uri.decode(entry.arguments?.getString("title").orEmpty())
+                    ClassroomPdfViewerScreen(
+                        url = url,
+                        title = title,
+                        onBack = { navController.popBackStack() },
+                        onOpenWebFallback = {
+                            navController.popBackStack()
+                            navController.navigate(Routes.classroomWeb(url, title))
+                        },
                     )
                 }
                 composable(
