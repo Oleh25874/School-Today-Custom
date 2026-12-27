@@ -4,8 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,24 +17,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,8 +52,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schooltoday.app.R
 import com.schooltoday.app.data.DataError
 import com.schooltoday.app.model.MarkEntry
-import com.schooltoday.app.model.calculateGradePushHint
-import com.schooltoday.app.model.simulateAverage
 import com.schooltoday.app.ui.AppViewModelProvider
 import com.schooltoday.app.ui.components.AppCard
 import com.schooltoday.app.ui.theme.LocalAppDesignSpec
@@ -136,7 +126,7 @@ fun SubjectGradesScreen(
                 onBack = onBack,
                 modifier = Modifier.weight(1f),
             )
-            if (numericMarks.isNotEmpty()) {
+            if (!state.isInitialLoading) {
                 TextButton(onClick = { showSimulator = true }) {
                     Icon(
                         imageVector = Icons.Outlined.Calculate,
@@ -213,163 +203,13 @@ fun SubjectGradesScreen(
 
     if (showSimulator) {
         GradeSimulatorSheet(
+            subjectName = state.selectedSubjectName,
+            allMarks = state.selectedSubjectMarks,
             numericMarks = numericMarks,
+            firstSemesterFromReport = state.selectedSubjectFirstSemesterMark,
+            evaluationSource = state.selectedSubjectEvaluationSource,
             onDismiss = { showSimulator = false },
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-private fun GradeSimulatorSheet(
-    numericMarks: List<Int>,
-    onDismiss: () -> Unit,
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var addedMarks by remember { mutableStateOf<List<Int>>(emptyList()) }
-
-    val currentAvg = remember(numericMarks) { numericMarks.average() }
-    val simulatedAvg = remember(numericMarks, addedMarks) {
-        simulateAverage(numericMarks, addedMarks) ?: currentAvg
-    }
-    val pushHint = remember(numericMarks, addedMarks) {
-        calculateGradePushHint(numericMarks + addedMarks)
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.screenHorizontal)
-                .padding(bottom = AppSpacing.xl),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
-        ) {
-            Text(
-                text = stringResource(R.string.simulator_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
-
-            val spec = LocalAppDesignSpec.current
-            AppCard(
-                contentPadding = PaddingValues(AppSpacing.lg),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.simulator_current_avg,
-                            String.format(Locale.forLanguageTag("uk"), "%.2f", currentAvg),
-                        ),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    val delta = simulatedAvg - currentAvg
-                    val deltaStr = if (addedMarks.isEmpty()) {
-                        ""
-                    } else {
-                        val sign = if (delta >= 0) "+" else ""
-                        " ($sign${String.format(Locale.forLanguageTag("uk"), "%.2f", delta)})"
-                    }
-                    Text(
-                        text = stringResource(
-                            R.string.simulator_predicted_avg,
-                            String.format(Locale.forLanguageTag("uk"), "%.2f", simulatedAvg) + deltaStr,
-                        ),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFeatureSettings = if (spec.useTabularNums) "tnum" else null,
-                        ),
-                        fontWeight = FontWeight.Bold,
-                        color = if (delta > 0.005) LocalSuccessColor.current else MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(spec.controlRadius),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = if (pushHint != null) {
-                        stringResource(
-                            R.string.simulator_push_hint,
-                            pushHint.targetGrade,
-                            pushHint.neededCount,
-                            pushHint.neededMark,
-                        )
-                    } else {
-                        stringResource(R.string.simulator_already_max)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(AppSpacing.md),
-                )
-            }
-
-            Text(
-                text = stringResource(R.string.simulator_add_marks),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
-            ) {
-                (12 downTo 1).forEach { mark ->
-                    FilterChip(
-                        selected = false,
-                        enabled = addedMarks.size < 10,
-                        onClick = {
-                            if (addedMarks.size < 10) {
-                                addedMarks = addedMarks + mark
-                            }
-                        },
-                        label = { Text("+$mark") },
-                    )
-                }
-            }
-
-            if (addedMarks.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
-                        verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
-                    ) {
-                        addedMarks.forEachIndexed { idx, mark ->
-                            InputChip(
-                                selected = true,
-                                onClick = {
-                                    addedMarks = addedMarks.filterIndexed { i, _ -> i != idx }
-                                },
-                                label = { Text(mark.toString()) },
-                                trailingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = null,
-                                    )
-                                },
-                            )
-                        }
-                    }
-                    OutlinedButton(onClick = { addedMarks = emptyList() }) {
-                        Text(stringResource(R.string.simulator_reset))
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(AppSpacing.sm))
-        }
     }
 }
 

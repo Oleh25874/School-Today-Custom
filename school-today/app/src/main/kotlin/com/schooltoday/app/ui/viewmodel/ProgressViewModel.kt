@@ -6,11 +6,13 @@ import com.schooltoday.app.data.DataError
 import com.schooltoday.app.data.auth.Session
 import com.schooltoday.app.data.toDataError
 import com.schooltoday.app.model.DiarySnapshot
+import com.schooltoday.app.model.EvaluationSnapshot
 import com.schooltoday.app.model.MarkBucketCount
 import com.schooltoday.app.model.MarkEntry
 import com.schooltoday.app.model.ProgressSnapshot
 import com.schooltoday.app.model.StudyPeriod
 import com.schooltoday.app.model.SubjectProgress
+import com.schooltoday.app.model.extractSubjectReportCardMarks
 import com.schooltoday.app.model.toProgress
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +46,12 @@ data class ProgressUiState(
     val selectedSubjectMarkTypes: List<String> = emptyList(),
     /** Обраний тип роботи; null — показувати всі оцінки. */
     val selectedMarkType: String? = null,
+    /** Оцінка за I семестр із табеля для обраного предмета. */
+    val selectedSubjectFirstSemesterMark: Int? = null,
+    /** Оцінка за II семестр із табеля для обраного предмета (якщо вже виставлена). */
+    val selectedSubjectSecondSemesterMark: Int? = null,
+    /** Назва документа-табеля, з якого підтягнуто оцінку. */
+    val selectedSubjectEvaluationSource: String? = null,
     val isLoading: Boolean = true,
     val error: DataError? = null,
 ) {
@@ -54,6 +62,7 @@ class ProgressViewModel(container: AppContainer) : SessionAwareViewModel(contain
 
     private var snapshot: ProgressSnapshot? = null
     private var diarySnapshot: DiarySnapshot? = null
+    private var evaluationSnapshot: EvaluationSnapshot? = null
 
     private val _state = MutableStateFlow(ProgressUiState())
     val state: StateFlow<ProgressUiState> = _state.asStateFlow()
@@ -72,6 +81,7 @@ class ProgressViewModel(container: AppContainer) : SessionAwareViewModel(contain
             try {
                 val data = repository.diaries()
                 diarySnapshot = data
+                evaluationSnapshot = runCatching { repository.evaluations() }.getOrNull()
                 val progressData = data.toProgress()
                 snapshot = progressData
                 val preferred = _state.value.selectedPeriodId
@@ -85,13 +95,22 @@ class ProgressViewModel(container: AppContainer) : SessionAwareViewModel(contain
                     val subjectId = _state.value.selectedSubjectId
                     val entry = entryForSubject(subjectId, preferred)
                     val marks = entry?.marks.orEmpty()
+                    val subjectName = entry?.subject.orEmpty()
+                    val reportMarks = extractSubjectReportCardMarks(
+                        snapshot = evaluationSnapshot,
+                        subjectId = subjectId,
+                        subjectName = subjectName,
+                    )
                     newState = newState.copy(
                         selectedSubjectId = subjectId,
-                        selectedSubjectName = entry?.subject.orEmpty(),
+                        selectedSubjectName = subjectName,
                         selectedSubjectMarks = marks,
                         selectedSubjectMarkTypes = marks
                             .mapNotNull { it.type?.takeIf { t -> t.isNotBlank() } }
                             .distinct(),
+                        selectedSubjectFirstSemesterMark = reportMarks.firstSemester,
+                        selectedSubjectSecondSemesterMark = reportMarks.secondSemester,
+                        selectedSubjectEvaluationSource = reportMarks.sourceName,
                     )
                 }
                 _state.value = newState
@@ -117,14 +136,23 @@ class ProgressViewModel(container: AppContainer) : SessionAwareViewModel(contain
     fun selectSubject(subjectId: Int) {
         val entry = entryForSubject(subjectId)
         val marks = entry?.marks.orEmpty()
+        val subjectName = entry?.subject.orEmpty()
         // Типи робіт («Тематична», «Контрольна робота»…) — для фільтра на екрані.
         val types = marks.mapNotNull { it.type?.takeIf { t -> t.isNotBlank() } }.distinct()
+        val reportMarks = extractSubjectReportCardMarks(
+            snapshot = evaluationSnapshot,
+            subjectId = subjectId,
+            subjectName = subjectName,
+        )
         _state.value = _state.value.copy(
             selectedSubjectId = subjectId,
-            selectedSubjectName = entry?.subject.orEmpty(),
+            selectedSubjectName = subjectName,
             selectedSubjectMarks = marks,
             selectedSubjectMarkTypes = types,
             selectedMarkType = null,
+            selectedSubjectFirstSemesterMark = reportMarks.firstSemester,
+            selectedSubjectSecondSemesterMark = reportMarks.secondSemester,
+            selectedSubjectEvaluationSource = reportMarks.sourceName,
         )
     }
 
